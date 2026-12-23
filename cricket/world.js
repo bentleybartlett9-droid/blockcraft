@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildGround, GROUNDS } from './grounds.js';
+import { crowdTexture } from './scenery.js';
 import { FIELD, PITCH, CREASE, STUMP_H } from './physics.js';
 
 export function tex(w, h, draw) {
@@ -112,21 +113,7 @@ export function buildWorld(scene, renderer) {
   boxes.wrapS = THREE.RepeatWrapping;
 
   // Crowd: each row of seats is one ring showing painted spectators, so 14,000 people cost almost nothing to draw.
-  const people = tex(2048, 512, (g, w, h) => {
-    const pick = a => a[Math.floor(Math.random() * a.length)], skins = ['#f0c39c', '#d99f74', '#b97c50', '#8c5836', '#5f3a22', '#e7b48c'], shirts = ['#1f4fd1', '#2f6be0', '#ffc93c', '#f3f3f3', '#dfe5ee', '#c92a3a', '#1d2742', '#3c7d57', '#8e96a8', '#e88b3a', '#6a4a8f', '#243b7a'], hairs = ['#17110d', '#2b1c12', '#4a2f1b', '#7a5a35', '#0d0d10'];
-    for (let r = 0; r < 2; r++) for (let i = 0; i < 32; i++) {
-      const x = i * 64 + 32, y = r * 256, skin = pick(skins), shirt = pick(shirts), up = Math.random() < 0.2, lean = (Math.random() - 0.5) * 5, hy = y + 98 + Math.random() * 10;
-      g.save(); g.beginPath(); g.rect(i * 64 + 1, y, 62, 256); g.clip();
-      g.fillStyle = shirt; g.beginPath(); g.roundRect(x - 26, hy + 36, 52, 150, 16); g.fill(); g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(x - 26, hy + 100, 52, 90); g.fillRect(x - 17, hy + 62, 3, 60); g.fillRect(x + 14, hy + 62, 3, 60);
-      g.strokeStyle = up ? shirt : skin; g.lineCap = 'round'; g.lineWidth = 11;
-      if (up) { g.beginPath(); g.moveTo(x - 21, hy + 48); g.lineTo(x - 24, hy + 2); g.moveTo(x + 21, hy + 48); g.lineTo(x + 24, hy + 4); g.stroke(); g.fillStyle = skin; g.beginPath(); g.arc(x - 24, hy - 9, 7, 0, 7); g.arc(x + 24, hy - 7, 7, 0, 7); g.fill(); }
-      else { g.beginPath(); g.moveTo(x - 20, hy + 92); g.lineTo(x - 6, hy + 112); g.moveTo(x + 20, hy + 92); g.lineTo(x + 6, hy + 112); g.stroke(); }
-      g.fillStyle = skin; g.fillRect(x - 6 + lean, hy + 24, 12, 16); g.beginPath(); g.ellipse(x + lean, hy + 10, 14, 18, 0, 0, 7); g.fill();
-      g.fillStyle = Math.random() < 0.35 ? pick(shirts) : pick(hairs); g.beginPath(); g.ellipse(x + lean, hy + 2, 15, 13, 0, Math.PI, 0); g.fill(); if (Math.random() < 0.3) g.fillRect(x + lean - 16, hy + 1, 32, 4);
-      g.fillStyle = 'rgba(30,15,10,.6)'; g.fillRect(x + lean - 7, hy + 9, 4, 3); g.fillRect(x + lean + 3, hy + 9, 4, 3); g.fillRect(x + lean - 4, hy + 19, 8, 2); g.restore();
-    }
-  });
-  people.wrapS = THREE.RepeatWrapping;
+  const people = crowdTexture();
   // Sightscreens, big screen, floodlights.
   const screenMat = new THREE.MeshBasicMaterial({ color: 0x0c1226 });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); }
