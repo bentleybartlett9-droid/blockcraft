@@ -62,7 +62,7 @@ export const sfx = {
     const v = Math.min(1, 0.3 + speed / 32), b = 400 / Math.sqrt(weight);
     if (rec.hits && table.bat) {
       if (edge) play('tap', v * 0.55, 1.5, 0.2);
-      else if (q > 0.55) { play('bat', v * 1.7, 1.04 / Math.sqrt(weight), 0.7); tone(150, 62, 0.12, v * 0.5 * weight, 'sine', 0, 0.2); }
+      else if (q > 0.55) { play('bat', v * 1.5, 1.04 / Math.sqrt(weight), 0.7); tone(150, 62, 0.12, v * 0.5 * weight, 'sine', 0, 0.2); }
       else { play('tap', v * 0.9, 0.75 / Math.sqrt(weight), 0.2, 2600); tone(120, 60, 0.1, v * 0.4); }
       return;
     }
