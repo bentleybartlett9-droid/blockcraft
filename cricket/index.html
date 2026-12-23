@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Middle Stump VR</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1430;color:#fff;font-family:system-ui,sans-serif}
+canvas{display:block}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b1430cc;text-align:center;padding:20px}
+#start h1{font-size:clamp(36px,7vw,68px);margin:0}
+#start p{margin:0;max-width:34em;line-height:1.5;color:#cfd8f5}
+#start button{font:700 22px system-ui;padding:16px 34px;border:0;border-radius:8px;background:#ffc93c;color:#14204a;cursor:pointer}
+#start button.alt{background:#2c3d78;color:#fff}
+#start button:disabled{opacity:.5;cursor:default}
+#start[hidden],#start button[hidden]{display:none}
+#start.headset{cursor:pointer}
+#start.headset #vr{font-size:40px;padding:34px 80px}
+#help{position:fixed;left:0;right:0;bottom:14px;text-align:center;text-shadow:0 1px 4px #000;pointer-events:none}
+#meter{position:fixed;left:50%;bottom:64px;width:320px;height:22px;margin-left:-160px;background:#0b1638cc;border-radius:6px;overflow:hidden}
+#meter i{position:absolute;left:0;top:0;bottom:0;background:#ffc93c}
+#meter b{position:absolute;left:80%;width:10%;top:0;bottom:0;border:solid #7df0ae;border-width:0 3px}
+#meter[hidden]{display:none}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="start">
+  <h1>Middle Stump VR</h1>
+  <p id="msg">Loading the stadium…</p>
+  <button id="vr" disabled>Play in VR</button>
+  <button id="pc" class="alt" disabled>Play with a mouse</button>
+</div>
+<div id="help" hidden>Batting: mouse aims, left click hits, right click lofts, space runs. Bowling: hold and let go, right click swaps pace and spin, 1 2 3 for movement. Esc: menu</div>
+<div id="meter" hidden><i></i><b></b></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

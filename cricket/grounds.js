@@ -1,0 +1,140 @@
+// The grounds. Our own simplified models, built around what makes each one recognisable.
+// Angles are in degrees round the oval: 0 is behind the batter, 180 is behind the bowler, 270 is on the batter's left.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FIELD } from './physics.js';
+
+const RAD = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+const low = (rows = 14, r0 = 71.6, y0 = 2.35, dy = 0.54) => ({ r0, y0, rows, dy });
+export const GROUNDS = {
+  mcg: { name: 'MCG', city: 'Melbourne', crowd: 0.93, shade: 1, seats: [0x51617a, 0x3f4f69, 0x6b7a90], lights: [[35, 62], [90, 62], [145, 62], [215, 62], [270, 62], [325, 62]], screens: [[180, 85, 27, 26, 10], [0, 85, 27, 26, 10]],
+    stands: [{ from: 95, to: 265, tiers: [low(17, 71.6, 2.2, 0.5), low(8, 88.5, 14.2, 0.62), low(15, 93, 22, 0.78)], roof: { r0: 84, y0: 39.5, r1: 113, y1: 36.5, color: 0xdfe5ea, glassy: true, mast: 7 }, wall: 0x8b949e },
+      { from: 265, to: 455, tiers: [low(17, 71.6, 2.2, 0.5), low(6, 88.5, 13.6, 0.6), low(8, 91, 19.6, 0.66), low(13, 94.5, 26.4, 0.8)], roof: { r0: 86, y0: 42, r1: 113, y1: 39.5, color: 0xeef2f5, glassy: true, mast: 6 }, wall: 0x9fb0bd }] },
+  scg: { name: 'SCG', city: 'Sydney', crowd: 0.86, shade: 0, seats: [0x1f6b46, 0x24784f, 0x1b5f3e], lights: [[28, 52], [82, 52], [140, 52], [200, 52], [262, 52], [322, 52]], screens: [[168, 89, 24, 20, 8], [12, 89, 24, 20, 8]],
+    stands: [{ from: 60, to: 203, tiers: [low(15), low(7, 86, 12.2, 0.62), low(11, 90.5, 19, 0.74)], roof: { r0: 80, y0: 35.5, r1: 104, y1: 29.5, color: 0xf6f7f5, sail: 15 }, wall: 0xb8bfc2 },
+      { from: 262, to: 318, tiers: [low(15), low(11, 85, 13.2, 0.7)], roof: { r0: 81, y0: 26.5, r1: 100, y1: 25, color: 0xe9ece9 }, wall: 0xb8bfc2 },
+      { from: 318, to: 420, tiers: [low(15), low(12, 86, 14, 0.7)], roof: { r0: 80, y0: 31, r1: 101, y1: 27, color: 0xf6f7f5, sail: 17 }, wall: 0xb8bfc2 }],
+    pavilions: [{ at: 219, w: 38, clock: true }, { at: 247, w: 27 }], trees: [[204, 262, 122, 14, 1.3]] },
+  adelaide: { name: 'Adelaide Oval', city: 'Adelaide', crowd: 0.88, shade: 0, seats: [0x5b2330, 0x8f98a3, 0x243a63], lights: [[52, 55], [128, 55], [232, 55], [308, 55]], screens: [[134, 86, 15, 17, 8.5], [0, 90, 28, 22, 9]],
+    stands: [{ from: 40, to: 126, tiers: [low(16), low(7, 87.5, 12.6, 0.62), low(14, 91, 19, 0.78)], roof: { r0: 79, y0: 38, r1: 109, y1: 29, color: 0xfafaf7, shell: 4 }, wall: 0xc9b99c },
+      { from: 234, to: 322, tiers: [low(16), low(7, 87.5, 12.6, 0.62), low(14, 91, 19, 0.78)], roof: { r0: 79, y0: 38, r1: 109, y1: 29, color: 0xfafaf7, shell: 4 }, wall: 0xc9b99c },
+      { from: 326, to: 396, tiers: [low(16), low(16, 87.5, 13.2, 0.72)], roof: { r0: 80, y0: 32.5, r1: 104, y1: 27.5, color: 0xfafaf7, shell: 3 }, wall: 0xc9b99c }],
+    hill: [138, 226], board: 197, cathedral: 172, trees: [[139, 163, 101, 9, 1.55], [204, 225, 101, 8, 1.55], [130, 230, 135, 26, 1.1]] },
+  gabba: { name: 'The Gabba', city: 'Brisbane', crowd: 0.8, shade: 1, seats: [0x7a1f3d, 0xe3b52f, 0x2c7fb8, 0x1d9a8a, 0xf0ede2, 0x26365f], confetti: true, lights: [[30, 56], [90, 56], [150, 56], [210, 56], [270, 56], [330, 56]], screens: [[180, 84, 24, 22, 9], [0, 84, 24, 22, 9]],
+    stands: [{ from: 0, to: 360, tiers: [low(15), low(6, 86, 12.2, 0.6), low(13, 90, 18.6, 0.74)], roof: { r0: 82, y0: 35, r1: 107, y1: 31, color: 0xe4e9ee, mast: 10, ribs: 0x4a6a8a }, wall: 0x7f8c98 }] },
+  arena: { name: 'Grand Arena', city: 'Anywhere', crowd: 0.9, shade: 1, seats: [0x24478f], lights: [[43, 52], [137, 52], [223, 52], [318, 52]], screens: [[180, 81, 19.5, 24, 9.84]],
+    stands: [{ from: 0, to: 360, tiers: [low(14), low(13, 85.6, 14.9, 0.667)], roof: { r0: 79.6, y0: 31, r1: 104, y1: 34, color: 0xd9dee6 }, wall: 0x8a8f97 }] },
+  village: { name: 'Village Green', city: 'The country', crowd: 0.6, shade: 0, seats: [0x7a5a3a], lights: [], screens: [], fence: true, stands: [], pavilions: [{ at: 232, w: 24, clock: true, small: true }], trees: [[0, 360, 92, 60, 1.05], [0, 360, 108, 60, 1.35], [0, 360, 128, 60, 1.6]], church: 158, board: 204 },
+};
+
+export function buildGround(id, { tex, people, ads, boxes, screenTex, time, excite }) {
+  const G = GROUNDS[id], group = new THREE.Group(); group.position.z = FIELD.cz; const own = [];
+  const keep = x => (own.push(x), x), col = new THREE.Color(), pos = [], cols = [], idx = [];
+  const add = (geo, color, k = 1, shade, mid) => { // merge a geometry as vertex colours, with simple light from above and the sun side
+    const g = geo.index ? geo.toNonIndexed() : geo; g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal; if (mid) for (let i = 0; i < p.count; i++) { const x = p.getX(i) - mid[0], y = p.getY(i) - mid[1], z = p.getZ(i) - mid[2], l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } const b = pos.length / 3; col.set(color);
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); const l = k * (0.68 + 0.27 * n.getY(i) + 0.14 * n.getX(i)) * (shade ? shade(p.getX(i), p.getY(i), p.getZ(i)) : 1); cols.push(col.r * l, col.g * l, col.b * l); idx.push(b + i); }
+  };
+  const strip = (profile, a0, a1, color) => { // [radius, height, brightness] points swept round the oval
+    const n = Math.max(1, Math.ceil((a1 - a0) / 4)); col.set(color); const c = col.clone();
+    for (let j = 1; j < profile.length; j++) { const b = pos.length / 3; for (const q of [profile[j - 1], profile[j]]) for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * RAD, k = q[2] ?? 1; pos.push(Math.sin(a) * q[0], q[1], Math.cos(a) * q[0]); cols.push(c.r * k, c.g * k, c.b * k); } for (let i = 0; i < n; i++) idx.push(b + i, b + n + 1 + i, b + i + 1, b + n + 1 + i, b + n + 2 + i, b + i + 1); }
+  };
+  const cap = (pts, a, color, k) => { const s = Math.sin(a * RAD), c = Math.cos(a * RAD), sh = new THREE.ShapeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])))), p = sh.attributes.position, b = pos.length / 3; col.set(color); for (let i = 0; i < p.count; i++) { pos.push(s * p.getX(i), p.getY(i), c * p.getX(i)); cols.push(col.r * k, col.g * k, col.b * k); } for (const i of sh.index.array) idx.push(b + i); };
+  const at = (geo, a, r, y = 0) => geo.applyMatrix4(new THREE.Matrix4().makeRotationY(a * RAD + Math.PI).setPosition(Math.sin(a * RAD) * r, y, Math.cos(a * RAD) * r));
+  const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+
+  // ---- spectators: one ribbon per row ----
+  const rp = [], ru = [], rr = [], rs = [], ri = []; let rowN = 0; const seatCol = G.seats.map(c => new THREE.Color(c));
+  const row = (points, dark) => { // points: [x, y, z, angle, metres along]
+    const b = rp.length / 3, o = Math.floor(Math.random() * 32) / 32, s = seatCol[rowN % seatCol.length]; rowN++;
+    points.forEach(([x, y, z, a, m], i) => { for (const v of [0, 1]) { rp.push(x, y + v * 1.5, z); ru.push(m / 0.62 / 32 + o, v); rr.push(rowN, a, dark); rs.push(s.r, s.g, s.b); } if (i) { const k = b + (i - 1) * 2; ri.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+  };
+  const arcRow = (R, y, a0, a1, dark) => { const n = Math.max(2, Math.ceil((a1 - a0) / 3.8)), p = []; for (let i = 0; i <= n; i++) { const a = (a0 + (a1 - a0) * i / n) * RAD; p.push([Math.sin(a) * R, y, Math.cos(a) * R, a, a * R]); } row(p, dark); };
+
+  const steel = [], lit = [];
+  for (const s of G.stands) {
+    const { from, to, tiers, roof, wall } = s, full = to - from >= 360, prof = [[70.6, 0]]; strip([[70.6, 0, 0.5], [70.6, tiers[0].y0, 0.95], [71, tiers[0].y0, 1], [71, tiers[0].y0 - 0.4, 0.5]], from, to, wall);
+    tiers.forEach((t, ti) => {
+      const top = 0.98 - ti * 0.1, end = top - 0.48, o = []; if (ti) prof.push([t.r0 - 1.2, t.y0 - 2.6]); prof.push([t.r0 - 0.6, t.y0]);
+      for (let i = 0; i < t.rows; i++) { const k = top + (end - top) * i / t.rows, x = t.r0 + i * 1.08 - 0.45, y = t.y0 + i * t.dy - 0.28; o.push([x, y - t.dy, k * 0.5], [x, y, k * 0.62], [x, y, k], [x + 1.08, y, k * 0.8]); arcRow(t.r0 + i * 1.08, t.y0 + i * t.dy, from + (full ? 0 : 0.6), to - (full ? 0 : 0.6), k * 0.98); }
+      strip(o, from, to, 0x8a8f97); const r1 = t.r0 + t.rows * 1.08, y1 = t.y0 + t.rows * t.dy, nx = tiers[ti + 1]; prof.push([r1, y1]);
+      if (nx) { // boxes and the front of the deck above
+        strip([[r1, y1 - 0.6, 0.35], [r1, nx.y0 - 2.4, 0.2], [nx.r0 - 1.3, nx.y0 - 2.4, 0.32], [nx.r0 - 1.3, nx.y0 - 2, 0.9]], from, to, wall); strip([[nx.r0 - 1.3, nx.y0 - 0.65, 0.9], [nx.r0 - 1.3, nx.y0, 1.05], [nx.r0 - 1, nx.y0, 1.05]], from, to, wall);
+        const span = (to - from) * RAD, gap = Math.max(1, nx.y0 - 2.4 - y1 + 0.5), mk = (R, h, map, rep, y) => { const c = keep(map.clone()); c.repeat.set(-rep * (to - from) / 360, 1); c.needsUpdate = true; const m = new THREE.Mesh(keep(new THREE.CylinderGeometry(R, R, h, Math.ceil((to - from) / 4), 1, true, from * RAD, span)), keep(new THREE.MeshBasicMaterial({ map: c, side: THREE.BackSide }))); m.position.y = y; group.add(m); };
+        mk(r1 - 0.1, gap, boxes, 9, y1 - 0.55 + gap / 2); mk(nx.r0 - 1.36, 1.35, ads, 9, nx.y0 - 1.32);
+      } else { const yr = roof.y0 + (roof.y1 - roof.y0) * Math.min(1, Math.max(0, (r1 - roof.r0) / (roof.r1 - roof.r0))); strip([[r1, y1 - 0.5, 0.42], [r1, yr - 0.6, 0.24]], from, to, wall); prof.push([r1, yr - 0.6]); }
+    });
+    const back = tiers.at(-1).r0 + tiers.at(-1).rows * 1.08 + 1; prof.push([back, 0]); if (!full) for (const a of [from, to]) cap(prof, a, wall, 0.62);
+    // ---- roofs ----
+    const { r0, y0, r1, y1, color } = roof, slope = (y1 - y0) / (r1 - r0), roofY = r => y0 + (r - r0) * slope;
+    if (roof.sail || roof.shell) { // SCG peaked sails; Adelaide's curved white shells
+      const n = roof.sail || roof.shell, w = (to - from) / n, U = 10, Vn = 7;
+      for (let i = 0; i < n; i++) for (const under of [0, 1]) { const b = pos.length / 3; col.set(color);
+        for (let v = 0; v <= Vn; v++) for (let u = 0; u <= U; u++) { const pu = u / U * 2 - 1, pv = v / Vn, lift = roof.sail ? (1 - Math.abs(pu)) * 3.2 * (1 - pv * 0.55) : (1 - pu * pu) * 1.8 + Math.sin(pv * Math.PI) * 5.2 - (1 - pv) * (pu * pu) * 1.5, R = r0 + (r1 - r0) * pv - (roof.sail ? (1 - Math.abs(pu)) * 2.4 * (1 - pv) : (1 - pu * pu) * 2.5 * (1 - pv)), a = (from + w * (i + 0.5 + pu * 0.492)) * RAD; pos.push(Math.sin(a) * R, y0 + (y1 - y0) * pv + lift - under * 0.35, Math.cos(a) * R); const k = under ? 0.62 - pv * 0.22 : 0.98 - Math.abs(pu) * 0.12; cols.push(col.r * k, col.g * k, col.b * k); }
+        for (let v = 0; v < Vn; v++) for (let u = 0; u < U; u++) { const k = b + v * (U + 1) + u; idx.push(k, k + 1, k + U + 1, k + 1, k + U + 2, k + U + 1); } }
+    } else strip([[r1, y1 - 0.5, 0.42], [r0 + 1, y0 - 0.4, roof.glassy ? 0.95 : 0.8], [r0, y0 - 0.5, 1.1], [r0, y0 + 0.5, 1.2], [r0 + 1, y0 + 0.5, 1.1], [r1, y1 + 0.4, 0.95]], from, to, color);
+    const n = Math.round((to - from) / 6.5); for (let i = 0; i <= n - (full ? 1 : 0); i++) { const a = from + (to - from) * i / n, L = r1 - r0, beam = new THREE.BoxGeometry(0.26, 0.55, L); beam.rotateX(Math.atan(-slope)); beam.translate(0, (y0 + y1) / 2 - 0.8, (r0 + r1) / 2); beam.rotateY(a * RAD); steel.push(beam);
+      if (i % 2 === 0) { const x = tiers.at(-1).r0 + tiers.at(-1).rows * 1.08 - 0.4, h = roofY(x) - 12, c = new THREE.CylinderGeometry(0.26, 0.32, h, 8); c.translate(0, 12 + h / 2 - 0.6, x); c.rotateY(a * RAD); steel.push(c); }
+      if (roof.mast && i % 2 === 0) { const m = new THREE.CylinderGeometry(0.2, 0.3, roof.mast, 6); m.translate(0, y1 + roof.mast / 2, r1 - 7); m.rotateY(a * RAD); steel.push(m); const c = new THREE.CylinderGeometry(0.06, 0.06, Math.hypot(r1 - 7 - r0 - 2, roof.mast - 0.5), 4); c.rotateX(Math.PI / 2 - Math.atan2(roof.mast - 0.5, r1 - 9 - r0)); c.rotateX(0); c.translate(0, (y0 + y1 + roof.mast) / 2 + 0.3, (r0 + 2 + r1 - 7) / 2); c.rotateY(a * RAD); steel.push(c); }
+      if (!roof.sail && !roof.shell) { const l = new THREE.BoxGeometry(2.4, 0.12, 0.35); l.translate(0, y0 - 0.65, r0 + 0.7); l.rotateY(a * RAD); lit.push(l); } }
+  }
+
+  // ---- heritage pavilions: cream verandahs, iron lace, green roofs ----
+  for (const p of G.pavilions || []) {
+    const a = p.at, W = p.w, D = 12, H = p.small ? 1 : 3, R = 72 + D / 2, cream = 0xe9dfc3, green = 0x2f6d4c, put = (g, c, k) => add(at(g, a, R), c, k);
+    put(box(W, 1.8, D, 0, 0.9, 0), 0x9b5a43);
+    for (let f = 0; f < H; f++) {
+      const y = 1.8 + f * 4.6, z = D / 2 - f * 1.2; put(box(W, 0.35, D - f * 1.2, 0, y, -f * 0.6), cream); put(box(W, 4.4, 0.3, 0, y + 2.3, -D / 2 + 2.4), 0xb79a72, 0.62);
+      const n = Math.round(W / 3.2); for (let i = 0; i <= n; i++) { const x = -W / 2 + W * i / n; put(box(0.16, 4.4, 0.16, x, y + 2.3, z - 0.15), cream); if (i < n) { put(box(W / n, 0.55, 0.06, x + W / n / 2, y + 4.15, z - 0.12), green); put(box(W / n, 0.1, 0.08, x + W / n / 2, y + 1.15, z - 0.1), cream); for (let q = 1; q < 6; q++) put(box(0.05, 0.9, 0.05, x + W / n * q / 6, y + 0.7, z - 0.1), cream); } }
+      const m = new THREE.Matrix4().makeRotationY(a * RAD + Math.PI).setPosition(Math.sin(a * RAD) * R, 0, Math.cos(a * RAD) * R); for (let r = 0; r < 4; r++) { const e = [-W / 2 + 0.6, W / 2 - 0.6].map(x => new THREE.Vector3(x, y + 0.15 + r * 0.42, z - 1 - r * 1.05).applyMatrix4(m)); row(e.map((v, i) => [v.x, v.y, v.z, a * RAD + (i ? 0.02 : 0), i * W]), 0.78 - r * 0.1); }
+    }
+    const y = 1.8 + H * 4.6, gable = (w, h, d, x, y, z, across) => { const s = new THREE.Shape(); s.moveTo(-(across ? w : d) / 2, 0); s.lineTo((across ? w : d) / 2, 0); s.lineTo(0, h); const g = new THREE.ExtrudeGeometry(s, { depth: across ? d : w, bevelEnabled: false }); g.translate(0, 0, -(across ? d : w) / 2); if (!across) g.rotateY(Math.PI / 2); return g.translate(x, y, z); };
+    put(gable(W + 1.6, p.small ? 4 : 5.2, D + 2.4, 0, y, -0.6), green); for (const x of [-W * 0.32, W * 0.32]) { put(gable(7, 3.8, D * 0.7, x, y + 0.1, 2.6, true), green, 1.1); put(gable(5.6, 2.9, 0.2, x, y + 0.35, 2.7 + D * 0.35, true), cream); }
+    if (p.clock) { put(box(4, 6.5, 4, 0, y + 4.6, 0), cream); put(new THREE.ConeGeometry(3.6, 4.6, 4).rotateY(Math.PI / 4).translate(0, y + 10.1, 0), green); put(new THREE.CylinderGeometry(1.35, 1.35, 0.2, 20).rotateX(Math.PI / 2).translate(0, y + 5.7, 2.05), 0xffffff, 1.3); put(box(0.14, 1, 0.1, 0, y + 6.1, 2.2), 0x111111); put(box(0.7, 0.14, 0.1, 0.3, y + 5.7, 2.2), 0x111111); put(new THREE.CylinderGeometry(0.06, 0.06, 5, 5).translate(0, y + 14.4, 0), 0xeeeeee); put(box(2, 1.1, 0.05, 1, y + 16.2, 0), 0x24408e); }
+  }
+  // ---- grass bank, trees, scoreboard, cathedral ----
+  if (G.hill) { strip([[70.6, 0, 0.8], [70.6, 0.9, 0.95], [71, 1, 1], [84, 5.4, 0.95], [97, 8.2, 0.85], [125, 9, 0.6], [150, 2, 0.4]], ...G.hill, 0x5a7d3a); for (let r = 0; r < 17; r += 1.2) arcRow(73 + r * 1.35, 0.9 + r * 0.42, G.hill[0] + 1 + Math.random() * 2, G.hill[1] - 1 - Math.random() * 2, 0.96); }
+  const clump = (x, y, z, s, dark) => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), n = 1 + 0.17 * Math.sin(X * 7 + s * 9) * Math.sin(Y * 8 + z) + 0.14 * Math.sin(Z * 9 + x); p.setXYZ(i, X * n * s * 1.12, Y * n * s * 0.86, Z * n * s * 1.12); } g.translate(x, y, z); add(g, col.setHSL(0.25 + Math.random() * 0.05, 0.38, dark).getHex(), 1, (a, b, c) => 0.62 + 0.45 * Math.min(1, Math.max(0, (b - y) / s * 0.5 + 0.5)) + 0.2 * Math.sin(a * 5.1) * Math.sin(b * 4.7 + c * 5.3) + 0.12 * Math.sin(a * 11.3 + b * 9.1) * Math.sin(c * 12.7), [x, y, z]); };
+  for (const [a0, a1, R, n, s] of G.trees || []) for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + rnd(0.15, 0.85)) / n, r = R + rnd(-4, 5), x = Math.sin(a * RAD) * r, z = Math.cos(a * RAD) * r, base = G.hill && a > G.hill[0] && a < G.hill[1] && r < 118 ? 7.5 : 0, h = 7 * s * rnd(0.8, 1.2); if (Math.abs(a - 180) < 7 && R < 120) continue;
+    add(new THREE.CylinderGeometry(0.35 * s, 0.6 * s, h, 6).translate(x, base + h / 2, z), 0x5b4632); for (let k = 0; k < 4; k++) clump(x + rnd(-3, 3) * s, base + h + rnd(-0.6, 2.8) * s, z + rnd(-3, 3) * s, rnd(2.9, 4.1) * s, rnd(0.17, 0.24)); }
+  if (G.board) { const small = id === 'village', a = G.board, R = small ? 74 : 99, y = small ? 0 : 8, w = small ? 9 : 24, h = small ? 4 : 11; add(at(box(w, h, 3, 0, y + h / 2 + (small ? 1.2 : 1.5), 0), a, R), 0x1d2b22); add(at(box(w + 0.8, 0.5, 3.6, 0, y + h + (small ? 1.4 : 1.8), 0), a, R), 0xe6dcc0); for (const x of [-w / 2 + 0.6, w / 2 - 0.6]) add(at(box(0.5, 3, 0.5, x, y + 0.5, 0), a, R), 0x2a3a30);
+    if (!small) { const s = new THREE.Shape(); s.moveTo(-4, 0); s.lineTo(4, 0); s.lineTo(0, 2.6); add(at(new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, y + h + 2, 0.6), a, R), 0xe6dcc0); add(at(new THREE.CylinderGeometry(0.8, 0.8, 0.15, 18).rotateX(Math.PI / 2).translate(0, y + h + 2.9, 1.7), a, R), 0xffffff, 1.3); }
+    const t = keep(tex(1024, 470, g => { g.fillStyle = '#18241c'; g.fillRect(0, 0, 1024, 470); g.fillStyle = '#f2efe2'; g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.fillText(small ? 'VILLAGE CRICKET CLUB' : 'SCOREBOARD', 512, 44); g.font = '600 26px Georgia,serif'; ['BATSMEN', 'BOWLERS'].forEach((s, i) => g.fillText(s, 250 + i * 524, 88)); for (let c = 0; c < 2; c++) for (let r = 0; r < 9; r++) { g.fillStyle = r % 2 ? '#22332a' : '#1c2b22'; g.fillRect(24 + c * 512, 104 + r * 39, 464, 36); g.fillStyle = '#f2efe2'; g.textAlign = 'left'; g.font = '600 25px Georgia,serif'; g.fillText(pick(['HARRIS', 'WALSH', 'TAYLOR', 'SINGH', 'OBRIEN', 'COOPER', 'NGUYEN', 'MURRAY', 'KELLY', 'PATEL']), 40 + c * 512, 131 + r * 39); g.textAlign = 'right'; g.fillText(String(Math.floor(Math.random() * 90)), 470 + c * 512, 131 + r * 39); } })), m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w - 1, h - 0.8)), keep(new THREE.MeshBasicMaterial({ map: t }))); m.position.set(Math.sin(a * RAD) * (R - 1.55), y + h / 2 + (small ? 1.2 : 1.5), Math.cos(a * RAD) * (R - 1.55)); m.rotation.y = a * RAD + Math.PI; m.userData.themed = true; group.add(m); }
+  if (G.cathedral || G.church) { const a = G.cathedral || G.church, two = !!G.cathedral, R = two ? 205 : 150, k = two ? 1.5 : 0.8, st = 0xc9ad83, sl = 0x59606b, put = (g, c) => add(at(g.scale(k, k, k), a, R), c); put(box(16, 18, 34, 0, 9, -14), st); { const s = new THREE.Shape(); s.moveTo(-8.6, 0); s.lineTo(8.6, 0); s.lineTo(0, 10); put(new THREE.ExtrudeGeometry(s, { depth: 34, bevelEnabled: false }).translate(0, 18, -31), sl); }
+    for (const x of two ? [-10.5, 10.5] : [0]) { put(box(7.5, 33, 7.5, x, 16.5, 4), st); put(new THREE.ConeGeometry(5.2, 23, 8).translate(x, 44.5, 4), st); for (const dx of [-3.3, 3.3]) for (const dz of [-3.3, 3.3]) put(new THREE.ConeGeometry(0.9, 6, 4).translate(x + dx, 36, 4 + dz), st); for (const y of [12, 22, 28]) put(box(1.6, 5, 0.3, x, y, 7.8), 0x3b3a40); } if (two) put(new THREE.CylinderGeometry(3.3, 3.3, 0.4, 20).rotateX(Math.PI / 2).translate(0, 19, 3.2), 0x3d4a63); }
+  if (G.fence) { for (let i = 0; i < 260; i++) { const a = i / 260 * 360; add(at(box(0.9, 0.95, 0.05, 0, 0.55, 0), a, 67.6), 0xf4f3ec); } strip([[69, 0, 0.8], [90, 0.4, 0.7], [160, 3, 0.5]], 0, 360, 0x587d38); }
+
+  // ---- one mesh each for structure, steel, lamps ----
+  const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
+  const solid = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), body = new THREE.Mesh(g, solid); body.frustumCulled = false; group.add(body);
+  const steelM = keep(new THREE.MeshBasicMaterial({ color: 0x59626e })), steelC = new THREE.Color(G.stands[0]?.roof.ribs ?? 0x59626e); if (steel.length) group.add(new THREE.Mesh(keep(mergeGeometries(steel)), steelM));
+  let eaves = null; if (lit.length) { eaves = new THREE.Mesh(keep(mergeGeometries(lit)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6dc, toneMapped: false }))); group.add(eaves); }
+
+  const crowdMat = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: people }, uT: time, uE: excite, light: { value: 0.8 }, full: { value: G.crowd }, conf: { value: G.confetti ? 1 : 0 }, bank: { value: G.hill || G.fence ? 1 : 0 } },
+    vertexShader: 'attribute vec3 seat;attribute vec3 tint;varying vec2 u;varying vec3 s;varying vec3 c0;void main(){u=uv;s=seat;c0=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform sampler2D map;uniform float uT,uE,light,full,conf,bank;varying vec2 u;varying vec3 s;varying vec3 c0;
+      #define DONE(x) gl_FragColor=vec4(x,1.);
+      void main(){float c=floor(u.x*32.);float h=fract(sin(c*12.9898+floor(s.x+.5)*78.233)*43758.5453);float h2=fract(h*57.31);
+      if(s.x<15.5&&abs(sin(s.y))<.108)discard;float dk=s.z*light;vec3 o;
+      bool grassy=bank>.5&&abs(s.y-3.1766)<.77;
+      if(fract(s.y*4.4563+.5)<.05&&!grassy){if(u.y>.30)discard;o=mix(vec3(.42,.43,.44),vec3(.72,.62,.2),step(.25,u.y))*dk;}
+      else if(h>full*(grassy?.62:1.)){if(grassy)discard;float f=abs(fract(u.x*32.)-.5);if(f>.40||u.y>.56)discard;
+        vec3 q=c0;if(conf>.5){q=h2<.2?vec3(.19,.014,.045):h2<.4?vec3(.76,.46,.03):h2<.6?vec3(.025,.21,.47):h2<.8?vec3(.012,.32,.25):vec3(.86,.83,.74);}
+        o=q*(.5+u.y*1.1)*(1.-smoothstep(.32,.40,f)*.6)*dk;}
+      else{vec2 dx=dFdx(u)*vec2(1.,.5),dy=dFdy(u)*vec2(1.,.5);float hop=abs(sin(uT*(4.+3.*h)+h*6.283))*uE*.2;
+        vec2 q=vec2(u.x,clamp(u.y-hop,.01,.985)*.5+step(.5,fract(h*7.))*.5);vec4 t=textureGrad(map,q,dx,dy);if(t.a<.45)discard;o=t.rgb/max(t.a,.5)*dk*(.62+.3*h2)*(.45+.55*u.y);}
+      DONE(o)
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` }));
+  if (rp.length) { const cg = keep(new THREE.BufferGeometry()); cg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2)); cg.setAttribute('seat', new THREE.Float32BufferAttribute(rr, 3)); cg.setAttribute('tint', new THREE.Float32BufferAttribute(rs, 3)); cg.setIndex(ri); const m = new THREE.Mesh(cg, crowdMat); m.frustumCulled = false; group.add(m); }
+
+  // ---- screens and light towers ----
+  const screenMat = keep(new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false })), frame = keep(new THREE.MeshBasicMaterial({ color: 0x151b28 }));
+  for (const [a, R, y, w, h] of G.screens) { const H = new THREE.Group(); H.position.set(Math.sin(a * RAD) * R, y, Math.cos(a * RAD) * R); H.rotation.y = a * RAD + Math.PI; const f = new THREE.Mesh(keep(new THREE.BoxGeometry(w + 1, h + 1, 0.5)), frame), s = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, h)), screenMat); s.position.z = 0.3; H.add(f, s); group.add(H); }
+  const glowT = keep(tex(128, 128, q => { const r = q.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,250,230,.9)'); r.addColorStop(0.3, 'rgba(255,240,210,.22)'); r.addColorStop(1, 'rgba(255,240,210,0)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128); })), glows = [], lampM = keep(new THREE.MeshBasicMaterial({ color: 0xfffbe8, toneMapped: false })), lamps = [], poles = [];
+  for (const [a, H] of G.lights) { const R = id === 'arena' ? 108 : 118, x = Math.sin(a * RAD) * R, z = Math.cos(a * RAD) * R; poles.push(new THREE.CylinderGeometry(0.8, 1.5, H, 8).translate(x, H / 2, z)); for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) lamps.push(at(box(1.35, 1.35, 0.3, (i - 3) * 1.7, (j - 2) * 1.7, 0).rotateX(0.35), a, R, H + 3)); const s = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: glowT, blending: THREE.AdditiveBlending, depthWrite: false }))); s.scale.setScalar(34); s.position.set(x * 0.98, H + 3, z * 0.98); group.add(s); glows.push(s); }
+  if (poles.length) group.add(new THREE.Mesh(keep(mergeGeometries(poles)), steelM), new THREE.Mesh(keep(mergeGeometries(lamps)), lampM));
+  return { group, shade: G.shade,
+    theme(day, dull = 1) { solid.color.setScalar((day ? 1 : 0.62) * dull); crowdMat.uniforms.light.value = (day ? 1.15 : 0.8) * dull; steelM.color.copy(steelC).multiplyScalar(day ? 1 : 0.55); glows.forEach(s => s.visible = !day); lampM.color.set(day ? 0x9aa4b5 : 0xfffbe8); if (eaves) eaves.visible = !day; group.traverse(m => { if (m.userData.themed) m.material.color.setScalar(day ? 1 : 0.7); }); },
+    dispose() { group.removeFromParent(); own.forEach(x => x.dispose()); } };
+}
