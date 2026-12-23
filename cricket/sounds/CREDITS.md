@@ -1,0 +1,23 @@
+# Sound credits
+
+All from freesound.org, all Creative Commons 0 (public domain). Cut and mixed with tools/sounds.py.
+
+- Catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/813394/
+- Cricket ball bouncing on a bat.wav by GH0STY_XD: https://freesound.org/s/594342/
+- catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/816984/
+- Glove Catch 1 FF014.aif by martinimeniscus: https://freesound.org/s/164499/
+- applause cheer ext medium crowd enthusiastic whistling for outdoor show nice if take out close claps.flac by kyles: https://freesound.org/s/455659/
+- Bat Hit 9 FF095.aif by martinimeniscus: https://freesound.org/s/162886/
+- crowd `oh - - disappointed.mp3 by mrrap4food: https://freesound.org/s/619007/
+- Falling Bamboo by AyeJayCee: https://freesound.org/s/326299/
+- Soccer stadium Oehh.wav by Sandermotions: https://freesound.org/s/494362/
+- Drum Stick Fall.WAV by myfreesoundaccount1998: https://freesound.org/s/595720/
+- Crowd Ooohs and Ahhhs in Excitement by noah0189: https://freesound.org/s/264499/
+- Weapon Swings - Variations by SecureSubset: https://freesound.org/s/784302/
+- Crowd Cheer by FoolBoyMedia: https://freesound.org/s/397434/
+- bowling pins stereo.aif by Bruce Burbank: https://freesound.org/s/151204/
+- Stadium Crowd by stomachache: https://freesound.org/s/274516/
+- Rain in garden by Mjeno: https://freesound.org/s/399277/
+- Footstep_Grass_5.wav by GiocoSound: https://freesound.org/s/421135/
+- snd_footsteps_grass.wav by keeganjohn: https://freesound.org/s/512632/
+- Bouncy Ball Bouncing on Dry Grass by NathanaelBray: https://freesound.org/s/650976/

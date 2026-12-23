@@ -299,7 +299,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (net && !net.owner) return; // the batter's headset keeps the score
   if (r.wide) match.add({ wide: true }); else match.add(r);
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
-  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; fielders.forEach(f => { if (!f.target) f.setMode('cheer'); else f.target.then = 'cheer'; }); umpire.setMode('out'); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; }
+  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; fielders.forEach(f => { if (!f.target) f.setMode('cheer'); else f.target.then = 'cheer'; }); umpire.setMode('out'); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; }
   show(big, small, color, wait); say(comment(r, big)); drawScore();
   after(wait, afterBall);
 }

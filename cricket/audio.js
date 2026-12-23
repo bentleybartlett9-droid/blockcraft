@@ -1,5 +1,29 @@
-// All sounds are synthesised, so there is nothing to download.
+// Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
+const rec = {}, lastPick = {}; let table = {}, bed, rainBed;
 let ctx, noise, crowd, master, hall, rainG, voice = true;
+const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
+async function loadSounds() {
+  const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
+  try { table = await (await fetch(new URL('sounds/hits.json', import.meta.url))).json(); } catch { table = {}; }
+  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain'].map(get));
+  const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
+  if (rec.crowd) { bed.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5); crowd.gain.setTargetAtTime(0.012, ctx.currentTime, 0.5); loop('crowd', bed); }
+  if (rec.rain) { rainG.disconnect(); loop('rain', rainBed); }
+}
+// One strike from the hits file, never the same take twice running, a touch different each time.
+function play(kind, vol, rate = 1, wet = 0, low = 0) {
+  const t = table[kind]; if (!ctx || !rec.hits || !t) return false;
+  let i = Math.floor(Math.random() * t.length); if (t.length > 1 && i === lastPick[kind]) i = (i + 1) % t.length; lastPick[kind] = i;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = rec.hits; s.playbackRate.value = rate * (0.96 + Math.random() * 0.08); g.gain.value = vol;
+  if (low) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = low; s.connect(f).connect(g); } else s.connect(g);
+  out(g, wet); s.start(0, t[i][0], t[i][1]); return true;
+}
+// A longer crowd recording, faded out after `dur` seconds.
+function swell(n, vol, dur, when = 0, fade = 0.9) {
+  if (!ctx || !rec[n]) return false; const t = ctx.currentTime + when, s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = rec[n]; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.setValueAtTime(vol, t); g.gain.setTargetAtTime(0, t + dur, fade); s.connect(g).connect(master); s.start(t); s.stop(t + dur + fade * 6); return true;
+}
+export const soundsReady = () => Object.keys(rec);
 export function startAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -18,6 +42,7 @@ export function startAudio() {
     l.frequency.value = 0.11 + Math.random() * 0.5; lg.gain.value = v.gain.value * 0.45; fl.gain.value = f * 0.12; l.connect(lg).connect(v.gain); l.connect(fl).connect(b.frequency); l.start(); s.connect(b).connect(v).connect(p).connect(crowd); s.start();
   }
   rainG = ctx.createGain(); rainG.gain.value = 0; rainG.connect(master); const rs = ctx.createBufferSource(), rf = ctx.createBiquadFilter(); rs.buffer = noise; rs.loop = true; rf.type = 'highpass'; rf.frequency.value = 1800; rs.connect(rf).connect(rainG); rs.start();
+  bed = ctx.createGain(); bed.gain.value = 0; bed.connect(master); rainBed = ctx.createGain(); rainBed.gain.value = 0; rainBed.connect(master); loadSounds();
 }
 function out(g, wet) { g.connect(master); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(hall); } }
 function burst(freq, q, dur, vol, type = 'bandpass', when = 0, wet = 0) {
@@ -35,23 +60,34 @@ const wood = (base, ring, vol, wet, when = 0) => [[1, 1], [2.32, 0.6], [4.25, 0.
 export const sfx = {
   bat(q, speed, weight = 1, edge = false) {
     const v = Math.min(1, 0.3 + speed / 32), b = 400 / Math.sqrt(weight);
+    if (rec.hits && table.bat) {
+      if (edge) play('tap', v * 0.55, 1.5, 0.2);
+      else if (q > 0.55) { play('bat', v * 1.7, 1.04 / Math.sqrt(weight), 0.7); tone(150, 62, 0.12, v * 0.5 * weight, 'sine', 0, 0.2); }
+      else { play('tap', v * 0.9, 0.75 / Math.sqrt(weight), 0.2, 2600); tone(120, 60, 0.1, v * 0.4); }
+      return;
+    }
     if (edge) { burst(5200, 1.5, 0.018, v * 0.9); wood(1250, 0.035, v * 0.35, 0.25); }
     else if (q > 0.55) { burst(3800, 0.6, 0.012, v * 1.3, 'highpass', 0, 0.9); burst(1700, 1, 0.035, v * 0.9, 'bandpass', 0, 0.9); wood(b, 0.1, v * 0.75, 0.9); tone(150, 62, 0.13, v * 0.75 * weight, 'sine', 0, 0.3); }
     else { burst(900, 0.9, 0.04, v * 0.8); wood(b * 0.62, 0.06, v * 0.6, 0.25); tone(120, 60, 0.1, v * 0.5); }
   },
-  bounce() { tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },
-  stumps() { burst(3000, 0.7, 0.03, 0.9, 'highpass', 0, 0.6); for (let i = 0; i < 6; i++) wood(520 + Math.random() * 420, 0.09, 0.5 / (1 + i * 0.35), 0.5, i * (0.03 + Math.random() * 0.035)); wood(1500, 0.05, 0.22, 0.4, 0.33); wood(1700, 0.05, 0.16, 0.4, 0.45); },
-  glove() { burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },
-  step() { burst(220, 0.9, 0.06, 0.2); burst(1400, 0.7, 0.03, 0.04); },
-  whoosh(v) { burst(700, 0.8, 0.16, Math.min(0.3, v * 0.012)); },
+  bounce() { if (play('bounce', 0.5)) return; tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },
+  stumps() { if (play('stumps', 1.1, 1.05, 0.5)) return; burst(3000, 0.7, 0.03, 0.9, 'highpass', 0, 0.6); for (let i = 0; i < 6; i++) wood(520 + Math.random() * 420, 0.09, 0.5 / (1 + i * 0.35), 0.5, i * (0.03 + Math.random() * 0.035)); wood(1500, 0.05, 0.22, 0.4, 0.33); wood(1700, 0.05, 0.16, 0.4, 0.45); },
+  glove() { if (play('glove', 0.5, 0.9, 0.12)) return; burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },
+  step() { if (play('step', 0.3)) return; burst(220, 0.9, 0.06, 0.2); burst(1400, 0.7, 0.03, 0.04); },
+  whoosh(v) { if (play('whoosh', Math.min(0.45, v * 0.02), 0.85)) return; burst(700, 0.8, 0.16, Math.min(0.3, v * 0.012)); },
   click() { tone(700, 900, 0.05, 0.15); },
   cheer(level, dur) {
+    if (ctx && rec.cheer && rec.claps) {
+      const t = ctx.currentTime, g = bed.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.12 + level * 0.25, t, 0.2); g.setTargetAtTime(0.12, t + dur, 1.5);
+      if (level > 0.6) swell('cheer', level * 0.9, dur + 1.5, 0.05, 1.1); swell('claps', 0.25 + level * 0.45, dur + 1, level > 0.6 ? 0.5 : 0.1, 1); return;
+    }
     if (!ctx) return; const t = ctx.currentTime, g = crowd.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.05 + level * 0.5, t, 0.16); g.setTargetAtTime(0.05, t + dur, 1.3);
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
     if (level > 0.6) for (let i = 0; i < 4; i++) tone(2100 + Math.random() * 500, 2700 + Math.random() * 500, 0.25 + Math.random() * 0.2, 0.012, 'sine', 0.4 + Math.random() * dur);
   },
-  ooh() { if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
-  rain(on) { if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
+  aww() { swell('aww', 0.55, 1.8); },
+  ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
+  rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };
 // Spoken commentary, where the browser has a voice.
 export function speak(text, on) { try { if (!on || !ctx || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.12; const vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang === 'en-AU') || vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang?.startsWith('en')) || null; speechSynthesis.speak(u); } catch { /* no voice */ } }
