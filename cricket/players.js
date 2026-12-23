@@ -51,7 +51,7 @@ export class Squad {
   }
   night(on) { // floodlights throw a faint shadow four ways
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), blob = (x, y, rx, ry, rot, a) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(0,0,0,${a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); };
-    blob(128, 128, on ? 22 : 30, on ? 22 : 30, 0, 0.5); if (on) for (const a of [0.75, 2.4, 3.9, 5.55]) blob(128 - Math.sin(a) * 55, 128 - Math.cos(a) * 55, 13, 66, -a, 0.3);
+    blob(128, 128, on ? 22 : 30, on ? 22 : 30, 0, 0.5); if (on) for (const a of [0.75, 2.4, 3.9, 5.55]) blob(128 - Math.sin(a) * 55, 128 - Math.cos(a) * 55, 13, 66, -a, 0.3); else blob(128 - 33, 128 - 20, 13, 46, -1.03, 0.42);
     this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
   }
   material(kind, slot, kit) {

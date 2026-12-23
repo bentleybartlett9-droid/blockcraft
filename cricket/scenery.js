@@ -88,3 +88,26 @@ export function crowdTexture() {
   }
   const t = texture(c); t.wrapS = THREE.RepeatWrapping; return t;
 }
+
+// ---------- the city beyond ----------
+export function cityTexture(kind) {
+  const flats = kind === 'flats', W = flats ? 512 : 2048, H = flats ? 768 : 512, c = canvas(W, H), g = c.getContext('2d'), nc = canvas(W, H), n = nc.getContext('2d');
+  const tower = (x, w, h, base, win, k) => { const y = H - h, q = g.createLinearGradient(x, 0, x + w, 0); q.addColorStop(0, `hsl(${base[0]},${base[1]}%,${base[2] + 8}%)`); q.addColorStop(0.62, `hsl(${base[0]},${base[1]}%,${base[2]}%)`); q.addColorStop(0.63, `hsl(${base[0]},${base[1]}%,${base[2] - 14}%)`); q.addColorStop(1, `hsl(${base[0]},${base[1]}%,${base[2] - 17}%)`); g.fillStyle = q; g.fillRect(x, y, w, h); n.fillStyle = `hsl(222,24%,${rnd(7, 11)}%)`; n.fillRect(x, y, w, h);
+    for (let v = y + 5; v < H - 4; v += win[1]) for (let u = x + 3; u < x + w - win[0]; u += win[0]) { g.fillStyle = `rgba(${R() < 0.12 ? '225,236,244' : '44,62,82'},${rnd(0.28, 0.62) * k})`; g.fillRect(u, v, win[0] * 0.66, win[1] * 0.55); if (R() < 0.36) { n.fillStyle = `hsl(${rnd(34, 50)},${rnd(45, 85)}%,${rnd(42, 78)}%)`; n.fillRect(u, v, win[0] * 0.66, win[1] * 0.55); } } };
+  if (flats) { tower(20, 330, 690, [30, 9, 66], [33, 26], 1); tower(300, 200, 610, [210, 10, 54], [25, 26], 1); g.strokeStyle = 'rgba(245,245,240,.75)'; g.lineWidth = 4; for (let y = H - 684; y < H; y += 26) { g.beginPath(); g.moveTo(24, y); g.lineTo(225, y); g.stroke(); } }
+  else { for (let r = 0; r < 3; r++) for (let i = 0; i < 26; i++) { const u = (i + R()) / 26, peak = Math.exp(-Math.pow((u - 0.5) / 0.24, 2)), w = rnd(34, 72) - r * 4, h = 215 + peak * rnd(30, 250 - r * 55) + rnd(-20, 25); tower(u * W - w / 2, w, h, [rnd(196, 226) - (R() < 0.3 ? 175 : 0), rnd(6, 20), rnd(44, 68)], [6 + R() * 4, 6 + R() * 3], 0.75); if (R() < 0.25) { g.fillStyle = '#7d8a97'; g.fillRect(u * W - 2, H - h - 30, 4, 32); } }
+    g.globalCompositeOperation = 'source-atop'; const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(150,176,206,.16)'); q.addColorStop(1, 'rgba(170,192,214,.42)'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
+  const t = texture(c); t.userData.night = texture(nc); return t;
+}
+
+// The old Adelaide board, with made-up players.
+export function boardTexture() {
+  const c = canvas(2048, 712), g = c.getContext('2d'), Y = '#f0b429', put = (t, x, y, s = 38, al = 'left', col = Y) => { g.fillStyle = col; g.font = `800 ${s}px "Arial Narrow",Arial,sans-serif`; g.textAlign = al; g.fillText(t, x, y); }, flap = (x, y, w, t) => { g.fillStyle = '#0c0e0f'; g.fillRect(x, y - 36, w, 44); if (t) put(t, x + w / 2, y, 36, 'center', '#f4f2e8'); };
+  g.fillStyle = '#17191a'; g.fillRect(0, 0, 2048, 712); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},.04)`; g.fillRect(i * 34.2, 0, 32, 712); }
+  g.strokeStyle = 'rgba(255,255,255,.09)'; g.lineWidth = 2; for (let y = 88; y < 700; y += 52) { g.beginPath(); g.moveTo(0, y); g.lineTo(2048, y); g.stroke(); }
+  put('AUSTRALIA', 250, 56, 38, 'center', '#f4f2e8'); ['1ST INNINGS', '2ND INNINGS', '1ST INNINGS', '2ND INNINGS', 'WICKETS', '', 'SUNDRIES', 'TOTAL'].forEach((t, i) => { const y = 128 + i * 64; if (t) { put(t, 34, y, 42); flap(356, y, 110, i === 0 ? '312' : i === 4 ? '4' : i === 6 ? '11' : i === 7 ? '187' : ''); } });
+  put('BOWLERS', 560, 56); put('W', 880, 56); put('RUNS', 960, 56); put('BATSMEN', 1160, 56); put('OUT', 1530, 56); put('RUNS', 1660, 56); put('FALL', 1890, 56);
+  const bw = ['HARRIS', 'SINGH', 'COOPER', 'WALSH', 'MURRAY'], bt = ['TAYLOR', 'OBRIEN', 'KELLY', 'NGUYEN', 'PATEL', 'BAKER', 'WRIGHT', 'HUGHES', 'STONE', 'FLYNN', 'REID'];
+  for (let i = 0; i < 11; i++) { const y = 126 + i * 52; if (i < 9) { put(String(i + 1), 510, y, 36); flap(560, y, 290, bw[i] || ''); flap(870, y, 60, bw[i] ? String(Math.floor(R() * 3)) : ''); flap(955, y, 110, bw[i] ? String(Math.floor(rnd(12, 70))) : ''); } flap(1160, y, 340, bt[i]); flap(1525, y, 90, i < 4 ? 'OUT' : ''); flap(1655, y, 120, i < 6 ? String(Math.floor(rnd(2, 88))) : ''); put(String(i + 1), 1850, y, 36); flap(1900, y, 120, i < 4 ? String(31 + i * 38) : ''); }
+  put('UMPIRES', 560, 690, 38); return texture(c);
+}
