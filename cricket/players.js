@@ -9,6 +9,8 @@ const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fiel
 const FACE = { fielder1: 'fielder1', batter: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
 const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
 const LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', 'squat', 'cheer', 'four', 'bat', 'stance']);
+// Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
+const GAIT = { run: 3.47 / 0.62, jog: 2.36 / 0.76, walk: 1.485 / 1.1 };
 const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 // Shirt, trousers and trim are tinted through a mask, so one texture serves every team.
@@ -34,8 +36,8 @@ export async function loadPeople() {
   await Promise.all(KINDS.filter(k => !FACE[k] || FACE[k] === k).map(async n => {
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
-  const models = {};
-  await Promise.all(KINDS.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries(g.animations.map(a => [a.name, a])) }; }));
+  const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
+  await Promise.all(KINDS.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))].map(a => [a.name, a])) }; }));
   return { tex, models };
 }
 
@@ -82,7 +84,7 @@ export class Player {
     });
     this.mixer = new THREE.AnimationMixer(this.root); this.actions = {};
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
-    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013;
+    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0;
     this.rest = this.actions.bat ? 'bat' : 'idle'; this.setMode('idle'); this.now.time = index * 0.6;
   }
   kit(k) { for (const m of this.meshes) m.material = this.squad.material(this.kind, m.userData.slot, k); }
@@ -98,8 +100,14 @@ export class Player {
     else if (m !== 'run' && m !== 'bowl') this.play(m === 'idle' ? this.rest : m, m === 'throw' ? 0.08 : 0.25);
   }
   runTo(x, z, speed, then = 'idle') {
-    this.target = { x, z, then }; this.speed = speed; this.mode = 'run'; this.modeT = 0;
-    const gait = speed > 4.6 ? ['run', 5.6] : speed > 1.9 ? ['jog', 3.1] : ['walk', 1.35]; this.play(gait[0], 0.18, Math.min(1.7, speed / gait[1]));
+    // Get up to speed and slow down like a person, but still arrive exactly when asked.
+    const d = Math.hypot(x - this.pos.x, z - this.pos.z), T = d / Math.max(0.1, speed), v0 = Math.min(this.vel, speed * 1.2), a = Math.min(0.5, T * 0.35), b = then === 'catch' ? 0 : Math.min(0.5, T * 0.3);
+    this.trip = { x0: this.pos.x, z0: this.pos.z, d, T, v0, a, b, v: Math.max(0.05, (d - v0 * a / 2) / Math.max(0.05, T - a / 2 - b / 2)), t: 0 };
+    this.target = { x, z, then }; this.speed = speed; this.mode = 'run'; this.modeT = 0; this.stride(this.trip.v);
+  }
+  stride(v) { // the gait for this speed, carrying on from the same foot
+    const g = v > 4.4 ? 'run' : v > 1.9 ? 'jog' : 'walk', was = this.now, k = was && was !== this.actions[g] && GAIT[was.getClip().name] ? was.time / was.getClip().duration : null;
+    this.play(g, 0.22, 1); if (k !== null && this.now !== was) this.now.time = k * this.now.getClip().duration;
   }
   bowl(t, style) { // t: seconds from release, negative before it
     if (this.mode !== 'bowl') { this.mode = 'bowl'; this.play(style.clip, 0.12, 0); } this.bt = t; this.style = style; this.target = null;
@@ -121,15 +129,21 @@ export class Player {
       const q = this.bowlPos(this.bt, this.style); this.pos.x = q.x; this.pos.z = q.z; this.heading = 0; const c = this.now.getClip().duration;
       this.now.paused = false; this.now.enabled = true; this.now.setEffectiveTimeScale(0); this.now.time = Math.min(c - 0.001, Math.max(0, this.bt + this.style.time));
     } else if (this.target) {
-      const dx = this.target.x - this.pos.x, dz = this.target.z - this.pos.z, d = Math.hypot(dx, dz), step = this.speed * dt;
-      if (d <= step) { this.pos.x = this.target.x; this.pos.z = this.target.z; const then = this.target.then; this.target = null; this.setMode(then, ball); }
-      else { this.pos.x += dx / d * step; this.pos.z += dz / d * step; if (!this.target.slide) turn = Math.atan2(dx, dz); }
+      const q = this.trip, dx = this.target.x - q.x0, dz = this.target.z - q.z0; q.t += dt;
+      if (q.t >= q.T || q.d < 0.01) { this.pos.x = this.target.x; this.pos.z = this.target.z; this.vel = q.b ? 0 : q.v; const then = this.target.then; this.target = null; this.setMode(then, ball); }
+      else {
+        const t = q.t, e = q.T - q.b, s = t < q.a ? q.v0 * t + (q.v - q.v0) * t * t / (2 * q.a) : t < e ? (q.v0 + q.v) * q.a / 2 + q.v * (t - q.a) : q.d - q.v * (q.T - t) ** 2 / (2 * q.b);
+        this.vel = t < q.a ? q.v0 + (q.v - q.v0) * t / q.a : t < e ? q.v : q.v * (q.T - t) / q.b; const k = Math.min(1, Math.max(0, s / q.d)); this.pos.x = q.x0 + dx * k; this.pos.z = q.z0 + dz * k;
+        const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.x)); if (!this.target.slide) turn = Math.atan2(dx, dz);
+      }
     } else {
-      const f = this.face || ball; if (f) turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z);
+      this.vel = 0; const f = this.face || ball; if (f) turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z);
       if (this.mode === 'throw' && this.modeT > 0.95) this.setMode('idle');
     }
+    const was = this.heading;
     if (turn !== null) { let d = (turn - this.heading) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.heading += d * Math.min(1, dt * 9); }
     this.root.position.set(this.pos.x, 0, this.pos.z); this.root.rotation.y = this.heading;
+    if (dt > 0) { const bank = Math.max(-0.22, Math.min(0.22, -(this.heading - was) / dt * this.vel * 0.035)); this.lean += (bank - this.lean) * Math.min(1, dt * 8); this.root.rotation.order = 'YXZ'; this.root.rotation.z = this.lean; } // lean into a turn
     // Men out in the deep, standing about, only need a few updates a second.
     this.lag += dt; const far = Math.hypot(this.pos.x, this.pos.z) > 24, every = !far ? 0 : this.mode === 'idle' || this.mode === 'ready' ? 0.07 : 0.026;
     if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; }

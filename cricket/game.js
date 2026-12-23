@@ -15,7 +15,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const S = Object.assign({ mode: 't20', pace: 'key', level: 'club', bowling: 'mix', hand: 'right', angle: 0, twist: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', weather: 'sun', voice: true, ball: 'pace', career: null }, (() => { try { return JSON.parse(localStorage.getItem('middleStump2') || '{}'); } catch { return {}; } })());
+const S = Object.assign({ mode: 't20', pace: 'key', level: 'club', bowling: 'mix', hand: 'right', angle: 0, twist: 0, turn: 0, grip: null, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', weather: 'sun', voice: true, ball: 'pace', career: null }, (() => { try { return JSON.parse(localStorage.getItem('middleStump2') || '{}'); } catch { return {}; } })());
 const save = () => { try { localStorage.setItem('middleStump2', JSON.stringify(S)); } catch { /* private window */ } };
 const bowling = () => !!game?.bowling, lvl = () => game?.level ?? S.level, off = () => bowling() || S.hand === 'right' ? 1 : -1;
 let match = null, last = { speed: '', name: '' }, game = null, gate = null, caption = '';
@@ -186,7 +186,7 @@ function drawMenu() {
     } else if (page === 'friends') friendsPage(text, btn, cycle);
     else {
       let y = 150; const next = (...a) => { row(y, ...a); y += 88; }, yes = [[true, 'On'], [false, 'Off']];
-      next('Hand', [['right', 'Right-handed'], ['left', 'Left-handed']], S.hand, v => { S.hand = v; place(); }); next('Bat angle', [[-10, 'Tilt down'], [0, `${S.angle}\u00b0, reset`], [10, 'Tilt up']], null, v => S.angle = v ? clamp(S.angle + v, -50, 50) : 0);
+      next('Hand', [['right', 'Right-handed'], ['left', 'Left-handed']], S.hand, v => { S.hand = v; place(); }); next('Bat angle', [[-10, 'Tilt down'], [0, `${S.angle}\u00b0, reset`], [10, 'Tilt up']], null, v => { if (v) S.angle = clamp(S.angle + v, -50, 50); else { S.angle = S.turn = 0; S.grip = null; } });
       next('Bowling you face', Object.entries(P.BOWLERS), S.bowling, v => S.bowling = v); next('Weather', [['sun', 'Clear'], ['cloud', 'Overcast'], ['rain', 'Rain']], S.weather, v => { S.weather = v; dress(S.mode); });
       next('Your field', Object.entries(FIELD_NAMES), S.field, v => S.field = v); next('Spoken commentary', yes, S.voice, v => S.voice = v);
       text('Overcast skies help the ball swing. Rain can cut a match short.', 44, y + 34, 30);
@@ -246,7 +246,7 @@ function toGuard() {
   if (!renderer.xr.isPresenting) { nextBall(); return; }
   state = 'guard'; recentre();
   if (bowling()) show('Your bowling', 'Face the batter with room to swing your arm. Pull the trigger.', '#ffc93c', 1e9);
-  else show(game.f.duel ? `${game.name(match.who)}: take guard` : 'Take guard', 'Stand side-on, bat pointing down, face to the bowler. Pull the trigger.', '#ffc93c', 1e9);
+  else show(game.f.duel ? `${game.name(match.who)}: take guard` : 'Take guard', 'Stand side-on, bat pointing down, face to the bowler. Pull the trigger. If the bat feels crooked, press A to straighten it.', '#ffc93c', 1e9);
 }
 function nextBall() {
   R = null; missed = null; dress(); if (net) { netBall(); return; }
@@ -258,8 +258,8 @@ function nextBall() {
   D.wide = (!game.solo || game.f.chase) && Math.random() < 0.03; if (D.wide) Object.assign(D, { line: off() * 1.2, swing: 0, turn: 0 });
   condition(D);
   if (game.powerplay || match.atBreak || match.balls === 0) world.setWear(game.wear); setField(D.kind); setGate();
-  const st = STYLE[D.kind], b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 7);
-  for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, f.role === 'field' ? 7 : 4);
+  const st = STYLE[D.kind], b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 6);
+  for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6);
   state = 'ready'; T = 0; taps = 0; drawScore();
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
@@ -335,7 +335,7 @@ function comment(r, big) {
 // ---------- the hit ----------
 function onHit(c) {
   hitInfo = c; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy); delivery = null; state = 'play'; T = 0; trailPts = [];
-  sfx.bat(c.quality, c.batSpeed, bowling() ? 1 : BATS[S.bat].weight, c.edge); buzz(clamp(0.45 + c.batSpeed / 20, 0.45, 1), c.quality > 0.5 ? 60 : 35); if (c.quality > 0.6 && c.batSpeed > 8) setTimeout(() => buzz(0.35, 90), 65);
+  sfx.bat(c.quality, c.batSpeed, bowling() ? 1 : BATS[S.bat].weight, c.edge); feel(c);
   hitInfo.shot = P.shotName(c.v, c.p.y, off(), c.edge); hitInfo.speed = Math.hypot(c.v.x, c.v.y, c.v.z) * 3.6;
   if (path.end !== 'stumps') {
     const F = fielders.map(f => ({ x: f.pos.x, z: f.pos.z, role: f.role }));
@@ -481,37 +481,58 @@ const hands = [0, 1].map(i => {
   return h;
 });
 const batHand = () => hands.find(h => h.src?.handedness === S.hand) || null;
+// What the hit feels like: one clean kick out of the middle, a duller thud away from it, a rattle off the edge. Harder swings kick harder.
+function feel(c) {
+  const k = clamp(0.4 + c.batSpeed / 20, 0.4, 1), play = list => { let t = 0; for (const [s, ms, gap = 0] of list) { if (t) setTimeout(() => buzz(s, ms), t); else buzz(s, ms); t += ms + gap; } };
+  if (c.edge || c.quality < 0.35) play([0.6, 0.35, 0.5, 0.28, 0.38, 0.2].map(s => [s * k, 16, 16]));
+  else if (c.quality > 0.8) play([[k, 32, 14], [0.32 * k, 55]]);
+  else play([[0.72 * k, 45], [0.4 * k, 40], [0.18 * k, 60]]);
+}
 function buzz(s, ms) { try { batSource?.src?.gamepad?.hapticActuators?.[0]?.pulse(s, ms); } catch { /* no rumble */ } }
 function aimFrom(h) { h.c.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.c.matrixWorld); aimMenu(); }
 function aimMenu() { menu.updateMatrixWorld(); const hit = ray.intersectObject(menu)[0]; let n = -1; if (hit) { const x = hit.uv.x * MW, y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; drawMenu(); } return !!hit; }
 function clickMenu() { const b = buttons[hover]; if (!b) return; sfx.click(); b.fn(); if (menuOpen()) drawMenu(); }
 let rigEnd = null, settleIn = 0;
 function recentre() { // put the player's head at the batting crease, looking down the pitch
-  const f = v1.set(0, 0, -1).applyQuaternion(camera.quaternion), yaw = Math.atan2(-f.x, -f.z);
+  // Forward and up together give the way the head is turned, even when looking straight down at the bat.
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); f.multiplyScalar(Math.max(0, u.y)).addScaledVector(u, -f.y); const yaw = Math.atan2(-f.x, -f.z);
   const b = bowling(), a = -yaw + (b ? Math.PI : 0); rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); rig.position.set((b ? 0.6 : -off() * 0.45) - p.x, 0, (b ? -19.4 : -1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = b;
 }
 const TILT = new THREE.Quaternion().setFromAxisAngle(X, Math.PI / 2);
 function gripBase(h, out) { h.grip.updateWorldMatrix(true, false); h.grip.matrixWorld.decompose(pose.p, out, v1); return out.multiply(qb.setFromAxisAngle(X, S.angle * Math.PI / 180)).multiply(TILT); }
+// Reset grip: however the controller is held right now, that is the bat standing straight down with its face to the bowler.
+const inHand = new THREE.Quaternion(), turnQ = new THREE.Quaternion();
+function resetGrip(h) {
+  recentre(); S.angle = S.turn = 0; gripBase(h, qa); S.grip = qa.invert().multiply(qb.setFromAxisAngle(Y, Math.PI)).toArray(); save(); buzz(0.6, 40); sfx.click(); show('Grip set', 'Pull the trigger when you are ready.', '#7df0ae', 1e9);
+}
 function takeGuard() {
   const h = batHand();
   if (!h) { show('Pick up your bat', `Use your ${S.hand} controller`, '#ffc93c', 1e9); return; }
   recentre(); if (bowling()) { sfx.click(); popup.visible = false; nextBall(); return; }
+  if (S.grip) { sfx.click(); popup.visible = false; nextBall(); return; }
   gripBase(h, qa);
   const rod = new THREE.Vector3(0, -1, 0).applyQuaternion(qa);
   if (rod.y > -0.35) { show('Point the bat down', 'Hold it as if it is resting by your feet, then pull the trigger.', '#ffc93c', 1e9); return; }
   // Turn the blade in the hand so its face looks down the pitch in this player's own stance.
-  const d = new THREE.Vector3(0, 0, -1).applyQuaternion(qa.clone().invert()); S.twist = Math.atan2(d.x, d.z); save();
+  // The face sits square to the palm, as in a real grip; the stance only fine-tunes it, so a sloppy guard cannot leave the bat crooked.
+  const d = new THREE.Vector3(0, 0, -1).applyQuaternion(qa.clone().invert()), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)); let base = -off() * Math.PI / 2, by = wrap(Math.atan2(d.x, d.z) - base);
+  if (Math.abs(by) > Math.PI / 2) { base += Math.PI; by = wrap(by - Math.PI); } S.twist = wrap(base + clamp(by, -0.4, 0.4)); save();
   sfx.click(); popup.visible = false; nextBall();
 }
 function xrBat(dt) {
   batSource = batHand();
-  if (batSource && batSource.grip.visible) { gripBase(batSource, qa); pose.q.copy(qa).multiply(qb.setFromAxisAngle(Y, S.twist)); bat.visible = !menuOpen() && !bowling(); if (bowling()) track(batSource, dt); } else { bat.visible = false; batFresh = false; }
+  if (batSource && batSource.grip.visible) { gripBase(batSource, qa); if (S.grip) inHand.fromArray(S.grip); else inHand.setFromAxisAngle(Y, S.twist); inHand.multiply(turnQ.setFromAxisAngle(Y, S.turn)); pose.q.copy(qa).multiply(inHand); bat.visible = !menuOpen() && !bowling(); if (bowling()) track(batSource, dt); } else { bat.visible = false; batFresh = false; }
   let any = false;
   for (const h of hands) {
     h.line.visible = menuOpen() && !!h.src; if (h.line.visible && !any) any = false;
     const b = h.src?.gamepad?.buttons; if (!b) continue;
     const down = i => { const p = !!b[i]?.pressed, r = p && !h.was[i]; h.was[i] = p; return r; };
-    if (down(5)) togglePause(); if (down(4) && !menuOpen() && state === 'aim') swapBall(); if (down(3)) { recentre(); if (!menuOpen() && state !== 'guard') toGuard(); }
+    if (h === batSource && !menuOpen() && !bowling() && ['guard', 'ready'].includes(state)) { // thumbstick: turn or tilt the bat in the hand
+      const ax = h.src.gamepad.axes, sx = ax[2] || 0, sy = ax[3] || 0, x = Math.abs(sx) > 0.6 && Math.abs(sx) > Math.abs(sy), y = Math.abs(sy) > 0.6 && !x;
+      if (x) S.turn = clamp(S.turn - sx * dt * 0.7, -1.6, 1.6); if (y) S.angle = clamp(S.angle - sy * dt * 30, -50, 50);
+      if (x || y) { h.fix = true; show('Bat in your hand', `Turn ${Math.round(S.turn * 57.3)}\u00b0, tilt ${Math.round(S.angle)}\u00b0`, '#ffc93c', state === 'guard' ? 1e9 : 1.2); } else if (h.fix) { h.fix = false; save(); }
+    }
+    if (down(5)) togglePause(); if (down(4) && !menuOpen()) { if (state === 'aim') swapBall(); else if (h === batSource && !bowling() && (state === 'guard' || state === 'ready')) { resetGrip(h); if (state === 'ready') popup.visible = false; } } if (down(3)) { recentre(); if (!menuOpen() && state !== 'guard') toGuard(); }
   }
   if (menuOpen()) for (const h of hands) if (h.src && (aimFrom(h), hover >= 0)) break;
 }
@@ -534,11 +555,11 @@ function trackBat(dt) {
   // Remember the last tenth of a second of the swing, so a slightly early one still connects, and at its best speed.
   pushV.set(0, P.BLADE.sweet, 0).applyQuaternion(pose.q); pushV.crossVectors(spin, pushV).add(vel); const speed = pushV.length(); peak = Math.max(speed, peak * Math.exp(-dt / 0.07));
   past.unshift({ p: pose.p.clone(), q: pose.q.clone(), a: { p: prev.p.clone(), q: prev.q.clone() }, v: vel.clone(), w: spin.clone(), speed, dt, t: time }); if (past.length > 14) past.pop();
-  bat.position.copy(pose.p); bat.quaternion.copy(pose.q); bat.userData.gloves.scale.x = off(); bat.userData.blade.scale.x = 1 + (P.LEVELS[lvl()].assist - 1) * 0.35;
+  bat.position.copy(pose.p); bat.quaternion.copy(pose.q); bat.userData.gloves.scale.x = off(); if (renderer.xr.isPresenting) { qb.copy(inHand).invert().multiply(turnQ.setFromAxisAngle(Y, -off() * Math.PI / 2)); bat.userData.gloves.rotation.y = 2 * Math.atan2(qb.y, qb.w); } else bat.userData.gloves.rotation.y = 0; // the glove stays the way your hand really is
 }
 
 function meet(a, b, va, dt) {
-  const L = P.LEVELS[lvl()], kind = BATS[S.bat], boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6), fast = past[0]?.speed > 4;
+  const L = P.LEVELS[lvl()], kind = BATS[S.bat], boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6) * (!renderer.xr.isPresenting && swing.loft ? 1.45 : 1) * (game?.mode === 'sixes' ? 1.12 : 1), fast = past[0]?.speed > 4;
   const c = P.batContact(a, b, va, prev, pose, fast ? vel.clone().multiplyScalar(boost) : vel, fast ? spin.clone().multiplyScalar(boost) : spin, dt, lvl(), kind); if (c) return c;
   for (let i = 1; i < past.length; i++) { const h = past[i]; if (time - h.t > L.early) break; if (h.speed < 5) continue; const e = P.batContact(a, b, va, h.a, h, h.v, h.w, h.dt, lvl(), kind); if (e && !e.edge) return e; }
   return null;
