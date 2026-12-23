@@ -63,7 +63,10 @@ export function roofTexture(style) {
 
 // ---------- the crowd ----------
 // 64 people, painted with light from above. Shirts are painted in pure magenta shades, which the crowd shader swaps for a colour of its own.
-export function crowdTexture() {
+export function crowdTexture() { // painted stand-ins first; the photographed-looking people replace them once loaded
+  const t = paintedCrowd(); t.userData.ready = new Promise(done => new THREE.ImageLoader().load(new URL('./models/crowd.webp', import.meta.url).href, img => { t.image = img; t.premultiplyAlpha = false; t.userData.real = true; t.dispose(); t.needsUpdate = true; done(true); }, undefined, () => done(false))); return t;
+}
+function paintedCrowd() {
   const c = canvas(2048, 512), g = c.getContext('2d'), pick = a => a[Math.floor(R() * a.length)], skins = [[236, 190, 152], [214, 160, 120], [180, 126, 86], [138, 90, 58], [92, 58, 38], [226, 176, 138], [240, 200, 168]], hairs = ['#17110d', '#2b1c12', '#4a2f1b', '#80603a', '#0d0d10', '#8d8a86', '#5b3520'];
   const rgb = (s, k) => `rgb(${s.map(v => Math.min(255, Math.round(v * k)))})`, cloth = v => `rgb(${v},0,${v})`;
   for (let r = 0; r < 2; r++) for (let i = 0; i < 32; i++) {

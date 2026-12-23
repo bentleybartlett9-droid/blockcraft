@@ -162,24 +162,24 @@ export function buildGround(id, { tex, people, ads, boxes, screenTex, time, exci
   const roofM = Object.entries(sheets).map(([style, q]) => { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setIndex(q.i); const m = keep(new THREE.MeshBasicMaterial({ map: keep(roofTexture(style)), vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return m; });
   let eaves = null; if (lit.length) { eaves = new THREE.Mesh(keep(mergeGeometries(lit)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6dc, toneMapped: false }))); group.add(eaves); }
 
-  const crowdMat = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: people }, uT: time, uE: excite, uSun, light: { value: 0.8 }, full: { value: G.crowd }, conf: { value: G.confetti ? 1 : 0 }, bank: { value: G.hill || G.fence ? 1 : 0 } },
+  const crowdMat = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: people }, uT: time, uE: excite, uSun, light: { value: 0.8 }, full: { value: G.crowd }, conf: { value: G.confetti ? 1 : 0 }, bank: { value: G.hill || G.fence ? 1 : 0 } },
     vertexShader: 'attribute vec3 seat;attribute vec3 tint;attribute float sunk;varying float vSun;varying vec2 u;varying vec3 s;varying vec3 c0;void main(){u=uv;vSun=sunk;s=seat;c0=tint;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform sampler2D map;uniform float uT,uE,light,full,conf,bank;varying vec2 u;varying vec3 s;varying vec3 c0;varying float vSun;uniform float uSun;
-      #define DONE(x) gl_FragColor=vec4(x,1.);
+      #define DONE(x) gl_FragColor=vec4(x,al);
       void main(){float c=floor(u.x*32.);float h=fract(sin(c*12.9898+floor(s.x+.5)*78.233)*43758.5453);float h2=fract(h*57.31);
-      if(s.x<15.5&&abs(sin(s.y))<.108)discard;float dk=s.z*light;vec3 o;
+      if(s.x<15.5&&abs(sin(s.y))<.108)discard;float dk=s.z*light,al=1.;vec3 o;
       bool grassy=bank>.5&&abs(s.y-3.1766)<.77;
       if(fract(s.y*4.4563+.5)<.05&&!grassy){if(u.y>.30)discard;o=mix(vec3(.42,.43,.44),vec3(.72,.62,.2),step(.25,u.y))*dk;}
       else if(h>full*(grassy?.62:1.)){if(grassy)discard;float f=abs(fract(u.x*32.)-.5);if(f>.40||u.y>.56)discard;
         vec3 q=c0;if(conf>.5){q=h2<.2?vec3(.19,.014,.045):h2<.4?vec3(.76,.46,.03):h2<.6?vec3(.025,.21,.47):h2<.8?vec3(.012,.32,.25):vec3(.86,.83,.74);}
-        o=q*(.5+u.y*1.1)*(1.-smoothstep(.32,.40,f)*.6)*dk;}
+        o=q*(.12+u.y*1.25)*(1.-smoothstep(.32,.40,f)*.6)*dk*.8;}
       else{ // a person: which of the 64, how tall, where in the seat, and what they are wearing all come from the seat's own number
         float h3=fract(h*193.7),h4=fract(h2*71.9),h5=fract(h3*37.7),sc=.88+.2*h3;float hop=abs(sin(uT*(4.+3.*h)+h*6.283))*uE*.2;
         float fx=(fract(u.x*32.)-.5)/sc+.5+(h4-.5)*.14+sin(uT*(.5+h)+h*40.)*.018,fy=(u.y-hop)/sc-(h5-.5)*.05;if(fx<.02||fx>.98||fy>.985||fy<0.)discard;
-        vec2 dx=dFdx(u)*vec2(1.,.5),dy=dFdy(u)*vec2(1.,.5);vec4 t=textureGrad(map,vec2((floor(h2*32.)+fx)/32.,fy*.5+step(.5,h5)*.5),dx,dy);if(t.a<.45)discard;vec3 p=t.rgb/max(t.a,.5);
+        vec2 dx=dFdx(u)*vec2(1.,.5),dy=dFdy(u)*vec2(1.,.5);vec4 t=textureGrad(map,vec2((floor(h2*32.)+fx)/32.,fy*.5+step(.5,h5)*.5),dx,dy);al=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);if(al<.02)discard;vec3 p=t.rgb;
         vec3 w=h4<.17?vec3(.72,.71,.68):h4<.30?vec3(.05,.06,.075):h4<.42?vec3(.22,.24,.27):h4<.53?vec3(.03,.06,.17):h4<.62?vec3(.10,.21,.42):h4<.71?vec3(.74,.47,.06):h4<.79?vec3(.03,.20,.10):h4<.85?vec3(.42,.05,.05):h4<.91?vec3(.40,.52,.62):h4<.95?vec3(.50,.36,.24):vec3(.52,.16,.26);
         float m=max(0.,min(p.r,p.b)-p.g);p=p-vec3(m,0.,m)+w*m*1.6;
-        p=mix(vec3(dot(p,vec3(.3,.6,.1))),p,.8);o=p*dk*(.62+.42*h3)*(.30+.85*smoothstep(.12,.62,u.y));}
+        p=p*p*.55+p*.45;o=p*dk*(.62+.34*h3)*(.10+.95*smoothstep(.22,.62,u.y));}
       o*=${LIGHT};DONE(o)
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
