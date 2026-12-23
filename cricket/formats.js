@@ -178,7 +178,7 @@ export class Game {
       return { title: 'You are through!', sub: how, lines: [...lines, `Next: the ${['', 'semi-final', 'final'][this.round]} against ${this.foe}.`], go: 'Next match', restart: true, win: true };
     }
     this.over = true; this.res = res;
-    return { title: res === null ? 'Match drawn' : res === 0 ? 'Match tied' : f.duel ? `${this.name(res > 0 ? 'you' : 'foe')} wins!` : f.cup ? (res > 0 ? 'World champions!' : 'Knocked out') : res > 0 ? 'You win!' : `${this.foe} win`, sub: how, lines: [...lines, ...extra], win: res > 0 || (f.duel && res !== 0), end: true };
+    return { title: res === null ? 'Match drawn' : res === 0 ? 'Match tied' : f.duel ? `${this.name(res > 0 ? 'you' : 'foe')} wins!` : f.cup ? (res > 0 ? 'World champions!' : 'Knocked out') : res > 0 ? 'You win!' : `${this.foe === 'Your friend' ? 'Your friend wins' : this.foe + ' win'}`, sub: how, lines: [...lines, ...extra], win: res > 0 || (f.duel && res !== 0), end: true };
   }
   soloEnd() {
     const n = this.innings, m = this.mode, sub = `Fours ${n.fours}, sixes ${n.sixes}${n.best ? `, longest ${Math.round(n.best)} m` : ''}.`;

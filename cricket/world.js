@@ -33,14 +33,14 @@ export function buildWorld(scene, renderer) {
   const hemi = new THREE.HemisphereLight(0xcfdcff, 0x58783f, 1.7); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d8, 2.6);
   sun.position.set(14, 30, 6); sun.target.position.set(0, 0, -12); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 19, bottom: -19, near: 5, far: 70 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
+  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 19, bottom: -19, near: 5, far: 70 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
   // Turf: three scales of painted grass, and mowing stripes that lighten or darken with the way you look at them.
   const blades = tex(1024, 1024, (g, w) => {
     g.fillStyle = '#33491f'; g.fillRect(0, 0, w, w); g.lineCap = 'round';
-    for (let i = 0; i < 52000; i++) { const x = Math.random() * w, y = Math.random() * w, k = i / 52000, a = (Math.random() - 0.5) * 1.9 - Math.PI / 2, l = 9 + Math.random() * 20, dry = Math.random() < 0.05;
-      g.strokeStyle = dry ? `hsla(${52 + Math.random() * 12},38%,${38 + k * 18}%,.75)` : `hsla(${82 + Math.random() * 24},${38 + Math.random() * 16}%,${15 + k * 21 + Math.random() * 8}%,.8)`; g.lineWidth = 1.2 + Math.random() * 1.6;
+    for (let i = 0; i < 52000; i++) { const x = Math.random() * w, y = Math.random() * w, k = i / 52000, a = (Math.random() - 0.5) * 1.9 - Math.PI / 2, l = 9 + Math.random() * 20, dry = Math.random() < 0.012;
+      g.strokeStyle = dry ? `hsla(${52 + Math.random() * 12},38%,${38 + k * 18}%,.75)` : `hsla(${88 + Math.random() * 20},${40 + Math.random() * 14}%,${17 + k * 15 + Math.random() * 7}%,.8)`; g.lineWidth = 1 + Math.random() * 1.3;
       for (const [ox, oy] of [[0, 0], [x > w - 40 ? -w : 0, y < 40 ? w : 0]]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + Math.cos(a) * l * 0.5, y + oy + Math.sin(a) * l * 0.5, x + ox + Math.cos(a + 0.35) * l, y + oy + Math.sin(a + 0.35) * l); g.stroke(); if (!ox && !oy && x < w - 40 && y > 40) break; } }
   });
   blades.wrapS = blades.wrapT = THREE.RepeatWrapping; blades.anisotropy = 8;
@@ -52,9 +52,9 @@ export function buildWorld(scene, renderer) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay,uSh;').replace('#include <map_fragment>', `
       vec2 g=vG.xz;vec3 n1=texture2D(map,g*.72).rgb,n2=texture2D(map,g*.137+.31).rgb;float m1=texture2D(uMac,g*.021).r,m2=texture2D(uMac,g*.13+.4).r;
-      vec3 turf=mix(n1,n2,.38)*(.72+.42*m1+.34*m2)*vec3(.98,1.04,1.02)*1.12;
+      vec3 turf=mix(n1,n2,.38)*(.78+.34*m1+.28*m2)*vec3(1.,.94,.98)*1.12;
       vec2 vd=normalize(cameraPosition.xz-g+vec2(.001));float w=g.x*.698,aw=fwidth(w)+.05,st=smoothstep(-aw,aw,sin(w))*2.-1.;
-      turf*=1.+st*(.05+.13*vd.y);turf=mix(turf,turf*vec3(1.16,1.05,.72),smoothstep(.52,.75,m1)*.4);
+      turf*=1.+st*(.07+.12*vd.y);turf=mix(turf,turf*vec3(1.16,1.05,.72),smoothstep(.52,.75,m1)*.4);
       float sq=smoothstep(12.5,11.,abs(g.x))*smoothstep(13.2,12.,abs(g.y+10.06));turf=mix(turf,turf*vec3(1.17,1.1,.9),sq*.6);
       float strip=smoothstep(.03,.0,abs(fract(g.x/3.06+.5)-.5)-.47);turf*=1.-sq*(1.-strip)*.12;
       vec2 c=g-vec2(0.,-10.)+vec2(20.,8.);float shade=smoothstep(82.5,79.5,length(c));turf*=mix(1.,mix(.50,1.,shade),uDay*uSh);
@@ -78,20 +78,20 @@ export function buildWorld(scene, renderer) {
     for (let i = 0; i < 90000; i++) { g.fillStyle = R() < 0.5 ? 'rgba(92,72,42,.17)' : 'rgba(232,216,180,.17)'; const q = 1 + R() * 2.4; g.fillRect(R() * w, R() * h, q, q * (1 + R())); }
     for (let i = 0; i < 9000; i++) { const x = R() * w, e = Math.min(x, w - x) / w; if (R() > 0.5 - e * 0.8) continue; g.strokeStyle = `rgba(${98 + R() * 40},${112 + R() * 26},58,.4)`; g.lineWidth = 1.3; const y = R() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 8, y + 5 + R() * 12); g.stroke(); }
     // cracks
-    const crack = (x, y, a, n, wd) => { for (let k = 0; k < n; k++) { const l = 8 + R() * 20, X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; for (const [c, col, lw] of [[g, `rgba(74,55,30,${0.42 * Math.min(1, wd)})`, wd], [g, 'rgba(236,220,186,.16)', wd * 0.8], [hg, 'rgba(40,40,40,.8)', wd * 1.6]]) { const o = col.startsWith('rgba(236') ? 1.6 : 0; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x + o, y + o); c.lineTo(X + o, Y + o); c.stroke(); } x = X; y = Y; a += (R() - 0.5) * 1.1; if (R() < 0.1 && n > 6) crack(x, y, a + (R() < 0.5 ? 1 : -1) * (0.8 + R() * 0.5), Math.floor(n * 0.5), wd * 0.7); } };
-    for (let i = 0; i < 60; i++) crack(R() * w, R() * h, R() < 0.65 ? Math.PI / 2 + (R() - 0.5) * 0.7 : R() * 6.3, 5 + R() * 22, 0.9 + R() * 1.5);
+    const crack = (x, y, a, n, wd) => { const a0 = a; for (let k = 0; k < n; k++) { const l = 8 + R() * 20, X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; for (const [c, col, lw] of [[g, `rgba(74,55,30,${0.42 * Math.min(1, wd)})`, wd], [g, 'rgba(236,220,186,.16)', wd * 0.8], [hg, 'rgba(40,40,40,.8)', wd * 1.6]]) { const o = col.startsWith('rgba(236') ? 1.6 : 0; c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.moveTo(x + o, y + o); c.lineTo(X + o, Y + o); c.stroke(); } x = X; y = Y; a += (R() - 0.5) * 0.9 - (a - a0) * 0.35; if (R() < 0.16 && n > 4) crack(x, y, a + (R() < 0.5 ? 1 : -1) * (0.8 + R() * 0.5), Math.floor(n * 0.5), wd * 0.7); } };
+    for (let i = 0; i < 46; i++) { const end = R() < 0.7; crack(w * (0.12 + R() * 0.76), end ? pz(R() < 0.5 ? -R() * 4 : -PITCH + R() * 4) : R() * h, (R() < 0.7 ? Math.PI / 2 : 0) + (R() - 0.5) * 0.6, 3 + R() * 8, 0.6 + R() * 1.1); }
     for (let i = 0; i < 70; i++) { const x = px((R() - 0.5) * 0.9), y = pz(-3 - R() * 5 - (R() < 0.25 ? 9 : 0)); patch(x, y, 7 + R() * 5, 12 + R() * 10, '112,86,50', 0.4); }
     // footmarks and batting creases
     for (const [z0, d] of [[0, -1], [-PITCH, 1]]) {
       for (const [x, z, rx, rz, a] of [[0.55, 1.35, 0.5, 0.85, 0.55], [-0.55, 1.35, 0.42, 0.7, 0.4], [0.05, 1.05, 0.55, 0.45, 0.35], [0.5, 2.2, 0.3, 0.8, 0.3]]) patch(px(x * d), pz(z0 + d * z), rx * mx, rz * mz, '116,88,52', a);
-      for (let i = 0; i < 240; i++) { const x = px((R() - 0.5) * 1.9), y = pz(z0 + d * (0.7 + R() * 1.7)), a = R() * 3, l = 5 + R() * 18; g.strokeStyle = R() < 0.6 ? 'rgba(84,62,34,.3)' : 'rgba(228,210,172,.3)'; g.lineWidth = 2 + R() * 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); hg.strokeStyle = R() < 0.5 ? 'rgba(60,60,60,.5)' : 'rgba(190,190,190,.5)'; hg.lineWidth = 5; hg.beginPath(); hg.moveTo(x, y); hg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); hg.stroke(); }
+      for (let i = 0; i < 240; i++) { const x = px((R() - 0.5) * 1.9), y = pz(z0 + d * (0.7 + R() * 1.7)), a = Math.PI / 2 + (R() - 0.5) * 1.3, l = 4 + R() * 16; g.lineCap = 'round'; g.strokeStyle = R() < 0.6 ? 'rgba(84,62,34,.13)' : 'rgba(228,210,172,.13)'; g.lineWidth = 2 + R() * 5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); hg.strokeStyle = R() < 0.5 ? 'rgba(60,60,60,.5)' : 'rgba(190,190,190,.5)'; hg.lineWidth = 5; hg.beginPath(); hg.moveTo(x, y); hg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); hg.stroke(); }
     }
     // chalk, worn where the feet land
     const chalk = (x, y, ww, hh) => { g.save(); g.beginPath(); g.rect(x, y, ww, hh); g.clip(); g.fillStyle = 'rgba(248,247,240,.93)'; g.fillRect(x, y, ww, hh); for (let i = 0; i < ww * hh / 60; i++) { g.fillStyle = `rgba(160,132,90,${R() * 0.45})`; const q = 1 + R() * 4; g.fillRect(x + R() * ww, y + R() * hh, q * 1.6, q); } g.restore(); };
     for (const [z0, d] of [[0, -1], [-PITCH, 1]]) { const lw = 0.05; chalk(px(-1.32), pz(z0) - lw * mz / 2, 2.64 * mx, lw * mz); chalk(px(-1.62), pz(z0 + d * CREASE) - lw * mz / 2, 3.24 * mx, lw * mz); for (const x of [-1.32, 1.32]) chalk(px(x) - lw * mx / 2, Math.min(pz(z0 + d * CREASE), pz(z0 - d * 0.75)), lw * mx, (CREASE + 0.75) * mz); }
     // ragged, see-through edges
-    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 5200; i++) { const s = R() < 0.5, e = Math.pow(R(), 2.4) * 95, y = R() * h; g.fillStyle = `rgba(0,0,0,${0.25 + R() * 0.6})`; g.beginPath(); g.ellipse(s ? e * 0.8 : w - e * 0.8, y, 4 + R() * 10, 8 + R() * 22, 0, 0, 7); g.fill(); }
-    for (let i = 0; i < 700; i++) { const t = R() < 0.5; g.beginPath(); g.ellipse(R() * w, t ? R() * 60 : h - R() * 60, 14 + R() * 20, 10 + R() * 18, 0, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over';
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 15000; i++) { const s = R() < 0.5, e = Math.pow(R(), 2.2) * 62, y = R() * h; g.fillStyle = `rgba(0,0,0,${0.2 + R() * 0.5})`; g.beginPath(); g.ellipse(s ? e : w - e, y, 1.5 + R() * 4, 3 + R() * 9, 0, 0, 7); g.fill(); }
+    for (let i = 0; i < 2600; i++) { const t = R() < 0.5, e = Math.pow(R(), 1.8) * 80; g.beginPath(); g.ellipse(R() * w, t ? e : h - e, 3 + R() * 6, 3 + R() * 8, 0, 0, 7); g.fill(); } g.globalCompositeOperation = 'source-over';
   });
   const nmap = tex(PW / 2, PH / 2, (g, w, h) => { for (let i = 0; i < 30000; i++) { const q = Math.random() * 255 | 0; hg.fillStyle = `rgba(${q},${q},${q},.13)`; hg.fillRect(Math.random() * PW, Math.random() * PH, 3 + Math.random() * 6, 3 + Math.random() * 8); } const a = hg.getImageData(0, 0, w, h).data, o = g.createImageData(w, h), H = (x, y) => a[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; o.data[k] = 128 - (H(x + 1, y) - H(x - 1, y)) * 0.8; o.data[k + 1] = 128 + (H(x, y + 1) - H(x, y - 1)) * 0.8; o.data[k + 2] = 235; o.data[k + 3] = 255; } g.putImageData(o, 0, 0); }); nmap.colorSpace = THREE.NoColorSpace;
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(WD, L), lam(0xffffff, { map: pitchTex, normalMap: nmap, transparent: true })); pitch.rotation.x = -Math.PI / 2; pitch.position.set(0, 0.012, -PITCH / 2); pitch.receiveShadow = true; pitch.renderOrder = 1; scene.add(pitch);
@@ -149,7 +149,7 @@ export function buildWorld(scene, renderer) {
   // Day: sun and, for the red ball, a white sightscreen. Night: floodlights.
   W.setTheme = (day, white, dull = 1) => { // dull < 1: overcast or rain
     theme = [day, white, dull]; sky.material.map = skyTex[day ? 1 : 0]; sky.material.color.setScalar(dull < 1 ? dull * 0.8 : 1); dayU.value = day && dull === 1 ? 1 : 0; ground_?.theme(day, dull); screenMat.color.set(white ? 0xf2f4f6 : 0x0c1226);
-    sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.2 : 2.5) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.7 : 1.5; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); sun.position.set(day ? 20 : 12, 30, day ? 8 : 6);
+    sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); sun.position.set(day ? 20 : 12, 30, day ? 8 : 6);
   };
   // Wear 0..1: the surface dries, darkens and breaks up.
   W.setWear = w => pitch.material.color.setRGB(1 - w * 0.12, 1 - w * 0.2, 1 - w * 0.3);

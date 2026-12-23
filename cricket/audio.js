@@ -70,6 +70,7 @@ export const sfx = {
     else if (q > 0.55) { burst(3800, 0.6, 0.012, v * 1.3, 'highpass', 0, 0.9); burst(1700, 1, 0.035, v * 0.9, 'bandpass', 0, 0.9); wood(b, 0.1, v * 0.75, 0.9); tone(150, 62, 0.13, v * 0.75 * weight, 'sine', 0, 0.3); }
     else { burst(900, 0.9, 0.04, v * 0.8); wood(b * 0.62, 0.06, v * 0.6, 0.25); tone(120, 60, 0.1, v * 0.5); }
   },
+  tap() { if (play('tap', 0.16, 0.7, 0, 1800)) return; tone(160, 90, 0.05, 0.12); },
   bounce() { if (play('bounce', 0.5)) return; tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },
   stumps() { if (play('stumps', 1.1, 1.05, 0.5)) return; burst(3000, 0.7, 0.03, 0.9, 'highpass', 0, 0.6); for (let i = 0; i < 6; i++) wood(520 + Math.random() * 420, 0.09, 0.5 / (1 + i * 0.35), 0.5, i * (0.03 + Math.random() * 0.035)); wood(1500, 0.05, 0.22, 0.4, 0.33); wood(1700, 0.05, 0.16, 0.4, 0.45); },
   glove() { if (play('glove', 0.5, 0.9, 0.12)) return; burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },

@@ -77,11 +77,12 @@ export function solveDelivery(release, d) {
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
+// pad: extra reach of the bat (m). guide: how much the ball follows your swing. mercy: chance that a ball heading for the stumps is bowled past them instead. early: how early a swing may be (s).
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.5, assist: 2.1,  power: 2.05, run: 3.1, react: 0.7, reach: 0.4, hands: 0.08,  rpo: 6 },
-  club:   { name: 'Club',   pace: 0.62, assist: 1.7,  power: 1.95, run: 3.6, react: 0.6, reach: 0.45, hands: 0.55,  rpo: 7 },
-  pro:    { name: 'Pro',    pace: 0.8,  assist: 1.3,  power: 1.65, run: 4.6, react: 0.48, reach: 0.6, hands: 0.72, rpo: 9.5 },
-  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12 },
+  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.1, react: 0.7, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085 },
+  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.6, react: 0.6, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065 },
+  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.6, react: 0.48, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035 },
+  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0 },
 };
 export const BOWLERS = { mix: 'Mixed', pace: 'Pace', spin: 'Spin' };
 
@@ -126,7 +127,7 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
   const travel = Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z) + (len(batV) + len(batW) * 0.7) * dt;
   if (near > 1.25 + travel) return null;
   const n = clamp(Math.ceil(travel / 0.012), 2, 160);
-  const hx = BLADE.x * L.assist * kind.w, grow = (L.assist - 1) * 0.05;
+  const hx = BLADE.x * L.assist * kind.w, grow = (L.assist - 1) * 0.05 + L.pad * 0.5, skin = BALL_R + L.pad;
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const q = nlerp(poseA.q, poseB.q, t);
@@ -136,12 +137,17 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
     const c = v(clamp(l.x, -hx, hx), clamp(l.y, yBot - grow, BLADE.yTop + grow), clamp(l.z, BLADE.zBack, BLADE.zFront));
     let nl = v(l.x - c.x, l.y - c.y, l.z - c.z);
     const dist = len(nl);
-    if (dist > BALL_R) continue;
+    if (dist > skin) continue;
     if (dist < 1e-5) {
       // Centre is inside the blade: push out of whichever face the ball came at.
       const vl = rotate(conj(q), ballV);
       nl = v(0, 0, vl.z > 0 ? -1 : 1);
     } else nl = v(nl.x / dist, nl.y / dist, nl.z / dist);
+    const past = Math.max(Math.abs(l.x) - hx, yBot - grow - l.y, l.y - BLADE.yTop - grow), edge = past > 0.02 + L.pad * 0.6;
+    if (edge) { nl.x *= 2; const k = len(nl); nl = v(nl.x / k, nl.y / k, nl.z / k); }
+    if (!edge) { // a flat blade: anything that is not a real edge comes off the face, not off a rounded corner
+      const side = nl.z >= 0 ? 1 : -1; nl = v(nl.x * 0.25, nl.y * 0.25, side); const k = len(nl); nl = v(nl.x / k, nl.y / k, nl.z / k);
+    }
     const nw = rotate(q, nl);
     const r = v(w.x - hand.x, w.y - hand.y, w.z - hand.z);
     const bv = v(batV.x + batW.y * r.z - batW.z * r.y, batV.y + batW.z * r.x - batW.x * r.z, batV.z + batW.x * r.y - batW.y * r.x);
@@ -150,19 +156,34 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
     const vn = dot(rel, nw);
     if (vn >= 0) continue;
     const offLen = Math.abs(l.y - BLADE.sweet) / (0.3 * kind.sweet), offWid = Math.abs(l.x) / hx / Math.sqrt(kind.sweet);
-    const quality = clamp(1 - 0.55 * offLen * offLen - 0.45 * offWid * offWid, 0, 1);
-    const edge = Math.abs(nl.z) < 0.75;
+    const quality = clamp(1 - 0.5 * offLen * offLen - 0.35 * offWid * offWid, edge ? 0 : L.pad * 5, 1);
     const e = mix(0.18, 0.55, quality), massRatio = mix(0.62, 0.89, quality);
     const j = -(1 + e) * massRatio * vn, grip = 0.12;
     const out = v(0, 0, 0);
     for (const a of ['x', 'y', 'z']) out[a] = ballV[a] + j * nw[a] - grip * (rel[a] - vn * nw[a]);
+    const swing = Math.hypot(bv.x, bv.z), flat = Math.hypot(out.x, out.z);
+    if (!edge && swing > 6 && flat > 1 && out.x * bv.x + out.z * bv.z > 0) { // the ball goes where the swing goes
+      const x = mix(out.x / flat, bv.x / swing, L.guide), z = mix(out.z / flat, bv.z / swing, L.guide), k = Math.hypot(x, z) || 1; out.x = x / k * flat; out.z = z / k * flat;
+      const low = -flat * mix(0.6, 0.06, Math.min(1, L.guide * 2)); if (out.y < low) out.y = low; // not driven straight into the turf
+    }
     const s = len(out), max = 48;
     if (s > max) for (const a of ['x', 'y', 'z']) out[a] *= max / s;
     // Start clear of the bat.
-    const push = BALL_R - dist + 0.002;
+    const push = Math.max(0, BALL_R - dist) + 0.002;
     return { p: v(w.x + nw.x * push, Math.max(BALL_R, w.y + nw.y * push), w.z + nw.z * push), v: out, quality, edge, batSpeed: len(bv) / power, t };
   }
   return null;
+}
+
+// Height of the lowest corner of a bat held at p,q. Below zero, it is in the ground.
+export function batLow(p, q, kind = { w: 1, len: 1 }) {
+  const yBot = BLADE.yBot - (kind.len - 1) * 0.575; let low = Infinity;
+  for (const x of [-BLADE.x * kind.w, BLADE.x * kind.w]) for (const y of [yBot, BLADE.yTop]) for (const z of [BLADE.zBack, BLADE.zFront]) low = Math.min(low, rotate(q, v(x, y, z)).y);
+  return Math.min(low, rotate(q, v(0, 0.18, 0)).y) + p.y;
+}
+// Does this delivery hit the stumps if nobody touches it?
+export function onStumps(release, d, vel) {
+  const b = newDelivery(release, vel, d); for (let i = 0; i < 1600; i++) { const a = { ...b.p }; stepDelivery(b, 1 / 300); if (hitsStumps(a, b.p)) return true; if (b.p.z > 0.1) return false; } return false;
 }
 
 // ---------- after the hit ----------
@@ -176,7 +197,7 @@ export const radius = p => Math.hypot(p.x - FIELD.cx, p.z - FIELD.cz);
 export const PATH_DT = 1 / 90;
 
 // Whole flight of a struck ball, up to the rope, rest or 14 s.
-export function simulatePath(p, vel) {
+export function simulatePath(p, vel, safe = false) { // safe: it cannot be dragged on to the stumps
   const b = { p: { ...p }, v: { ...vel } }, pts = [{ ...b.p, air: true, s: len(vel) }];
   let air = true, rolling = false, carry = null, end = 'rest', t = 0;
   const sub = 3, dt = PATH_DT / sub;
@@ -200,7 +221,7 @@ export function simulatePath(p, vel) {
     }
     t += PATH_DT;
     pts.push({ ...b.p, air, s: len(b.v) });
-    if (t < 1.5 && hitsStumps(prev, b.p)) { end = 'stumps'; break; }
+    if (t < 1.5 && !safe && hitsStumps(prev, b.p)) { end = 'stumps'; break; }
     if (radius(b.p) >= FIELD.r) { end = air ? 'six' : 'four'; break; }
     if (rolling && len(b.v) < 0.05) break;
   }
@@ -214,7 +235,9 @@ export function simulatePath(p, vel) {
 }
 
 // Who gets to the ball first? fielders: [{x,z,role}]
-export function planFielding(path, fielders, level, random = Math.random) {
+// Runs are simply how long it takes them to get the ball: one for every `per` seconds, three at most.
+export const RUN_TIME = 2, RUN_TIME_AI = 2.5;
+export function planFielding(path, fielders, level, random = Math.random, per = RUN_TIME) {
   const L = LEVELS[level], { pts } = path;
   let found = null;
   for (let i = 1; i < pts.length && !found; i++) {
@@ -243,9 +266,7 @@ export function planFielding(path, fielders, level, random = Math.random) {
     if (random() < chance) return { ...found, type: 'caught', runs: 0 };
     found.dropped = true;
   }
-  const back = Math.min(Math.hypot(found.p.x, found.p.z), Math.hypot(found.p.x, found.p.z + PITCH));
-  const total = found.t + (found.dropped ? 1.6 : 0.6) + back / 27;
-  return { ...found, type: 'fielded', runs: clamp(Math.floor((total - 0.9) / 3.0), 0, 3) };
+  return { ...found, type: 'fielded', per, home: found.t + (found.dropped ? 1.4 : 0), runs: clamp(Math.floor((found.t + (found.dropped ? 1.4 : 0)) / per), 0, 3) };
 }
 
 export function shotName(vel, height, off, edge) {

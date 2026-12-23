@@ -16,7 +16,7 @@ const TOP = -0.115, BOT = -0.69, SEG = 28, STEPS = 26;
 function bladeGeometry(b) { // loft: a section at each step from shoulder to toe
   const pos = [], uv = [], idx = [], L = (TOP - BOT) * b.len;
   for (let j = 0; j <= STEPS; j++) {
-    const t = j / STEPS, sh = Math.min(1, t / 0.1), toe = Math.max(0, (t - 0.93) / 0.07), half = 0.054 * b.w * (0.34 + 0.66 * Math.sin(sh * Math.PI / 2)) * Math.sqrt(1 - toe * toe * 0.55);
+    const t = j / STEPS, sh = Math.min(1, t / 0.13), toe = Math.max(0, (t - 0.93) / 0.07), half = (0.0165 + (0.054 * b.w - 0.0165) * Math.pow(Math.sin(sh * Math.PI / 2), 0.8)) * Math.sqrt(1 - toe * toe * 0.55);
     const edge = 0.012 + 0.012 * b.spine * Math.min(1, t * 2.4) * (1 - toe * 0.4), swell = Math.exp(-Math.pow((t - 0.66) / 0.3, 2)), back = 0.012 + (0.018 + 0.026 * swell) * Math.min(1.35, b.spine) * (1 - toe * 0.6), y = TOP - t * L, bow = 0.004 * Math.sin(t * Math.PI);
     for (let i = 0; i <= SEG; i++) {
       const f = i / SEG; let x, z, u;
@@ -35,7 +35,7 @@ function skin(b) { // left half: face, right half: back
   const W = 1024, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), R = Math.random;
   for (const x0 of [0, 512]) {
     const q = g.createLinearGradient(x0, 0, x0 + 512, 0); q.addColorStop(0, b.wood[1]); q.addColorStop(0.12, b.wood[0]); q.addColorStop(0.88, b.wood[0]); q.addColorStop(1, b.wood[1]); g.fillStyle = q; g.fillRect(x0, 0, 512, H);
-    for (let i = 0; i < 10; i++) { const x = x0 + 24 + i * 50 + R() * 16, wob = R() * 5; g.strokeStyle = `rgba(110,66,24,${0.24 + R() * 0.2})`; g.lineWidth = 2 + R() * 4; g.beginPath(); for (let y = 0; y <= H; y += 32) g.lineTo(x + Math.sin(y * 0.006 + i) * wob, y); g.stroke(); }
+    for (let i = 0; i < 10; i++) { const x = x0 + 24 + i * 50 + R() * 16, wob = R() * 5; g.strokeStyle = `rgba(128,82,36,${0.12 + R() * 0.16})`; g.lineWidth = 1.5 + R() * 2.5; g.beginPath(); for (let y = 0; y <= H; y += 32) g.lineTo(x + Math.sin(y * 0.006 + i) * wob, y); g.stroke(); }
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '96,58,22' : '255,236,190'},${R() * 0.14})`; g.fillRect(x0 + R() * 512, R() * H, 1.5, 20 + R() * 110); }
   }
   // wear in the middle: ball marks, a little red, and the tape on the edges
@@ -47,27 +47,31 @@ function skin(b) { // left half: face, right half: back
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 function handle(b) {
-  const pts = []; for (let i = 0; i <= 60; i++) { const y = -0.1 + i * 0.32 / 60, rib = i % 3 === 0 ? 0.0012 : 0; pts.push(new THREE.Vector2(0.0168 + rib + (y > 0.2 ? 0.002 : 0) + (y < -0.07 ? 0.004 : 0), y)); } pts.push(new THREE.Vector2(0, 0.222));
+  const pts = []; for (let i = 0; i <= 60; i++) { const y = -0.17 + i * 0.35 / 60, rib = y > -0.085 && i % 3 === 0 ? 0.0012 : 0; pts.push(new THREE.Vector2(0.0168 + rib + (y > 0.16 ? 0.0025 : 0) - (y < -0.09 ? 0.0015 : 0) - (y < -0.125 ? (-0.125 - y) * 0.25 : 0), y)); } pts.push(new THREE.Vector2(0, 0.184));
   return new THREE.LatheGeometry(pts, 14);
 }
 const lam = o => new THREE.MeshLambertMaterial(o);
 
-export function buildBat() {
+export function buildBat(onShow = false) { // onShow: a floating display bat, which casts no shadow
   const bat = new THREE.Group(), blade = new THREE.Group(), stem = new THREE.Mesh(handle(), lam({ color: 0xe23b4a })); bat.add(blade, stem);
-  const gl = [], blue = [];
-  for (const y of [0, 0.115]) {
-    for (let i = 0; i < 4; i++) { const yy = y - 0.036 + i * 0.024; for (const [x, z, l, r] of [[0.012, 0.03, 0.022, 0.0135], [-0.022, 0.027, 0.018, 0.0145]]) { const c = new THREE.CapsuleGeometry(r, l, 4, 10); c.rotateZ(Math.PI / 2); c.translate(x, yy, z); gl.push(c); } const p = new THREE.CapsuleGeometry(0.0125, 0.018, 3, 8); p.rotateX(0.5); p.translate(-0.045, yy, 0.012); blue.push(p); }
-    const thumb = new THREE.CapsuleGeometry(0.0125, 0.034, 4, 10); thumb.rotateZ(1.1); thumb.translate(0.006, y + 0.05, -0.022); gl.push(thumb);
-    const back = new THREE.SphereGeometry(0.05, 14, 10); back.scale(0.55, 1.05, 0.85); back.translate(-0.045, y, -0.012); gl.push(back);
-    const cuff = new THREE.CylinderGeometry(0.036, 0.043, 0.085, 14); cuff.rotateZ(1.25); cuff.translate(-0.1, y + 0.03, -0.02); gl.push(cuff);
-    const band = new THREE.CylinderGeometry(0.0415, 0.0425, 0.024, 14); band.rotateZ(1.25); band.translate(-0.11, y + 0.033, -0.02); blue.push(band);
+  // One gloved hand: padded fingers wrapped round the grip, thumb across, and a strapped cuff.
+  const white = [], blue = [], put = (list, geo, x, y, z) => { geo.translate(x, y, z); list.push(geo.index ? geo.toNonIndexed() : geo); };
+  for (let i = 0; i < 4; i++) {
+    const y = -0.04 + i * 0.0265, r = 0.0265 + (i === 0 ? -0.001 : 0.001);
+    const wrap = new THREE.TorusGeometry(r, 0.0125, 10, 22, 4.3); wrap.rotateX(Math.PI / 2); wrap.rotateY(2.6); put(white, wrap, 0, y, 0);
+    for (const a of [-0.25, 0.5, 1.25]) { const pad = new THREE.SphereGeometry(0.0155, 12, 8); pad.scale(0.72, 0.8, 1.02); pad.rotateY(-a + Math.PI / 2); put(a === 0.5 ? blue : white, pad, Math.sin(a - 0.5) * (r + 0.008), y, Math.cos(a - 0.5) * (r + 0.008)); }
   }
-  const gloves = new THREE.Group(); gloves.add(new THREE.Mesh(mergeGeometries(gl), lam({ color: 0xf8f8f8 })), new THREE.Mesh(mergeGeometries(blue), lam({ color: 0x1f4fd1 }))); bat.add(gloves);
+  { const thumb = new THREE.CapsuleGeometry(0.0145, 0.036, 6, 14); thumb.rotateZ(1.0); put(white, thumb, 0.004, 0.064, -0.027);
+    const palm = new THREE.SphereGeometry(0.05, 20, 14); palm.scale(0.62, 1.12, 0.8); put(white, palm, -0.046, 0.0, -0.008);
+    const wrist = new THREE.CylinderGeometry(0.034, 0.04, 0.075, 20); wrist.rotateZ(1.3); put(white, wrist, -0.098, 0.014, -0.012);
+    const cuff = new THREE.CylinderGeometry(0.043, 0.0455, 0.05, 20); cuff.rotateZ(1.3); put(white, cuff, -0.135, 0.024, -0.012);
+    const strap = new THREE.CylinderGeometry(0.0385, 0.041, 0.026, 20); strap.rotateZ(1.3); put(blue, strap, -0.102, 0.015, -0.012); }
+  const gloves = new THREE.Group(), soft = c => new THREE.MeshPhongMaterial({ color: c, specular: 0x222222, shininess: 18 }); gloves.add(new THREE.Mesh(mergeGeometries(white), soft(0xf4f4f2)), new THREE.Mesh(mergeGeometries(blue), soft(0x1f4fd1))); bat.add(gloves);
   const made = {}; let now = '';
   bat.userData = { blade, gloves, set(id) {
     if (!BATS[id]) id = 'classic'; if (now === id) return; now = id; const b = BATS[id];
-    made[id] ??= new THREE.Mesh(bladeGeometry(b), lam({ map: skin(b), side: THREE.DoubleSide })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip);
-    bat.traverse(o => { o.castShadow = true; o.frustumCulled = false; });
+    made[id] ??= new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), side: THREE.DoubleSide, specular: 0x4a4236, shininess: 38 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip);
+    bat.traverse(o => { o.castShadow = !onShow; o.frustumCulled = false; });
   } };
   bat.userData.set('classic'); return bat;
 }
