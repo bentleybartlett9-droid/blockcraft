@@ -87,10 +87,10 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // pad: extra reach of the bat (m). guide: how much the ball follows your swing. mercy: chance that a ball heading for the stumps is bowled past them instead. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
 // help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3, react: 0.72, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.56, help: 1.22 },
-  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.5, react: 0.62, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.54, help: 1.16 },
-  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.6, react: 0.48, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.6, help: 1.09 },
-  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.68, help: 1.05 },
+  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.53, help: 1.18 },
+  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.51, help: 1.13 },
+  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.56, help: 1.07 },
+  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.64, help: 1.05 },
 };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.
@@ -209,9 +209,9 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
     }
     // Beating the infield is easy; clearing the rope takes a hard swing out of the middle.
     if (!edge && quality > 0.4 && flat > 8) { // well hit and going up: ease it towards the angle that carries furthest
-      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.85 ? 0.75 : el > 0.1 && el < 0.52 ? 0.52 : el, e1 = mix(el, to, Math.min(1, L.guide * 1.5)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
+      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.85 ? 0.75 : el > 0.1 && el < 0.52 ? 0.52 : el, e1 = mix(el, to, Math.min(1, L.guide * 1)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
     }
-    const s = len(out), fast = 20, most = mix(24, 45, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
+    const s = len(out), fast = 20, most = mix(24, 40, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
     if (s > want) for (const a of ['x', 'y', 'z']) out[a] *= want / s;
     // Friction along the face spins the ball: cutting under it makes it hang, slicing across it makes it curl.
     const rt = v(rel.x - vn * nw.x, rel.y - vn * nw.y, rel.z - vn * nw.z), ks = 2.5 * grip / BALL_R;
