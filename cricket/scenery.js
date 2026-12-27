@@ -114,3 +114,49 @@ export function boardTexture() {
   for (let i = 0; i < 11; i++) { const y = 126 + i * 52; if (i < 9) { put(String(i + 1), 510, y, 36); flap(560, y, 290, bw[i] || ''); flap(870, y, 60, bw[i] ? String(Math.floor(R() * 3)) : ''); flap(955, y, 110, bw[i] ? String(Math.floor(rnd(12, 70))) : ''); } flap(1160, y, 340, bt[i]); flap(1525, y, 90, i < 4 ? 'OUT' : ''); flap(1655, y, 120, i < 6 ? String(Math.floor(rnd(2, 88))) : ''); put(String(i + 1), 1850, y, 36); flap(1900, y, 120, i < 4 ? String(31 + i * 38) : ''); }
   put('UMPIRES', 560, 690, 38); return texture(c);
 }
+
+// ---------- the front wall, the boxes and the concourse behind the top seats ----------
+// All drawn in metres, so nothing is stretched. They repeat round the ground.
+const pick = a => a[Math.floor(R() * a.length)], cache = {}, once = (k, f) => cache[k] ??= f(), INK = ['#1b3f9e', '#b3202c', '#141414', '#0c6b3c'];
+const metres = (W, H, w, h, draw) => { const c = canvas(W, H), g = c.getContext('2d'); g.scale(W / w, H / h); draw(g); const t = texture(c); t.wrapS = THREE.RepeatWrapping; return t; };
+export const wallTexture = () => once('wall', () => metres(4096, 96, 110, 2.4, g => { // concrete, a rail along the top, and bedsheet banners
+  const q = g.createLinearGradient(0, 0, 0, 2.4); q.addColorStop(0, '#8d9298'); q.addColorStop(0.5, '#73787f'); q.addColorStop(1, '#4b5057'); g.fillStyle = q; g.fillRect(0, 0, 110, 2.4);
+  for (let x = 0; x < 110; x += 2.75) { g.fillStyle = 'rgba(20,24,30,.4)'; g.fillRect(x, 0, 0.06, 2.4); g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${rnd(0, 0.07)})`; g.fillRect(x, 0, 2.75, 2.4); }
+  for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(40,36,30,.12)'; g.fillRect(R() * 110, 0.1, rnd(0.05, 0.2), rnd(0.4, 1.6)); }
+  g.fillStyle = '#d9dde0'; g.fillRect(0, 0.02, 110, 0.07); g.fillRect(0, 0.2, 110, 0.03);
+  const T = ['HIT IT HERE', 'HOWZAT!', 'GO BLUES', 'SIX PLEASE!', 'CATCH THIS', 'BAY 13', 'WE LOVE CRICKET', 'NOT OUT!', 'BOWL HIM A BOUNCER', 'HI MUM!', 'REDS ARMY', 'ONE MORE RUN', 'IS IT TEA YET?', 'SWING HARD'];
+  T.forEach((t, i) => { const w = Math.min(6.2, 1.2 + t.length * 0.36), x = i * 7.8 + rnd(0.3, 7.6 - w), a = rnd(-0.015, 0.015), dark = R() < 0.3, ink = t === 'REDS ARMY' ? '#b3202c' : t === 'GO BLUES' ? '#1b3f9e' : INK[i % 4]; g.save(); g.translate(x + w / 2, 0.68); g.rotate(a);
+    g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-w / 2 + 0.05, -0.44, w, 0.98); g.fillStyle = dark ? ink : ['#f3f0e6', '#fbf6d8', '#ffffff'][i % 3]; g.beginPath(); g.moveTo(-w / 2, -0.48); g.quadraticCurveTo(0, -0.42, w / 2, -0.48); g.lineTo(w / 2, 0.46); g.quadraticCurveTo(0, 0.53, -w / 2, 0.46); g.fill();
+    for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(-w / 2 + R() * w, -0.44, 0.12, 0.9); } g.fillStyle = dark ? '#fff' : ink; g.font = '900 0.66px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0.03, w - 0.35); g.restore(); });
+}));
+const figure = (g, x, y, h, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y - h + 0.13, 0.12, 0, 7); g.fill(); g.beginPath(); g.roundRect(x - 0.23, y - h + 0.28, 0.46, h * 0.42, 0.12); g.fill(); g.fillRect(x - 0.17, y - h * 0.5, 0.15, h * 0.5); g.fillRect(x + 0.02, y - h * 0.5, 0.15, h * 0.5); };
+const DRESS = ['#23262e', '#3a2f2a', '#2c3b57', '#5a2630', '#4b4a45', '#1d3a30', '#6b5a43'];
+export const boxTexture = () => once('box', () => metres(2048, 256, 61, 2.7, g => { // hospitality boxes: people at the glass, lamps and a table behind
+  g.fillStyle = '#151a22'; g.fillRect(0, 0, 61, 2.7);
+  for (let i = 0; i < 16; i++) { const w = 61 / 16, x = i * w, lit = R() < 0.72, q = g.createLinearGradient(0, 0.1, 0, 2.6); q.addColorStop(0, lit ? '#d9b983' : '#3a4a5e'); q.addColorStop(0.45, lit ? '#a37f4d' : '#28364a'); q.addColorStop(1, lit ? '#5a4227' : '#141d29'); g.save(); g.beginPath(); g.rect(x + 0.1, 0.12, w - 0.2, 2.46); g.clip(); g.fillStyle = q; g.fillRect(x, 0, w, 2.7);
+    if (lit) { for (const e of [0.9, 2.8]) { const l = g.createRadialGradient(x + e, 0.22, 0.02, x + e, 0.22, 1); l.addColorStop(0, 'rgba(255,246,215,.95)'); l.addColorStop(0.2, 'rgba(255,232,180,.4)'); l.addColorStop(1, 'rgba(255,232,180,0)'); g.fillStyle = l; g.fillRect(x, 0, w, 1.6); } g.fillStyle = '#3c2c1c'; g.fillRect(x + rnd(0.4, 1.6), 1.9, 1.5, 0.1); }
+    for (let k = 0, n = Math.floor(rnd(2, 6)); k < n; k++) figure(g, x + 0.4 + (k + R() * 0.7) * (w - 0.8) / n, 2.75, rnd(1.5, 1.85), pick(DRESS)); g.fillStyle = 'rgba(210,228,245,.13)'; for (const e of [0.4, 1.5]) { g.beginPath(); g.moveTo(x + e, 2.6); g.lineTo(x + e + 0.9, 0.1); g.lineTo(x + e + 1.3, 0.1); g.lineTo(x + e + 0.4, 2.6); g.fill(); } g.restore(); }
+}));
+export const concourseTexture = () => once('hall', () => metres(2048, 256, 61, 8, g => { // the wall behind the back row: ways out to the food, with signs over them
+  const q = g.createLinearGradient(0, 0, 0, 8); q.addColorStop(0, '#20262f'); q.addColorStop(0.6, '#3a424d'); q.addColorStop(1, '#4b545f'); g.fillStyle = q; g.fillRect(0, 0, 61, 8); for (let x = 0; x < 61; x += 1.525) { g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, 0, 0.06, 8); } for (const y of [1.6, 3.2]) { g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, y, 61, 0.07); }
+  const S = ['PIES', 'GATE 4', 'COLD DRINKS', 'ICE CREAM', 'GATE 7', 'HOT CHIPS', 'COFFEE', 'GATE 2'];
+  S.forEach((t, i) => { const x = i * 7.625 + 1.6, w = 4.2, gate = t.startsWith('GATE'), l = g.createLinearGradient(0, 4.4, 0, 7.4); l.addColorStop(0, gate ? '#aab6bb' : '#c9a35f'); l.addColorStop(1, gate ? '#5d6b72' : '#6e4f2b'); g.fillStyle = l; g.fillRect(x, 4.4, w, 3.6); g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(x, 4.4, w, 0.14); for (let k = 0; k < 6; k++) figure(g, x + 0.35 + R() * (w - 0.7), rnd(7.4, 7.9), rnd(1.55, 1.85), pick(DRESS)); g.fillStyle = gate ? '#0b4f30' : ['#7d1a22', '#1a2f6b', '#8a5c12'][i % 3]; g.fillRect(x + 0.3, 3.7, w - 0.6, 0.6); g.fillStyle = '#e8e6dc'; g.font = '800 0.46px Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + w / 2, 4.02, w); });
+}));
+// Flags the crowd brings: only waved hard when something happens. spots: [x, y, z, angle round the ground].
+export function crowdFlags(spots, time, excite) {
+  const N = 7, p = [], a = [], c = [], ix = []; spots.forEach(([x, y, z, t], n) => {
+    const kind = n % 5, phase = R() * 6.28, calm = R(), size = rnd(0.85, 1.35), b0 = p.length / 3; const v = (u, w) => { p.push(x, y, z); a.push(u * size, w, t, phase); c.push(kind, calm, Math.min(1, Math.max(0, u / 1.9))); };
+    v(-0.03, 0); v(0.03, 0); v(-0.03, 2.35); v(0.03, 2.35); ix.push(b0, b0 + 1, b0 + 2, b0 + 1, b0 + 3, b0 + 2); const b = p.length / 3; for (let i = 0; i < N; i++) { v(0.03 + 1.87 * i / (N - 1), 1.15); v(0.03 + 1.87 * i / (N - 1), 2.35); if (i) { const k = b + (i - 1) * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('flag', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('kind', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: time, uE: excite, light: { value: 1 } },
+    vertexShader: `attribute vec4 flag;attribute vec3 kind;uniform float uT,uE;varying vec3 k;varying float sh,hy;void main(){k=kind;hy=(flag.y-1.15)/1.2;float up=smoothstep(kind.y*1.1-.12,kind.y*1.1+.05,uE+.24),go=.5+uE*1.6,s=sin(uT*(1.5+go*2.2)+flag.w)*(.16+.3*uE);
+      float u=flag.x,w=flag.y,ph=u*3.1-uT*(5.+go*3.)+flag.w,z=sin(ph)*.13*min(1.,u)*step(.04,u);sh=.86+.22*cos(ph)*min(1.,u);w=mix(-1.4,w,up)-u*u*.05*step(.04,u);vec2 q=vec2(u*cos(s)+w*sin(s),w*cos(s)-u*sin(s));
+      vec3 t=vec3(-cos(flag.z),0.,sin(flag.z)),n=vec3(-sin(flag.z),0.,-cos(flag.z));gl_Position=projectionMatrix*modelViewMatrix*vec4(position+t*q.x+vec3(0.,q.y+.5,0.)+n*(z+.35),1.);}`,
+    fragmentShader: `uniform float light;varying vec3 k;varying float sh,hy;void main(){vec3 B=vec3(.015,.07,.42),G=vec3(.85,.47,.02),Rd=vec3(.5,.012,.02),Wh=vec3(.8),c;float f=k.x,u=k.z;
+      if(u<=.0)c=vec3(.5);else if(f<.5)c=mod(floor(u*5.),2.)<.5?B:G;else if(f<1.5)c=abs(hy-.5+(u-.5)*.5)<.13?Wh:Rd;else if(f<2.5)c=length(vec2(u-.5,(hy-.5)*.62))<.2?B:G;else if(f<3.5)c=abs(u-hy)<.13?B:G;else c=mod(floor(u*4.)+floor(hy*3.),2.)<.5?Wh:Rd;
+      gl_FragColor=vec4(c*sh*light,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o;
+}

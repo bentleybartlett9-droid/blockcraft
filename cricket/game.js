@@ -866,7 +866,14 @@ function pcCamera(dt) {
 let helpWas = null, lastT = 0, time = 0, stepPhase = 0;
 const M = new THREE.Matrix4();
 function frame(now) {
-  const dt = Math.min(0.05, Math.max(0.0001, (now - lastT) / 1000)); lastT = now; tick(dt); renderer.render(scene, camera);
+  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (renderer.xr.isPresenting) keepUp(real); tick(dt); renderer.render(scene, camera);
+}
+// If a headset cannot keep up, give up a little detail, a step at a time: first the edges of the view, then the loose grass.
+let pace = { n: 0, t: 0, slow: 0, step: 0 };
+function keepUp(real) { // real: seconds since the last frame
+  if (!(real > 0 && real < 0.25)) return; pace.n++; pace.t += real; if (pace.n < 144) return;
+  const fps = pace.n / pace.t, want = (renderer.xr.getSession()?.frameRate || 72) * 0.9; pace.n = pace.t = 0; pace.slow = fps < want ? pace.slow + 1 : 0; if (pace.slow < 2 || pace.step > 1) return;
+  pace.slow = 0; if (pace.step++ === 0) renderer.xr.setFoveation(1); else world.lighter();
 }
 function tick(dt) {
   time += dt; world.time.value = time;
@@ -944,7 +951,7 @@ $('start').onclick = async e => {
   starting = true; startAudio();
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
-    renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6);
+    renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
     $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (users().length > 1) page = 'users'; toMenu(); batFresh = false;
     s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' && !paused) togglePause(); });
     s.addEventListener('end', () => { paused = false; result = null; leaveNet(); toMenu(); state = 'title'; $('start').hidden = false; });
@@ -952,4 +959,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-window.__cricket = { S, P, tick, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+window.__cricket = { S, P, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
