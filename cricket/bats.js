@@ -189,22 +189,37 @@ function aleMesh(b) {
   const cap = new THREE.CylinderGeometry(0.0225, 0.0265, 0.013, 84, 1), v = cap.attributes.position; for (let i = 0; i < v.count; i++) if (v.getY(i) < 0) { const a = Math.atan2(v.getZ(i), v.getX(i)), k = 1 + 0.05 * Math.cos(a * 21); v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } cap.computeVertexNormals();
   add(new THREE.MeshPhongMaterial({ color: 0xd9a531, specular: 0xfff0c0, shininess: 60 }), 0, cap.translate(0, TOP - 0.002, 0)); return o;
 }
-// Bud: lumpy nugs, light and dark green, with orange hairs and a dusting of crystals. list: where each one sits and how big it is, all times r.
-function nugs(list, r) {
-  const R = Math.random, parts = [], col = new THREE.Color(), hair = [], up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+// Weed. Each bud is a dark core wrapped in rows of little pointed pods that lean up and out, frosted at the tips, with orange hairs. list: where each bud sits and how big it is, all times r.
+// tilt: how far they can lean over. leaves: [x, y, z, size, turn, lean] for whole leaves tucked in with them, seven toothed fingers each.
+function weed(list, r, N, tilt = 0.3, leaves = []) { // N: pods to a bud
+  const R = Math.random, parts = [], up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), d = new THREE.Vector3(), col = new THREE.Color(), Q = new THREE.Quaternion(), E = new THREE.Euler(), M = new THREE.Matrix4();
+  const paint = (g, f) => { const q = g.attributes.position, c = new Float32Array(q.count * 3); for (let i = 0; i < q.count; i++) { f(q.getX(i), q.getY(i), q.getZ(i)); col.toArray(c, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); return g; }, solid = g => g.index ? g.toNonIndexed() : g;
   for (const [x, y, z, s] of list) {
-    const g = new THREE.IcosahedronGeometry(1, 3), q = g.attributes.position, c = new Float32Array(q.count * 3), h = R() * 40; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = lumps(v.x * 3.4 + h, v.y * 3.4, v.z * 3.4), f = lumps(v.x * 9 + h, v.y * 9, v.z * 9), w = r * s * (0.72 + 0.42 * n + 0.2 * f); q.setXYZ(i, v.x * w + x * r, v.y * w + y * r, v.z * w + z * r); col.setHex(0x2c5a18).lerp(new THREE.Color(0x9ccc46), clamp(n * 0.55 + f * 0.75 - 0.15, 0, 1)); if (f > 0.8) col.lerp(new THREE.Color(0xf1f7dc), 0.45); col.toArray(c, i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); parts.push(g);
-    for (let i = 0; i < 7; i++) { v.set(R() - 0.5, R() * 0.9, R() - 0.5).normalize(); const l = r * (0.22 + R() * 0.2); hair.push(new THREE.CylinderGeometry(0.0003, 0.0005, l, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, v.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.3, R() - 0.5)).normalize())).translate((x + v.x * s) * r, (y + v.y * s) * r, (z + v.z * s) * r)); }
+    M.compose(v.set(x * r, y * r, z * r), Q.setFromEuler(E.set((R() - 0.5) * 2 * tilt, R() * 6.3, (R() - 0.5) * 2 * tilt)), d.set(1, 1, 1).multiplyScalar(s * r)); const spin = R() * 6, purple = R() < 0.3, wide = t => 0.6 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * t)), 0.75) * (1.12 - 0.5 * t);
+    parts.push(paint(solid(new THREE.IcosahedronGeometry(0.52, 1).scale(1, 1.6, 1)), () => col.setHex(0x3c5a18)).applyMatrix4(M));
+    for (let i = 0; i < N; i++) {
+      const t = clamp((i + R() - 0.5) / (N - 1), 0, 1), a = i * 2.4 + spin + (R() - 0.5) * 0.7, blade = i % 5 === 2, l = (0.56 - 0.12 * t) * (0.7 + R() * 0.6) * (blade ? 1.5 : 1), g = new THREE.ConeGeometry(0.2 * (1.15 - 0.35 * t) * (blade ? 0.55 : 1), l, 4, 2, true), q = g.attributes.position; for (let k = 0; k < q.count; k++) if (Math.abs(q.getY(k)) < l * 0.1) { q.setX(k, q.getX(k) * 1.85); q.setZ(k, q.getZ(k) * 1.85); } // a pod: fat in the middle, sharp at the end; or a thin little leaf
+      const tone = R(), frost = blade ? 0 : Math.pow(R(), 2) * 0.32, top = new THREE.Color(blade ? 0x3f7a1e : tone < 0.4 ? 0x4c8a1c : tone < 0.8 ? 0x62a024 : 0x84b534); paint(g, (px, py) => { const u = clamp(py / l + 0.5, 0, 1); col.setHex(purple && tone < 0.25 ? 0x5a3a66 : 0x234410).lerp(top, Math.min(1, u * 1.7)); if (u > 0.4) col.lerp(new THREE.Color(0xf2f6dc), frost); });
+      d.set(Math.cos(a) + (R() - 0.5) * 0.7, 0.5 + 1.7 * t + (R() - 0.5) * 0.5, Math.sin(a) + (R() - 0.5) * 0.7).normalize(); parts.push(solid(g.translate(0, l * 0.25, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d)).translate(Math.cos(a) * wide(t), -0.85 + 1.75 * t, Math.sin(a) * wide(t))).applyMatrix4(M));
+      for (let k = 0; k < 2; k++) { // orange hairs, each one bent strip lying along the bud
+        const b = a + (R() - 0.5) * 1.4, o = new THREE.Vector3(Math.cos(b), 0, Math.sin(b)), side = new THREE.Vector3(-o.z, 0, o.x), h = 0.2 + R() * 0.2, lean = (R() - 0.5) * 1.8, w = wide(t), at = (f, e, m) => o.clone().multiplyScalar(w + 0.16 + e).addScaledVector(side, lean * h * f + m).setY(-0.7 + 1.75 * t + h * f), A = at(0, 0, -0.018), B = at(0, 0, 0.018), C = at(0.6, 0.12, -0.016), D = at(0.6, 0.12, 0.016), F = at(1, 0.09, 0.05 * Math.sign(lean));
+        const g = new THREE.BufferGeometry().setFromPoints([A, B, C, B, D, C, C, D, F]); g.computeVertexNormals(); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(18), 2)); const rust = R() < 0.5 ? 0xe07a22 : 0xb9561a; parts.push(paint(g, () => col.setHex(rust)).applyMatrix4(M));
+      }
+    }
   }
-  return [mergeGeometries(parts), mergeGeometries(hair)];
+  for (const [x, y, z, s, turn, lean] of leaves) for (const [a, l] of [[0, 1], [0.6, 0.86], [-0.6, 0.86], [1.2, 0.62], [-1.2, 0.62], [1.9, 0.34], [-1.9, 0.34]]) {
+    const f = new THREE.Shape(), n = 6, w = u => l * 0.135 * Math.sin(Math.PI * Math.pow(u, 0.8)); f.moveTo(0, 0); for (let i = 1; i <= n; i++) { f.lineTo(w(i / (n + 1)) * 1.25, l * (i / (n + 1) + 0.03)); f.lineTo(w(i / (n + 1)) * 0.8, l * (i / (n + 1) + 0.045)); } f.lineTo(0, l); for (let i = n; i > 0; i--) { f.lineTo(-w(i / (n + 1)) * 0.8, l * (i / (n + 1) + 0.045)); f.lineTo(-w(i / (n + 1)) * 1.25, l * (i / (n + 1) + 0.03)); }
+    const g = solid(new THREE.ShapeGeometry(f)), q = g.attributes.position; paint(g, (px, py) => col.setHex(0x2f6b1f).lerp(new THREE.Color(0x6fa83a), clamp(py / l, 0, 1) * 0.7)); for (let i = 0; i < q.count; i++) q.setZ(i, -0.2 * q.getY(i) * q.getY(i) + 0.35 * Math.abs(q.getX(i))); g.computeVertexNormals();
+    parts.push(g.rotateZ(a).scale(s * r, s * r, s * r).rotateX(lean).rotateY(turn).translate(x * r, y * r, z * r));
+  }
+  return mergeGeometries(parts);
 }
 // A brass cone packed with it, heaped over the rim. on: puts a piece on the end of the stem, so far along it.
 function packCone(add, on, k0, r) {
   const brass = new THREE.MeshPhongMaterial({ color: 0xc99a3c, specular: 0xfff0c0, shininess: 70, side: THREE.DoubleSide });
   add(on(new THREE.CylinderGeometry(r * 0.36, r * 0.36, 0.012, 14), k0), brass, 0); add(on(new THREE.CylinderGeometry(r, r * 0.36, 0.028, 24, 1, true), k0 + 0.018), brass, 0); add(on(new THREE.TorusGeometry(r, 0.0018, 6, 26).rotateX(Math.PI / 2), k0 + 0.032), brass, 0);
-  const [bud, hairs] = nugs([[0, 0.3, 0, 0.72], [0.5, 0.12, 0.1, 0.5], [-0.46, 0.14, 0.2, 0.52], [0.08, 0.12, -0.52, 0.5], [-0.1, 0.14, 0.54, 0.48], [0.3, 0.62, -0.12, 0.42], [-0.22, 0.7, 0.1, 0.44], [0.04, 1.02, 0.02, 0.34]], r);
-  add(on(bud, k0 + 0.03), lam({ vertexColors: true }), 0); add(on(hairs, k0 + 0.03), lam({ color: 0xe0761c }), 0);
+  const bud = weed([[0, 0.75, 0, 0.95], [0.5, 0.3, 0.2, 0.62], [-0.45, 0.35, 0.3, 0.64], [0.05, 0.3, -0.52, 0.62], [-0.1, 0.25, 0.55, 0.55]], r, 26, 0.35, [[0.35, 0.35, 0.45, 1.5, 0.7, 0.5], [-0.4, 0.3, -0.4, 1.35, 3.9, 0.55]]);
+  add(on(bud, k0 + 0.03), lam({ vertexColors: true, side: THREE.DoubleSide }), 0);
 }
 // The Billy: a beaker bong in green glass. A straight tube with an ice pinch, a wide foot with the water in it, and the stem and cone out of one side.
 const WATER = 0.7; // how far down the water starts
@@ -225,7 +240,7 @@ function bongTex() { // on the glass: a leaf sticker front and back, the rasta b
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 function bongMesh(b) {
-  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; o.add(k); return k; }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false });
+  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; k.userData.inside = order > 1.2; o.add(k); }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false });
   const turn = (from, k, shut) => { const p = []; if (shut) p.push(new THREE.Vector2(0, -from * L)); for (let i = 0; i <= 56; i++) { const t = from + (1 - from) * i / 56; p.push(new THREE.Vector2(Math.max(0, bongShape(b, t).half - k), -t * L + (i === 56 ? k : 0))); } p.push(new THREE.Vector2(0, -L + k)); p.reverse(); const g = new THREE.LatheGeometry(p, 36), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setY(i, 1 + q.getY(i) / L); return g.scale(1, 1, FLAT).translate(0, TOP, MID * 0.8); };
   const glass = turn(0, 0), rim = (t, r) => new THREE.TorusGeometry(bongShape(b, t).half - 0.001, r, 8, 40).rotateX(Math.PI / 2).scale(1, 1, FLAT).translate(0, TOP - t * L, MID * 0.8);
   add(glass, see(0x1c7a45, 0.5, THREE.BackSide), 1.1); add(turn(WATER, 0.004, true), see(0x5f9a66, 0.72), 1.3); add(glass, see(0x35b56a, 0.34), 1.5); add(glass, new THREE.MeshLambertMaterial({ map: bongTex(), transparent: true, depthWrite: false }), 1.6); add(glass, new THREE.MeshMatcapMaterial({ matcap: shineTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }), 1.7);
@@ -265,10 +280,10 @@ function gatorTex() { // on the plastic: smoke hanging inside, bubbles and a dir
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 function gatorMesh(b) {
-  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order = 0) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; o.add(k); }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false }), shiny = (color, shininess = 50) => new THREE.MeshPhongMaterial({ color, specular: 0x999999, shininess });
+  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order = 0) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; k.userData.inside = order > 1.2; o.add(k); }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false }), shiny = (color, shininess = 50) => new THREE.MeshPhongMaterial({ color, specular: 0x999999, shininess });
   const turn = (from, k, shut) => { // the bottle, or what's in it, spun round and then squashed a little front to back
-    const p = shut ? [new THREE.Vector2(0, -from * L)] : [], N = 84; for (let i = 0; i <= N; i++) { const t = from + (1 - from) * i / N; p.push(new THREE.Vector2(Math.max(0, gatorShape(b, t).half - k), -t * L + (i === N ? k : 0))); } p.push(new THREE.Vector2(0, -L + k)); p.reverse();
-    const g = new THREE.LatheGeometry(p, 36), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const t = -q.getY(i) / L; u.setY(i, 1 - t); q.setZ(i, q.getZ(i) * DEEP + SIT * ease((t - 0.085) / 0.2)); } g.computeVertexNormals(); const n = g.attributes.normal, P = p.length, a = new THREE.Vector3(), c = new THREE.Vector3(); for (let j = 0; j < P; j++) { a.fromBufferAttribute(n, j).add(c.fromBufferAttribute(n, 36 * P + j)).normalize(); n.setXYZ(j, a.x, a.y, a.z); n.setXYZ(36 * P + j, a.x, a.y, a.z); } return g.translate(0, TOP, 0); // no crease where the ends meet
+    const p = shut ? [new THREE.Vector2(0, -from * L)] : [], N = 66, T = 28; for (let i = 0; i <= N; i++) { const t = from + (1 - from) * i / N; p.push(new THREE.Vector2(Math.max(0, gatorShape(b, t).half - k), -t * L + (i === N ? k : 0))); } p.push(new THREE.Vector2(0, -L + k)); p.reverse();
+    const g = new THREE.LatheGeometry(p, T), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const t = -q.getY(i) / L; u.setY(i, 1 - t); q.setZ(i, q.getZ(i) * DEEP + SIT * ease((t - 0.085) / 0.2)); } g.computeVertexNormals(); const n = g.attributes.normal, P = p.length, a = new THREE.Vector3(), c = new THREE.Vector3(); for (let j = 0; j < P; j++) { a.fromBufferAttribute(n, j).add(c.fromBufferAttribute(n, T * P + j)).normalize(); n.setXYZ(j, a.x, a.y, a.z); n.setXYZ(T * P + j, a.x, a.y, a.z); } return g.translate(0, TOP, 0); // no crease where the ends meet
   };
   const skin = turn(0.07, 0); add(skin, see(0xa9c6d8, 0.3, THREE.BackSide), 1.1); add(turn(DRINK, 0.004, true), see(0x0f7fe0, 0.86), 1.3); add(skin, see(0xe4f2fa, 0.16), 1.5); add(skin, new THREE.MeshLambertMaterial({ map: gatorTex(), transparent: true, depthWrite: false }), 1.6); add(skin, new THREE.MeshMatcapMaterial({ matcap: shineTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }), 1.7);
   // the lid, ridged so you can grip it, and the ring it snapped off
@@ -279,9 +294,10 @@ function gatorMesh(b) {
   const [hc, hg] = canvas(16, 64); hg.fillStyle = '#1f8a3c'; hg.fillRect(0, 0, 16, 64); hg.fillStyle = '#f0d43a'; hg.fillRect(0, 6, 16, 7); hg.fillRect(0, 38, 16, 7); const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; add(hose, new THREE.MeshPhongMaterial({ map: ht, specular: 0x555555, shininess: 30 }));
   const putty = new THREE.IcosahedronGeometry(0.0185, 3), w = putty.attributes.position; for (let i = 0; i < w.count; i++) { const k = 0.82 + 0.4 * lumps(w.getX(i) * 170, w.getY(i) * 170, w.getZ(i) * 170); w.setXYZ(i, w.getX(i) * k, w.getY(i) * k, w.getZ(i) * k); } putty.computeVertexNormals(); add(putty.scale(0.62, 1, 1).rotateZ(0.8).translate(s.half + 0.001, s.y + 0.004, SIT), lam({ color: 0x3f7fd0 }));
   // more of it sunk to the bottom of the drink, piled against the plastic, with crumbs drifting about above it
-  const H = HALF * b.w, floor = TOP - L * 0.972, pile = [], bits = []; for (let i = 0; i < 26; i++) { const a = i * 2.4, ring = i < 15 ? (i % 2 ? 0.7 : 0.75) : i < 22 ? 0.42 : 0.1, up = i < 15 ? (i % 2 ? -0.1 : 1.3) : i < 22 ? 1.4 : 2.2; pile.push([Math.cos(a) * ring * H / 0.012, up + Math.random() * 0.5, Math.sin(a) * ring * H * DEEP / 0.012, 0.95 + Math.random() * 0.35]); }
+  const H = HALF * b.w, floor = TOP - L * 0.972, pile = [], bits = [], tucked = []; for (let i = 0; i < 17; i++) { const a = i * 2.4, ring = i < 10 ? 0.7 : i < 15 ? 0.42 : 0.1, up = i < 10 ? (i % 2 ? 0.05 : 0.95) : i < 15 ? 1.1 : 1.7; pile.push([Math.cos(a) * ring * H / 0.0155, up + Math.random() * 0.3, Math.sin(a) * ring * H * DEEP / 0.0155, 0.95 + Math.random() * 0.25]); }
+  for (let i = 0; i < 6; i++) { const a = [1.25, 1.95, 4.4, 5.05, 0.1, 3.2][i]; tucked.push([Math.cos(a) * 0.74 * H / 0.0155, 1.35 + (i % 2) * 0.35, Math.sin(a) * 0.74 * H * DEEP / 0.0155, 1.75, Math.PI / 2 - a, -0.12]); }
   for (let i = 0; i < 34; i++) { const a = Math.random() * 6.3, q = 0.6 + Math.random() * 0.26, y = 0.05 + Math.pow(Math.random(), 1.6) * 0.075; bits.push(new THREE.IcosahedronGeometry(0.0011 + Math.random() * 0.0022, 0).scale(1, 0.6, 1).rotateZ(a).translate(Math.cos(a) * q * H, y, Math.sin(a) * q * H * DEEP)); }
-  const [buds, hairs] = nugs(pile, 0.012), sunk = o => lam({ transparent: true, ...o }), drop = g => g.translate(0, floor, SIT); add(drop(buds), sunk({ vertexColors: true, color: 0xdcefff }), 1.4); add(drop(hairs), sunk({ color: 0xe0761c }), 1.4); add(drop(mergeGeometries(bits)), sunk({ color: 0x5f9a35 }), 1.4);
+  const buds = weed(pile, 0.0155, 34, 1.1, tucked), sunk = o => lam({ transparent: true, ...o }), drop = g => g.translate(0, floor, SIT); add(drop(buds), sunk({ vertexColors: true, color: 0xe4f2f4, side: THREE.DoubleSide }), 1.4); add(drop(mergeGeometries(bits)), sunk({ color: 0x5f9a35 }), 1.4);
   packCone(add, on, 0.002, 0.0195); return o;
 }
 // A puff of powder where the ball hit, left hanging in the air as the bat swings on.
@@ -363,7 +379,7 @@ export function buildBat(onShow = false) { // onShow: a floating display bat, wh
   bat.userData = { blade, gloves, get hits() { return hits; }, set(id) {
     if (!BATS[id]) id = 'classic'; if (now === id) return; now = id; const b = BATS[id];
     made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : b.gator ? gatorMesh(b) : b.bong ? bongMesh(b) : new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
-    bat.traverse(o => { if (o !== prints && o !== ring) { o.castShadow = !onShow; o.frustumCulled = false; } }); draw();
+    bat.traverse(o => { if (o !== prints && o !== ring) { o.castShadow = !onShow && !o.userData.inside; o.frustumCulled = false; } }); draw();
   },
   // Leave the ball's print where it struck, with a ring round the newest one for a few seconds.
   mark(h) {
