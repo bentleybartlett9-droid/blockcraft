@@ -80,20 +80,18 @@ const bowler = squad.add({ kind: 'bowler', role: 'bowler', x: 0.6, z: -34, kit: 
 const umpire = squad.add({ kind: 'umpire', role: 'umpire', x: -0.9, z: -23.5, kit: KITS.umpire });
 umpire.face = { x: 0, z: 0 };
 const striker = squad.add({ kind: 'batter', role: 'striker', x: -0.42, z: -1.05, kit: K.foe }); striker.rest = 'stance'; striker.face = { x: -0.42, z: -20 }; striker.show(false);
-// The batter at the other end, who runs the runs with you. When you bowl, both of theirs run.
-const LANE = -1.75, partner = squad.add({ kind: 'batter', role: 'partner', x: LANE, z: -18.7, kit: K.you }); partner.show(false);
-const hasPartner = () => !!match?.partner && !(net && bowling()) && !/nets|sixes|targets/.test(game.mode);
+// When you bowl, their batter runs his runs.
 function runLeg(n) { // the n-th run of this ball, there in time for it to be counted
-  for (const p of bowling() ? [striker, partner] : [partner]) { if (p.hidden) continue; const near = (n % 2 === 0) === (p === partner), z = near ? -3 : -17.2; p.runTo(p === striker ? -0.95 : LANE, z, Math.abs(z - p.pos.z) / Math.max(0.5, (n + 1) * R.per + 0.1 - T), 'idle', true); } // the bat reaches the rest of the way
+  if (striker.hidden) return; const z = n % 2 === 0 ? -17.2 : -3; striker.runTo(-0.95, z, Math.abs(z - striker.pos.z) / Math.max(0.5, (n + 1) * R.per + 0.1 - T), 'idle', true); // the bat reaches the rest of the way
 }
 // Everyone wears their own name. The number is worked out from it, so it never changes.
 const surname = n => String(n || '').trim().split(/\s+/).at(-1).slice(0, 11), numberOf = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h % 99 + 1; };
-function names() { const put = (p, n) => n && p.print(surname(n), numberOf(n)); if (!match?.field) return; fielders.forEach((f, i) => put(f, match.catcher(i))); put(striker, match.striker?.n); put(partner, match.partner?.n); }
+function names() { const put = (p, n) => n && p.print(surname(n), numberOf(n)); if (!match?.field) return; fielders.forEach((f, i) => put(f, match.catcher(i))); put(striker, match.striker?.n); }
 let look = '';
 const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
   const f = MODES[mode], bw = bowling(), key = [!!f.day, !!f.white, bw, S.weather].join(); if (key === look) return; look = key;
-  world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe); partner.kit(bw ? k.foe : k.you);
+  world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
   striker.show(bw && !net); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); trail.material.color.set(0xff8a8a); // red in every match, brighter under the lights
 }
 // Rain: streaks that fall for ever round the player.
@@ -393,7 +391,7 @@ function nextBall() {
   condition(D);
   if (game.powerplay || match.atBreak || match.balls === 0) world.setWear(game.wear); setField(D.kind); setGate();
   const st = STYLE[D.kind], b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 6);
-  names(); for (const f of [...fielders, umpire, partner]) if (f !== bowler) goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : f === partner ? 3 : 2.6);
+  names(); for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6);
   state = 'ready'; T = 0; taps = 0; drawScore();
   const q = match.bowler, own = P.STYLES[facing().st]; if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
   else if (q && own && met !== q.n + own.name) { met = q.n + own.name; show(q.n, `${own.name} from the far end`, '#fff', 1.7); }
@@ -523,10 +521,10 @@ function onHit(c) {
     const near = Math.max(0.6, 1 - 0.9 / Math.max(0.9, dist)); // he gets a hand to it a step early and skids up to it
     after(react, () => { if (state !== 'play') return; if (dive) { const k = (dist - 1.8) / dist; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, (dist - 1.8) / Math.max(0.12, plan.t - react - 0.03), 'dive'); } else if (dist > 0.25) { const k = f.role === 'field' && plan.fielder !== undefined ? near : 1; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, plan.fielder === undefined ? P.LEVELS[lvl()].run : dist * k / Math.max(0.12, plan.t - react - 0.05), 'catch'); } else f.setMode('catch', spot); });
     if (plan.type === 'fielded') {
-      R = { runs: plan.runs, made: 0, home: plan.home, per: plan.per }; if (R.runs) after(bowling() ? 0.35 : 0.1, () => state === 'play' && R && !R.over && runLeg(0));
+      R = { runs: plan.runs, made: 0, home: plan.home, per: plan.per }; if (R.runs) after(0.35, () => state === 'play' && R && !R.over && runLeg(0));
     }
   }
-  if (plan?.type === 'four') for (const p of bowling() ? [striker, partner] : [partner]) if (!p.hidden) after(bowling() ? 0.35 : 0.1, () => p.runTo(p.pos.x, p === striker ? -8 : -10.5, 4.2, 'idle'));
+  if (plan?.type === 'four' && !striker.hidden) after(0.35, () => striker.runTo(striker.pos.x, -8, 4.2, 'idle')); // sets off, then sees it reach the rope
   if (hitInfo.speed > 95) sfx.cheer(0.35, 1);
 }
 // Runs count themselves: one for every R.per seconds until a fielder has the ball.
@@ -569,7 +567,7 @@ function swapBall() {
 function bowlReady() {
   timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; T = 0; power = null; world.stumps.forEach(s => s.reset()); world.excite.value = 0.05; gateMesh.visible = false; gate = null;
   setField(S.ball); striker.home = { x: -0.42, z: -1.05 }; const xr = renderer.xr.isPresenting; bowler.show(!xr); const st = STYLE[S.ball]; bowler.home = bowler.bowlPos(-st.time, st);
-  names(); for (const f of [...fielders, umpire, striker, partner]) goHome(f, f.role === 'field' ? 7 : 5); state = 'aim'; aimRing.visible = true; carry = null; drawScore();
+  names(); for (const f of [...fielders, umpire, striker]) goHome(f, f.role === 'field' ? 7 : 5); state = 'aim'; aimRing.visible = true; carry = null; drawScore();
   if (match.balls === 0 && !match.over.length) show(S.ball === 'pace' ? 'Pace' : 'Spin', xr ? `Hold the trigger, swing your arm over, let go. Stick aims. A swaps pace and spin.` : 'Aim with the mouse. Hold, then let go near the end of the bar.', '#ffc93c', 5);
 }
 function bowlAim(dt) {
@@ -817,7 +815,7 @@ function netBall() {
 }
 function netWait(t) {
   timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; ball.visible = false; world.stumps.forEach(s => s.reset()); T = 0; state = 'wait'; swing.t = 9; aimRing.visible = false; gateMesh.visible = false; gate = null;
-  names(); for (const f of [...fielders, umpire, partner]) if (f !== bowler) goHome(f, 6); if (match.balls === 0) show(t, '', '#ffc93c', 2.5); drawScore();
+  names(); for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, 6); if (match.balls === 0) show(t, '', '#ffc93c', 2.5); drawScore();
 }
 function netAfterBall() { if (match.done) endInnings(); else nextBall(); }
 const V3 = a => { if (!Array.isArray(a) || a.length < 3 || a.some(n => !Number.isFinite(n))) throw Error('Bad message'); return a; }, xyz = o => { V3([o.x, o.y, o.z]); return new THREE.Vector3(o.x, o.y, o.z); };
@@ -890,7 +888,7 @@ function simulate(dt) {
   if (state === 'ready') { const st = STYLE[D.kind], b = bowler; if (tapping() && taps < 2) { if (T > 0.9 && !popup.visible) { if (match.balls < 2 && !match.over.length) show('Tap your bat twice', 'Hit the ground two times when you are ready', '#ffc93c', 30); else show('', 'Tap your bat twice', '#fff', 30); } } else if (T > (tapping() ? 0.5 : 1.3) && (!b.target && fielders.every(f => !f.target || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < st.time * 4) || T > 5.5)) startRunup(); } // he waits for his field, within reason
   else if (state === 'runup') {
     bowler.bowl(Math.min(T, 0), STYLE[D.kind]); const f = Math.floor(bowler.pos.z / (STYLE[D.kind].stride / 2)); if (f !== stepPhase) { stepPhase = f; sfx.step(); }
-    if (T >= 0) { const late = T; release(0); planShot(); if (!partner.hidden) partner.runTo(LANE, -16.2, 2.6, 'idle'); if (late > 0) stepBall(late); }
+    if (T >= 0) { const late = T; release(0); planShot(); if (late > 0) stepBall(late); }
   } else if (state === 'ball') {
     const a = { ...delivery.p }, va = { ...delivery.v }, tryBat = () => { const c = !bowling() && bat.visible && meet(a, delivery.p, va, dt); if (c) onHit(c); return !!c; }; let c = false;
     stepBall(dt, () => c = tryBat()); // a bat that got there first beats the stumps
@@ -902,7 +900,6 @@ function simulate(dt) {
       else if (state === 'ball' && delivery.p.z > -3 && !keeper.target && keeper.mode === 'squat') { const t = Math.max(0.15, (keeper.pos.z - delivery.p.z) / delivery.v.z); keeper.runTo(delivery.p.x + delivery.v.x * t, keeper.pos.z, 7, 'catch'); }
     }
   } else if (state === 'play') playStep(dt);
-  if (partner.hidden === hasPartner()) partner.show(hasPartner());
   hitWicket();
   if (state === 'play' || state === 'field') runStep();
   if (state === 'aim') bowlAim(dt);
@@ -955,4 +952,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-window.__cricket = { S, P, tick, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, partner, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+window.__cricket = { S, P, tick, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
