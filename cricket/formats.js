@@ -25,11 +25,12 @@ export const MODES = {
   nets: { name: 'Batting nets', blurb: 'Bat for as long as you like.', solo: true, balls: Infinity, day: true },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
   bowlnets: { name: 'Bowling nets', blurb: 'Bowl for as long as you like.', solo: true, balls: Infinity, day: true, bowl: true, rpb: 1 },
+  zones: { name: 'Hit the spot', blurb: 'Land 12 balls in the glowing box. Hit the stumps for more.', solo: true, balls: 12, day: true, bowl: true, rpb: 1 },
   defend: { name: 'Last over', blurb: 'You have the ball. Stop them getting the runs.', solo: true, balls: 6, wickets: 3, bowl: true, rpb: 1.9 },
   wickets: { name: 'Wicket hunt', blurb: 'Bowl 12 balls and take all the wickets you can.', solo: true, balls: 12, bowl: true, rpb: 1.3 },
 };
 export const TEAMS = ['Harbour Kings', 'Redback City', 'Northern Comets', 'Desert Foxes', 'Island Storm', 'Highland Bears', 'River Tigers'];
-const STR = { rookie: 0.78, club: 0.86, pro: 1, legend: 1.12 }, NUMBER = ['first', 'second'];
+const STR = { rookie: 0.78, club: 0.86, pro: 1, legend: 1.12, insane: 1.25 }, NUMBER = ['first', 'second'];
 
 // Everyone here is made up.
 const SQUAD = {
@@ -255,6 +256,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (m === 'rearguard') { const ok = n.balls >= n.maxBalls && n.wickets < n.maxWickets; return { title: ok ? 'Test saved!' : 'All out. Test lost', sub: `You lasted ${n.balls} of ${n.maxBalls} balls. ${sub}`, win: ok, end: true }; }
     if (this.f.chase) { const d = n.target - 1 - n.runs; return { title: n.won ? 'You won the chase!' : d === 0 ? 'It is a tie' : `Lost by ${d} run${d === 1 ? '' : 's'}`, sub: `${n.runs}/${n.wickets}. ${sub}`, win: n.won, end: true, score: n.runs }; }
     if (m === 'defend') { const d = n.target - 1 - n.runs; return { title: n.won ? 'They got home' : d === 0 ? 'It is a tie' : `You won by ${d} run${d === 1 ? '' : 's'}!`, sub: `They made ${n.runs}/${n.wickets}. They needed ${n.target}.`, win: !n.won && d > 0, end: true }; }
+    if (m === 'zones') return { title: `${n.runs} points`, sub: `${n.hits || 0} of ${n.balls} balls in the box.`, end: true, score: n.runs };
     if (this.f.bowl) return { title: `${n.wickets} wicket${n.wickets === 1 ? '' : 's'}`, sub: `${n.balls} balls, ${n.runs} runs.`, end: true, score: n.wickets };
     if (m === 'targets') return { title: `${n.runs} points`, sub: `${n.hits || 0} gates from ${n.balls} balls.`, end: true, score: n.runs };
     return { title: `You scored ${n.runs}`, sub: m === 'survival' ? `You lasted ${n.balls} balls. ${sub}` : sub, end: true, score: n.runs };
@@ -274,7 +276,7 @@ export function upgradeCareer(c) { // the first version had you bowling as well:
   if (c?.v === 3) return c; if (c?.v !== 2) return null; const n = newCareer(); for (const k of Object.keys(n)) if (k in c) n[k] = c[k];
   n.v = 3; n.pos = Math.min(LAST_POS, n.pos); n.log = n.log.map(l => l.replace(/, \d+-\d+$/, '')); n.goals = newGoals(n); return n;
 }
-export function fixture(c, level) { const L = Object.keys(LEVELS); return { mode: SEASON[c.tier][c.match], ground: VENUES[c.tier][c.match], foe: TEAMS[(c.season * 2 + c.match + c.tier * 3) % TEAMS.length], level: L[Math.min(L.length - 1, L.indexOf(level) + c.tier)] }; }
+export function fixture(c, level) { const L = Object.keys(LEVELS); return { mode: SEASON[c.tier][c.match], ground: VENUES[c.tier][c.match], foe: TEAMS[(c.season * 2 + c.match + c.tier * 3) % TEAMS.length], level: L[Math.min(level === 'insane' ? 4 : 3, L.indexOf(level) + c.tier)] }; }
 export const formWord = f => f >= 80 ? 'On fire' : f >= 60 ? 'In great form' : f >= 45 ? 'Steady' : f >= 28 ? 'Struggling' : 'Out of form';
 export const ordinal = i => ['Opening', 'Opening', 'Number 3', 'Number 4', 'Number 5'][i];
 // Two goals a match: one for runs, and one for how you make them.

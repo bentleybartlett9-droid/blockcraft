@@ -18,7 +18,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1 }), S = {};
+const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1 }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 function openSave() { // the save of whoever is playing now
@@ -78,7 +78,8 @@ const FIELDS = {
   attack: { pace: [[25, 32], [62, 28], [92, 27], [158, 14.5], [163, 14], [133, 16], [-24, 32], [-64, 30], [-140, 48]], spin: [[25, 32], [62, 28], [95, 30], [150, 5.5], [-60, 6], [-24, 34], [-64, 32], [-95, 52], [-28, 60]] },
   defend: { pace: [[22, 62], [62, 61], [98, 58], [145, 47], [-22, 62], [-60, 60], [-98, 58], [50, 28], [-50, 28]], spin: [[20, 62], [58, 61], [95, 58], [135, 48], [-20, 62], [-55, 61], [-95, 58], [62, 27], [-70, 27]] },
 };
-const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defensive' };
+const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defensive', own: 'My own field' };
+const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 const fielders = [], K = KITS.colour;
 for (let i = 0; i < 9; i++) fielders.push(squad.add({ kind: `fielder${i % 6 + 1}`, role: 'field', x: 0, z: -30, kit: K.foe }));
 const keeper = squad.add({ kind: 'keeper', role: 'keeper', x: 0, z: 9, kit: K.foe }); fielders.push(keeper);
@@ -96,9 +97,9 @@ function names() { const put = (p, n) => n && p.print(surname(n), numberOf(n)); 
 let look = '';
 const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
-  const f = MODES[mode], bw = bowling(), key = [!!f.day, !!f.white, bw, S.weather].join(); if (key === look) return; look = key;
+  const f = MODES[mode], bw = bowling(), key = [!!f.day, !!f.white, bw, S.weather, mode === 'zones'].join(); if (key === look) return; look = key;
   world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
-  striker.show(bw && !net); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); trail.material.color.set(0xff8a8a); // red in every match, brighter under the lights
+  striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); trail.material.color.set(0xff8a8a); // red in every match, brighter under the lights
 }
 // Rain: streaks that fall for ever round the player.
 const rain = (() => {
@@ -113,7 +114,8 @@ const STYLE = {
   spin: { clip: 'spin', time: 1.9, v: 2.7, slow: 1.3, leap: 0.35, stride: 2.1, effort: 0.35, zRel: -19.35, x: 0.62 },
 };
 for (const k of ['pace', 'spin']) STYLE[k + 'Left'] = { ...STYLE[k], x: -STYLE[k].x, left: true };
-const action = d => STYLE[d.left ? d.kind + 'Left' : d.kind]; // the run-up and arm this ball is bowled with
+for (const k of Object.keys(STYLE)) STYLE[k + 'Round'] = { ...STYLE[k], x: -STYLE[k].x * 1.25 }; // round the wicket: the same arm from the other side of the stumps, and wider
+const action = d => STYLE[d.kind + (d.left ? 'Left' : '') + (d.round ? 'Round' : '')]; // the run-up and arm this ball is bowled with
 
 // ---------- text panels ----------
 const FONT = 'system-ui,"Segoe UI",sans-serif';
@@ -139,7 +141,7 @@ function showOut(how, why, made, time) {
 const hudTex = tex(1024, 600, () => {}), hud = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.289), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, toneMapped: false })); hud.rotation.order = 'YXZ'; scene.add(hud);
 function need() {
   const m = match; if (!m) return ''; const md = game.mode, b = m.maxBalls - m.balls, bw = bowling(), who = game.f.duel ? `${game.name(m.who)} needs` : bw ? 'They need' : 'Need';
-  if (md === 'nets') return 'Nets: play your shots'; if (md === 'bowlnets') return 'Nets: bowl away'; if (md === 'survival') return 'Do not get out'; if (md === 'rearguard') return `Survive ${b} more ball${b === 1 ? '' : 's'}`;
+  if (md === 'nets') return 'Nets: play your shots'; if (md === 'bowlnets') return 'Nets: bowl away'; if (md === 'zones') return `Land it in the box. ${b} ball${b === 1 ? '' : 's'} left`; if (md === 'survival') return 'Do not get out'; if (md === 'rearguard') return `Survive ${b} more ball${b === 1 ? '' : 's'}`;
   if (game.f.test) return m.target !== null ? `${who} ${Math.max(0, m.target - m.runs)} to win` : `Day ${Math.min(5, Math.floor((2700 - game.ballsLeft + m.balls) / 540) + 1)}, ${Math.max(0, Math.floor(b / 6))} overs left`;
   return m.target !== null ? `${who} ${Math.max(0, m.target - m.runs)} from ${b} ball${b === 1 ? '' : 's'}` : `${b} ball${b === 1 ? '' : 's'} left${game.powerplay ? ', powerplay' : ''}`;
 }
@@ -180,10 +182,11 @@ function drawScore() {
 // ---------- menu ----------
 const MW = 1440, MH = 940, menuTex = tex(MW, MH, () => {}), menu = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * MH / MW), new THREE.MeshBasicMaterial({ map: menuTex, toneMapped: false, transparent: true })); scene.add(menu);
 let card = null; // the innings open in the scorecard, or null
+const ptr = { x: 0, y: 0 }; let moving = null; // where you are pointing on the menu, and the fielder you are moving (null: the page for it is closed)
 let buttons = [], hover = -1, state = 'title', paused = false, result = null, page = 'play';
 const menuOpen = () => state === 'menu' || paused;
-const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'duel'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Practice: ['nets', 'bowlnets', 'defend', 'wickets'] };
-const BADGE = { t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
+const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'duel'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Practice: ['nets', 'bowlnets', 'zones', 'defend', 'wickets'] };
+const BADGE = { t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], zones: ['SPOT', '#16a05a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
 let group = Object.keys(GROUPS).find(k => GROUPS[k].includes(S.mode)) || 'Matches';
 function drawMenu() {
   const { g } = menuTex.userData; buttons = [];
@@ -202,14 +205,15 @@ function drawMenu() {
   };
   const wrap = (t, x, y, w, size) => { g.font = `500 ${size}px ${FONT}`; let line = ''; for (const q of t.split(' ')) { if (line && g.measureText(line + q).width > w) { text(line, x, y, size, '#c9d4f4', w); line = ''; y += size * 1.25; } line += q + ' '; } text(line, x, y, size, '#c9d4f4', w); };
   // One setting: arrows either side of the current choice, with what it means underneath.
-  const cycle = (x, y, w, name, keys, cur, label, sub, set) => {
+  const cycle = (x, y, w, name, keys, cur, label, sub, set, open) => {
     const i = Math.max(0, keys.indexOf(cur)), go = d => () => { set(keys[(i + d + keys.length) % keys.length]); save(); }; text(name, x + 6, y + 18, 27, '#9fb0e2', w, 600);
-    btn(x, y + 38, 74, 80, '\u2039', 0, go(-1), 0, 60); btn(x + w - 74, y + 38, 74, 80, '\u203a', 0, go(1), 0, 60); plate(x + 82, y + 38, w - 164, 80, '#101d4c', '#0c163b', 12); text(label, x + w / 2, y + (sub ? 65 : 80), 36, '#fff', w - 180, 800, 'center'); if (sub) text(sub, x + w / 2, y + 100, 23, '#c9d4f4', w - 180, 500, 'center');
+    btn(x, y + 38, 74, 80, '\u2039', 0, go(-1), 0, 60); btn(x + w - 74, y + 38, 74, 80, '\u203a', 0, go(1), 0, 60); const hot = open && buttons.push({ x: x + 82, y: y + 38, w: w - 164, h: 80, label, fn: open }) - 1 === hover; plate(x + 82, y + 38, w - 164, 80, open ? hot ? '#4b6be0' : '#27408f' : '#101d4c', open ? '#1a2c69' : '#0c163b', 12); text(label, x + w / 2, y + (sub ? 65 : 80), 36, '#fff', w - 180, 800, 'center'); if (sub) text(sub, x + w / 2, y + 100, 23, '#c9d4f4', w - 180, 500, 'center');
   };
   const row = (y, name, opts, cur, set) => { text(name, 44, y + 35, 32, '#c9d4f4', 330, 600); const W = 996 / opts.length; opts.forEach(([v, l], i) => btn(400 + i * W, y, W - 12, 68, l, v === cur, () => { set(v); save(); })); };
   const live = match && { who: match.who, runs: match.runs, wkts: match.wickets, balls: match.balls, bats: match.bats, bowl: match.bowl, extras: match.extras, set: match.set, shots: match.shots };
   const sheets = !game ? [] : [...game.card.filter(c => c.bats), ...(live?.bats && (paused || game.solo) ? [live] : [])];
-  if (card !== null && sheets.length) {
+  if (moving !== null) fieldPage(g, text, btn);
+  else if (card !== null && sheets.length) {
     card = clamp(card, 0, sheets.length - 1); const c = sheets[card], set = c.set || 6; wheel.on &&= !!c.shots?.length;
     text(`${teamName(c.who)}  ${c.runs}/${c.wkts}`, 44, 60, 56, '#fff', 620, 900); text(`${oversOf(c.balls, set)} ${set === 5 ? 'balls' : 'overs'}`, 690, 62, 34, '#c9d4f4', 250);
     if (sheets.length > 1) { btn(960, 20, 90, 74, '\u2039', 0, () => { card = Math.max(0, card - 1); }, 0, 56); text(`${card + 1} of ${sheets.length}`, 1110, 58, 30, '#fff', 110, 700, 'center'); btn(1170, 20, 90, 74, '\u203a', 0, () => { card++; }, 0, 56); } btn(1276, 20, 128, 74, 'Back', 0, () => { card = null; }, 1, 32);
@@ -225,7 +229,8 @@ function drawMenu() {
     text('Paused', 44, 60, 62, '#fff', 940, 900); text(need(), 44, 154, 36, '#ffc93c', 940, 700); let y = 200; const idle = ['ready', 'guard', 'aim'].includes(state), add = (l, fn, big) => { btn(44, y, MW - 88, 88, l, 0, () => { paused = false; fn(); }, big); y += 102; }, bw = bowling();
     add('Resume', () => {}, 1); add(bw ? 'Reset my position' : 'Take guard again', toGuard);
     if (!game.solo && !game.part && !game.f.whole && !net) add(idle ? 'Simulate the next over' : 'Simulate an over (after this ball)', () => { if (idle) simulateOver(); else simNext = true; });
-    if (bw && !net) add(`Field: ${FIELD_NAMES[S.field]}. Tap to change`, () => { const k = Object.keys(FIELD_NAMES); S.field = k[(k.indexOf(S.field) + 1) % 3]; save(); if (state === 'aim') { setField(S.ball); fielders.forEach(f => goHome(f, 7)); } paused = true; });
+    if (bw && game.mode !== 'zones') { add(`Field: ${FIELD_NAMES[S.field]}. Tap to change`, () => { const k = Object.keys(FIELD_NAMES); S.field = k[(k.indexOf(S.field) + 1) % k.length]; save(); refield(); paused = true; }); add('Move my fielders', () => { moving = -1; paused = true; }); }
+    if (bw) add(S.round ? 'You bowl round the wicket. Tap to change' : 'You bowl over the wicket. Tap to change', () => { S.round = !S.round; save(); if (renderer.xr.isPresenting) recentre(false); if (state === 'aim') nextBall(); paused = true; });
     if (game.f.test && !bw && !game.part && match.target === null) add(idle ? 'Declare' : 'Declare (after this ball)', () => { if (idle) { game.declare(); endInnings(); } else declareNext = true; });
     if (/nets|survival/.test(game.mode)) add('Finish', () => { match.done = true; endInnings(); });
     if (game.part) { const me = myMatch(game); (game.goals || []).forEach((q, i) => { const d = goalDone(q, me); text(`${d >= q.n ? '\u2713' : '\u2022'} Goal: ${goalText(q)}. ${d} so far.`, 44, 730 + i * 54, 34, d >= q.n ? '#7df0ae' : '#c9d4f4'); }); }
@@ -258,7 +263,7 @@ function drawMenu() {
       if (both && !m.whole) next('Overs', ['all', 'key'], S.pace, { key: 'Skip some', all: 'Every ball' }[S.pace], S.pace === 'key' ? 'The computer plays the rest' : 'Only what you do counts', set('pace'));
       if (!m.bowl && !m.face) next('Bowling you face', K(P.BOWLERS), S.bowling, P.BOWLERS[S.bowling], '', set('bowling'));
       next('Weather', ['sun', 'cloud', 'rain'], S.weather, { sun: 'Clear', cloud: 'Overcast', rain: 'Rain' }[S.weather], { sun: '', cloud: 'The ball swings more', rain: 'Can cut a match short' }[S.weather], v => { S.weather = v; dress(S.mode); });
-      if (m.bowl || both) next('Your field', K(FIELD_NAMES), S.field, FIELD_NAMES[S.field], 'When you bowl', set('field'));
+      if (m.bowl || both) next('Your field', K(FIELD_NAMES), S.field, FIELD_NAMES[S.field], S.field === 'own' ? 'Point here to move them' : 'When you bowl', set('field'), S.field === 'own' && (() => { moving = -1; }));
       btn(44, 816, 440, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); btn(498, 816, 898, 100, 'Play', 0, newMatch, 1, 58);
     } else if (page === 'career') {
       const c = S.career; if (!c) { text('Play as one cricketer', 44, 190, 60, '#fff', 1000, 900); ['You are the batter. Everyone else, and all the bowling, is played out for you.', 'Every match has two goals that earn you coins.', 'Good form moves you up the order, then to the state side and the national team.', 'Bad form can cost you your place.'].forEach((l, i) => text(l, 44, 280 + i * 62, 36)); btn(44, 816, MW - 88, 100, 'Create your player', 0, () => { draft = S.name; page = 'create'; }, 1); }
@@ -296,6 +301,32 @@ function drawMenu() {
   }
   menuTex.needsUpdate = true;
 }
+// Your own field: point at a fielder, then at where you want them to stand.
+const refield = () => { if (state === 'aim') { setField(S.ball); fielders.forEach(f => goHome(f, 7)); } };
+function placeName([a, r]) {
+  const o = a >= 0, d = Math.abs(((a + 180) % 360 + 360) % 360 - 180), pick = (x, y) => o ? x : y;
+  if (r < 18) return d > 145 ? pick('Slip', 'Leg slip') : d > 110 ? pick('Gully', 'Leg gully') : d > 60 ? pick('Silly point', 'Short leg') : pick('Silly mid-off', 'Silly mid-on');
+  if (r <= 42) return d < 35 ? pick('Mid-off', 'Mid-on') : d < 72 ? pick('Cover', 'Midwicket') : d < 112 ? pick('Point', 'Square leg') : pick('Short third', 'Short fine leg');
+  return d < 10 ? 'Straight long' : d < 38 ? pick('Long-off', 'Long-on') : d < 75 ? pick('Deep cover', 'Deep midwicket') : d < 115 ? pick('Deep point', 'Deep square leg') : pick('Third man', 'Fine leg');
+}
+function mapOf(g) { // the ground from above, the bowler at the top: returns how to draw on it
+  const cx = 440, cy = 524, k = 5.35, X = x => cx + x * k, Y = z => cy + (z - P.FIELD.cz) * k, R1 = P.FIELD.r * k; g.fillStyle = '#1f6b34'; g.beginPath(); g.arc(cx, cy, R1, 0, 7); g.fill(); g.fillStyle = '#287d3e'; g.beginPath(); g.arc(cx, cy, R1 * 0.46, 0, 7); g.fill(); g.strokeStyle = '#ffffffc0'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R1, 0, 7); g.stroke(); g.fillStyle = '#d2b98a'; g.fillRect(cx - 9, Y(-P.PITCH) - 4, 18, P.PITCH * k + 8); return { cx, cy, k, X, Y, R1 };
+}
+function fieldPage(g, text, btn) {
+  const F = ownField(), { cx, cy, k, X, Y, R1 } = mapOf(g), at = ([a, r]) => [X(Math.sin(a * Math.PI / 180) * r), Y(-Math.cos(a * Math.PI / 180) * r)], man = (x, y, c, ink, s) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill(); g.strokeStyle = '#0b1638'; g.lineWidth = 4; g.stroke(); text(s, x, y + 2, 22, ink, 40, 800, 'center'); };
+  text('Your field', 44, 60, 56, '#fff', 800, 900); text('Leg side', 44, 160, 28, '#9fb0e2', 160, 700); text('Off side', 836, 160, 28, '#9fb0e2', 160, 700, 'right'); man(X(0.9), Y(8), '#8fa3dc', '#0b1638', 'K'); man(X(0), Y(-24), '#8fa3dc', '#0b1638', 'B');
+  F.forEach((q, i) => { const [x, y] = at(q); man(x, y, i === moving ? '#ffc93c' : '#ffffff', '#0b1638', String(i + 1)); });
+  buttons.push({ x: cx - R1, y: cy - R1, w: R1 * 2, h: R1 * 2, label: 'Map', fn: () => {
+    const near = F.map((q, i) => { const [x, y] = at(q); return [Math.hypot(ptr.x - x, ptr.y - y), i]; }).sort((a, b) => a[0] - b[0])[0];
+    if (near[0] < 30 || moving < 0) { moving = near[0] < 60 ? near[1] === moving ? -1 : near[1] : -1; return; }
+    let x = (ptr.x - cx) / k, z = (ptr.y - cy) / k; const d = Math.hypot(x, z); if (d > 63) { x *= 63 / d; z *= 63 / d; } z += P.FIELD.cz; if (Math.abs(x) < 2 && z > -21.5 && z < 1.5) x = x < 0 ? -2 : 2; const m = Math.hypot(x, z); if (m < 4) { x *= 4 / (m || 1); z *= 4 / (m || 1); }
+    F[moving] = [Math.round(Math.atan2(x, -z) * 180 / Math.PI), Math.round(Math.hypot(x, z) * 10) / 10]; moving = -1; S.field = 'own'; save(); refield();
+  } });
+  const w = 496; text(moving < 0 ? 'Point at a fielder' : `Moving: ${placeName(F[moving])}`, 900, 168, 40, '#ffc93c', w, 800); text(moving < 0 ? 'Then point at where they should stand.' : 'Now point at where they should stand.', 900, 214, 28, '#c9d4f4', w);
+  F.forEach((q, i) => text(`${i + 1}  ${placeName(q)}`, 900 + (i % 2) * 250, 274 + Math.floor(i / 2) * 44, 28, i === moving ? '#ffc93c' : '#fff', 240, 600)); text('In a match only five may be out deep, or two in', 900, 510, 25, '#9fb0e2', w); text('the powerplay. Any more are brought in.', 900, 542, 25, '#9fb0e2', w);
+  text('Start again from', 900, 600, 28, '#9fb0e2', w, 700); ['attack', 'balanced', 'defend'].forEach((n, i) => btn(900 + i * 167, 626, 160, 80, FIELD_NAMES[n], 0, () => { S.own = FIELDS[n].pace.map(q => [...q]); S.field = 'own'; moving = -1; save(); refield(); }, 0, 26));
+  btn(900, 816, w, 100, 'Done', 0, () => { moving = null; }, 1);
+}
 // Where every ball went, seen from above with the bowler at the top.
 const wheel = { on: false, who: -1 }, HIT = { 0: ['No run', '#7f8dbf'], 1: ['1, 2 and 3', '#ffffff'], 4: ['Fours', '#3ddc91'], 6: ['Sixes', '#b98aff'], W: ['Out', '#ff6b6b'] }, hitKind = s => s[6] ? 'W' : s[2] >= 6 ? 6 : s[2] >= 4 ? 4 : s[2] ? 1 : 0;
 function noteShot(r, bt) {
@@ -303,8 +334,7 @@ function noteShot(r, bt) {
   l.push([Math.round(p.x), Math.round(p.z), r.runs || 0, match.bats ? match.bats.indexOf(bt) : 0, Math.round((hitInfo.edge ? 0.1 : hitInfo.quality || 0) * 100), off(), r.wicket ? 1 : 0]);
 }
 function shotMap(g, c, text, btn) {
-  const who = [...new Set(c.shots.map(s => s[3]))].sort((a, b) => a - b); if (!who.includes(wheel.who)) wheel.who = -1; const L = c.shots.filter(s => wheel.who < 0 || s[3] === wheel.who), cx = 440, cy = 524, k = 5.35, X = x => cx + x * k, Y = z => cy + (z - P.FIELD.cz) * k, R1 = P.FIELD.r * k, by = Y(-1.2), side = L.at(-1)?.[5] || 1;
-  g.fillStyle = '#1f6b34'; g.beginPath(); g.arc(cx, cy, R1, 0, 7); g.fill(); g.fillStyle = '#287d3e'; g.beginPath(); g.arc(cx, cy, R1 * 0.46, 0, 7); g.fill(); g.strokeStyle = '#ffffffc0'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R1, 0, 7); g.stroke(); g.fillStyle = '#d2b98a'; g.fillRect(cx - 9, Y(-P.PITCH) - 4, 18, P.PITCH * k + 8);
+  const who = [...new Set(c.shots.map(s => s[3]))].sort((a, b) => a - b); if (!who.includes(wheel.who)) wheel.who = -1; const L = c.shots.filter(s => wheel.who < 0 || s[3] === wheel.who), { cx, cy, X, Y, R1 } = mapOf(g), by = Y(-1.2), side = L.at(-1)?.[5] || 1;
   for (const kind of [0, 1, 4, 6, 'W']) for (const s of L.filter(s => hitKind(s) === kind)) { const d = Math.hypot(s[0], s[1]) || 1, over = kind === 6 ? 1.07 : 1, x = X(s[0] * over), y = Y(s[1] * over); g.strokeStyle = g.fillStyle = HIT[kind][1]; g.globalAlpha = kind === 0 ? 0.55 : 0.95; g.lineWidth = kind === 6 ? 7 : kind === 4 ? 5 : 3; g.beginPath(); g.moveTo(cx, by); g.lineTo(x, y); g.stroke(); if (kind === 'W') { g.lineWidth = 7; g.beginPath(); g.moveTo(x - 11, y - 11); g.lineTo(x + 11, y + 11); g.moveTo(x + 11, y - 11); g.lineTo(x - 11, y + 11); g.stroke(); } else if (kind === 6 || d < 8) { g.beginPath(); g.arc(x, y, kind === 6 ? 9 : 5, 0, 7); g.fill(); } g.globalAlpha = 1; }
   // Runs in each eighth of the ground, round the rope.
   const eight = Array(8).fill(0); for (const s of L) eight[Math.floor(((Math.atan2(s[0], -s[1]) / Math.PI * 4) + 8) % 8)] += s[2]; eight.forEach((n, i) => { const a = (i + 0.5) * Math.PI / 4, x = cx + Math.sin(a) * R1 * 0.86, y = cy - Math.cos(a) * R1 * 0.86; g.fillStyle = 'rgba(8,16,48,.82)'; g.beginPath(); g.arc(x, y, 31, 0, 7); g.fill(); text(String(n), x, y + 2, 32, n ? '#fff' : '#8fa3dc', 56, 800, 'center'); });
@@ -335,7 +365,7 @@ function typeName(k) { // '' takes one off
 }
 addEventListener('keydown', e => { if ((page !== 'create' && page !== 'newuser') || state !== 'menu' || e.target === $('name') || e.ctrlKey || e.metaKey) return; if (/^[a-z '-]$/i.test(e.key)) typeName(e.key); else if (e.key === 'Backspace') typeName(''); else return; e.preventDefault(); drawMenu(); });
 function home() { guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
-function toMenu() { timers = []; arrival = null; simNext = declareNext = false; throwing = loose = null; state = 'menu'; hover = -1; ball.visible = false; aimRing.visible = false; meter(0); place(); drawMenu(); }
+function toMenu() { timers = []; arrival = null; simNext = declareNext = false; throwing = loose = null; state = 'menu'; hover = -1; ball.visible = false; aimRing.visible = gateMesh.visible = spotMesh.visible = false; meter(0); place(); drawMenu(); }
 function place() { // things that depend on which end you are at, and which side is the off side
   const o = off(), b = bowling(); if (b) { menu.position.set(0.6, 1.5, -16.9); menu.rotation.y = Math.PI; }
   else { menu.position.set(-o * 0.4, 1.5, -3.5); menu.rotation.y = 0; }
@@ -352,9 +382,10 @@ function setField(kind) {
   const m = match, rate = m && m.balls > 5 ? m.runs / m.balls : 0, tests = game?.f.test || /survival|rearguard|spinweb/.test(game?.mode);
   if (!m || m !== setFor || m.balls === 0 || m.atBreak) { const back = m === setFor && setStyle === 'defend'; setFor = m; setStyle = tests ? (rate > 1.1 ? 'balanced' : 'attack') : rate > (back ? 1.2 : 1.7) ? 'defend' : 'balanced'; }
   const style = bowling() ? S.field : setStyle; let deep = game && !tests && !game.solo ? (game.powerplay ? 2 : 5) : 9;
-  FIELDS[style][bowling() ? kind : 'pace'].forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }; });
+  fieldOf(style, bowling() ? kind : 'pace').forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }; });
   keeper.home = { x: off() * 0.25, z: kind === 'pace' ? 4 + 7 * (bowling() ? 0.75 : P.LEVELS[lvl()].pace) : 1.7 };
 }
+const bowlX = () => S.round ? -0.78 : 0.6; // which side of the stumps you bowl from
 const goHome = (p, speed = 5) => { const d = Math.hypot(p.pos.x - p.home.x, p.pos.z - p.home.z); if (d > 0.15) p.runTo(p.home.x, p.home.z, Math.max(Math.min(speed, 1.2 + d * 0.45), Math.min(6.5, d / 4)), 'idle'); else { p.target = p.focus = null; p.setMode('idle'); } };
 
 // ---------- match flow ----------
@@ -420,15 +451,17 @@ function facing(m = match) {
   if (game.mode === 'sixes') return { kind: 'pace', st: null }; const q = m?.bowler, want = game.f.face || (S.bowling === 'mix' || game.career ? null : S.bowling);
   if (P.STYLES[want]) return { kind: P.STYLES[want].kind, st: want }; return want ? { kind: want, st: q?.k === want ? q.st : null } : { kind: q?.k || 'mix', st: q?.st };
 }
+let roundNow = false; // is he coming round the wicket this over?
 let met = ''; // the last bowler you were introduced to
 function nextBall() {
   if (game.part && !match.done) { const s = playOn() || arrival; arrival = null; if (s) { newBat = false; ball.visible = false; aimRing.visible = false; waited(s); return; } }
-  R = null; missed = null; dress(); if (net) { bowler.mirror(false); umpire.home.x = -0.9; netBall(); return; }
-  if (bowling()) { bowler.mirror(false); umpire.home.x = -0.9; bowlReady(); return; }
+  R = null; missed = null; dress(); if (net) { bowler.mirror(false); umpire.home.x = S.round && bowling() ? 0.9 : -0.9; netBall(); return; }
+  if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
   bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trailPts = []; swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
   D = P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', facing().st);
-  bowler.mirror(D.left); umpire.home.x = D.left ? 0.9 : -0.9; // the umpire keeps out of the way of the run-up
+  if (match.balls === 0 || match.atBreak || (lvl() === 'insane' && Math.random() < 0.3)) roundNow = game.mode !== 'sixes' && Math.random() < 0.3; D.round = roundNow;
+  bowler.mirror(D.left); umpire.home.x = -Math.sign(action(D).x) * 0.9; // the umpire keeps out of the way of the run-up
   if (game.mode === 'express') D.speed *= 1.22 + match.balls * 0.012; if (game.mode === 'spinweb') D.turn *= 1.6;
   if (game.mode === 'survival') D.speed *= 1 + Math.min(0.35, match.balls * 0.006);
   D.wide = (!game.solo || game.f.chase) && Math.random() < 0.03; if (D.wide) Object.assign(D, { line: off() * 1.2, swing: 0, turn: 0 });
@@ -438,7 +471,7 @@ function nextBall() {
   names(); for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6);
   state = 'ready'; T = 0; taps = 0; drawScore();
   const q = match.bowler, own = P.STYLES[facing().st]; if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
-  else if (q && own && met !== q.n + own.name) { met = q.n + own.name; show(q.n, `${own.name} from the far end`, '#fff', 1.7); }
+  else if (q && own && met !== q.n + own.name + roundNow) { const same = met.startsWith(q.n + own.name); met = q.n + own.name + roundNow; show(q.n, same ? `Now ${roundNow ? 'round' : 'over'} the wicket` : `${own.name}${roundNow ? ', round the wicket' : ' from the far end'}`, '#fff', 1.7); }
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' ? 1 : 1.5;
@@ -466,7 +499,7 @@ function stepBall(dt, batFirst) {
   const n = Math.max(1, Math.ceil(dt * 300)), h = dt / n;
   for (let i = 0; i < n; i++) {
     const a = { ...delivery.p };
-    const hop = P.stepDelivery(delivery, h); tracker.add(delivery.p, hop); if (hop) { sfx.bounce(); squad.turf(delivery.p.x, delivery.p.z, 6, 0, 1.5, true); if (!mark.visible) { mark.visible = true; mark.position.x = delivery.p.x; mark.position.z = delivery.p.z; } }
+    const hop = P.stepDelivery(delivery, h); tracker.add(delivery.p, hop); if (hop) { landed(delivery.p); sfx.bounce(); squad.turf(delivery.p.x, delivery.p.z, 6, 0, 1.5, true); if (!mark.visible) { mark.visible = true; mark.position.x = delivery.p.x; mark.position.z = delivery.p.z; } }
     if (P.hitsStumps(a, delivery.p) && !(net && !net.owner)) { if (batFirst?.()) return; tracked(); bowled('Bowled!'); return; }
     if (shotPlan && delivery.p.z >= shotPlan.z) { strikerHit(); return; }
   }
@@ -486,13 +519,22 @@ function throughGate(pts) {
   for (let i = 1; i < pts.length; i++) { const d = p => p.x * s - p.z * c - gate.R; if (d(pts[i - 1]) < 0 && d(pts[i]) >= 0) { const side = pts[i].x * c + pts[i].z * s; return Math.abs(side) < 4.5 && pts[i].y < 5 ? i : 0; } }
   return 0;
 }
+// Bowling at a spot: a glowing box on the pitch, worth more in the middle.
+const spotMesh = new THREE.Group(); spotMesh.visible = false; scene.add(spotMesh); let spot = null;
+{ const box = (w, l, c, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, toneMapped: false })); m.renderOrder = 3; spotMesh.add(m); return m; }; box(0.9, 2.2, 0x2dff8a, 0.72).position.y = 0.022; box(0.42, 1, 0xffc400, 0.95).position.y = 0.024; }
+const SPOTS = [['Yorker', 0.04, -1.9], ['Full, off stump', 0.16, -3.6], ['Good length', 0.12, -6], ['Good length, wide', 0.42, -6.2], ['Bouncer', 0.06, -9.4], ['Leg stump', -0.2, -4.4]];
+function setSpot() {
+  spotMesh.visible = game.mode === 'zones'; if (!spotMesh.visible) return; let q = spot?.q; while (q === spot?.q) q = one(SPOTS); spot = { q, pts: 0 }; spotMesh.position.set(q[1], 0, q[2]); if (match.balls) show(q[0], '', '#7df0ae', 1.4);
+}
+function landed(p) { if (game.mode !== 'zones' || !spot || spot.done) return; spot.done = true; const x = Math.abs(p.x - spot.q[1]), z = Math.abs(p.z - spot.q[2]); spot.pts = x < 0.24 && z < 0.54 ? 10 : x < 0.48 && z < 1.14 ? 5 : 0; if (spot.pts) { match.hits = (match.hits || 0) + 1; sfx.cheer(spot.pts / 14, 1); } }
+function scoreSpot(stumps) { const n = spot.pts + (stumps ? 5 : 0); finish({ runs: n }, n ? `${n} points` : 'Missed the box', stumps ? spot.pts ? 'In the box, and into the stumps!' : 'Outside the box, but it hit the stumps' : spot.pts === 10 ? 'Right in the middle of the box' : spot.pts ? 'In the box' : `${last.speed} ${last.name.toLowerCase()}`, n ? '#7df0ae' : '#fff', 2); }
 let missed = null, newBat = false;
 // How far a ball that beat the bat missed the stumps by, when it was close enough to show again.
 function nearMiss() { const m = delivery && Math.abs(D.arrive.x + (delivery.p.x - D.arrive.x) * 0.15) - P.STUMP_HALF_W; if (m === null || m > 0.22 || D.arrive.y > 1.1) return null; return Math.max(0.01, m); }
 function bowled(text) {
   if (net && !net.owner) return;
   replay.mark('down'); world.stumps[0].smash(delivery && !path ? delivery.v : { z: 6 }); sfx.stumps(); state = 'done';
-  if (delivery) { delivery.v.z *= 0.25; delivery.v.x += rnd(-1, 1); }
+  if (delivery) { delivery.v.z *= 0.25; delivery.v.x += rnd(-1, 1); } if (game.mode === 'zones') { scoreSpot(true); return; }
   finish({ wicket: true, how: 'b' }, text, `${last.speed} ${last.name.toLowerCase()}`);
 }
 // Your own bat on the stumps always knocks them over. From the bowler's run-up until the ball is dead, it is out as well.
@@ -540,7 +582,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
 function say(t) { if (!t) return; caption = t; drawScore(); speak(t, S.voice); }
 const one = a => a[Math.floor(Math.random() * a.length)];
 function comment(r, big) {
-  const shot = hitInfo?.shot?.toLowerCase(), bw = bowling();
+  const shot = hitInfo?.shot?.toLowerCase(), bw = bowling(); if (game.mode === 'zones') return r.runs >= 10 ? one(['Right on the spot!', 'You could not place it better.']) : r.runs ? 'Good ball.' : 'Off target.';
   if (r.wide) return 'That is too wide.'; if (r.runout) return one(['Direct hit! He is short of his ground.', 'Run out! That was never a run.']);
   if (r.wicket) return big.startsWith('Caught') ? one(['Up in the air, and taken!', 'Good hands. That is out.', 'Straight to the fielder.']) : big.startsWith('Hit wicket') ? 'Oh no, the bat has hit the stumps!' : big.startsWith('Played') ? 'Dragged on to the stumps.' : one(['Through the gate, and bowled!', 'Middle stump, out of the ground!', D?.low ? 'That kept low. Nothing you can do.' : 'Beaten and bowled!']);
   if (r.runs === 6) return one([`Huge! ${Math.round(path.carry)} metres.`, 'That is in the crowd!', `Over the top from the ${shot}.`]);
@@ -554,7 +596,7 @@ const replay = buildReplay({ scene, renderer, squad, players: [...fielders, umpi
 replay.head = () => renderer.xr.isPresenting ? eyeP.setFromMatrixPosition(camera.matrixWorld) : eyeP.set(off() * (S.sx - 0.45), 1.7, S.sz - 1.05);
 replay.bat = () => ({ p: pose.p, q: pose.q, on: !bowling() });
 const REPLAYS = { 0: 'Off', 1: 'Sixes and outs', 2: 'Fours as well' };
-function worthReplay(r) { return S.replay && !net && !/nets|targets/.test(game.mode) && (r.wicket || (r.runs === 6 && (game.mode !== 'sixes' || r.carry >= (match.best || 0))) || (r.runs === 4 && S.replay === 2)); }
+function worthReplay(r) { return S.replay && !net && !/nets|targets|zones/.test(game.mode) && (r.wicket || (r.runs === 6 && (game.mode !== 'sixes' || r.carry >= (match.best || 0))) || (r.runs === 4 && S.replay === 2)); }
 function showReplay() {
   const r = replay.of; replay.of = null; if (!r || !replay.ready || !S.replay) return false; const xr = renderer.xr.isPresenting; popup.visible = false; timers = []; state = 'replay'; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   replay.start({ ...r, left: off() < 0, bowling: bowling(), kit: MODES[game.mode].white ? KITS.white.you : K.you, xr, eye: eyeP.setFromMatrixPosition(camera.matrixWorld), yaw: Math.atan2(-f.x, -f.z) }); return true;
@@ -624,8 +666,8 @@ const MOVES = { pace: ['Straight', 'Outswinger', 'Inswinger'], spin: ['Straight'
 function swapBall() {
   S.ball = S.ball === 'pace' ? 'spin' : 'pace'; save(); setField(S.ball); goHome(keeper, 6); show(S.ball === 'pace' ? 'Pace' : 'Spin', '', '#ffc93c', 0.9); }
 function bowlReady() {
-  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; T = 0; power = null; world.stumps.forEach(s => s.reset()); world.excite.value = 0.05; gateMesh.visible = false; gate = null;
-  setField(S.ball); striker.home = { x: -0.42, z: -1.05 }; const xr = renderer.xr.isPresenting; bowler.show(!xr); const st = STYLE[S.ball]; bowler.home = bowler.bowlPos(-st.time, st);
+  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; T = 0; power = null; world.stumps.forEach(s => s.reset()); world.excite.value = 0.05; gateMesh.visible = false; gate = null; setSpot();
+  setField(S.ball); striker.home = { x: -0.42, z: -1.05 }; const xr = renderer.xr.isPresenting; bowler.show(!xr); const st = STYLE[S.ball + (S.round ? 'Round' : '')]; bowler.home = bowler.bowlPos(-st.time, st);
   names(); for (const f of [...fielders, umpire, striker]) goHome(f, f.role === 'field' ? 7 : 5); state = 'aim'; aimRing.visible = true; carry = null; drawScore();
   if (match.balls === 0 && !match.over.length) show(S.ball === 'pace' ? 'Pace' : 'Spin', xr ? `Hold the trigger, swing your arm over, let go. Stick aims. A swaps pace and spin.` : 'Aim with the mouse. Hold, then let go near the end of the bar.', '#ffc93c', 5);
 }
@@ -651,14 +693,14 @@ function letGo() {
   const rel = releaseFrom(trackLog, S.ball); if (!rel) { show('Swing your arm', 'Let go of the trigger as your arm comes over.', '#ffc93c', 1.6); return; }
   buzz(0.6, 40); sfx.whoosh(rel.hand); bowlIt(rel, trackLog.at(-1).p);
 }
-const NERVE = { rookie: 0.35, club: 0.6, pro: 0.85, legend: 1.1 };
+const NERVE = { rookie: 0.35, club: 0.6, pro: 0.85, legend: 1.1, insane: 1.4 };
 function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the hand's direction
-  D = { kind: o.kind, speed: o.speed, length: Math.max(0.9, -aimRing.position.z), line: aimRing.position.x, turn: o.turn, swing: o.swing, keep: o.kind === 'spin' ? 0.82 : 0.9 }; condition(D); aimRing.visible = false; popup.visible = false;
+  D = { kind: o.kind, speed: o.speed, length: Math.max(0.9, -aimRing.position.z), line: aimRing.position.x, turn: o.turn, swing: o.swing, keep: o.kind === 'spin' ? 0.82 : 0.9, round: S.round }; condition(D); aimRing.visible = false; popup.visible = false;
   const go = pos => {
     D.release = pos; const ideal = P.solveDelivery(pos, D), v = ideal.vel; let e = o.err;
     if (!e) { const up = d => Math.asin(clamp(d.y / Math.hypot(d.x, d.y, d.z), -1, 1)), side = d => Math.atan2(d.x, d.z); e = { up: up(o.dir) - up(v), side: side(o.dir) - side(v) }; }
     const n = NERVE[lvl()]; D.length = clamp(D.length - clamp(e.up, -0.5, 0.5) * 9 * n, 0.9, 13.5); D.line = clamp(D.line + clamp(e.side, -0.5, 0.5) * 5 * n, -2, 2);
-    const s = P.solveDelivery(pos, D); D.vel = s.vel; D.arrive = s.arrive; D.wide = Math.abs(D.arrive.x) > 0.95 && game.mode !== 'bowlnets';
+    const s = P.solveDelivery(pos, D); D.vel = s.vel; D.arrive = s.arrive; D.wide = Math.abs(D.arrive.x) > 0.95 && !/bowlnets|zones/.test(game.mode);
     D.name = D.kind === 'spin' ? (D.turn > 0.5 ? 'Leg break' : D.turn < -0.5 ? 'Off break' : 'Straight one') : D.swing > 1.2 ? 'Outswinger' : D.swing < -1.2 ? 'Inswinger' : D.length < 2.3 ? 'Yorker' : D.length > 8.6 ? 'Bouncer' : D.length > 5 ? 'Good length' : 'Full ball';
   };
   fielders.forEach(f => { if (f.role === 'field') f.setMode('ready'); }); keeper.setMode('squat');
@@ -667,7 +709,7 @@ function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the
   else { const st = action(D); Object.assign(bowler.pos, bowler.bowlPos(-st.time * 0.55, st)); bowler.bowl(0, st); bowler.update(0, 0, null); bowler.settle(); bowler.mixer.update(0); go(bowler.hand()); tell(0.55); if (net) bowler.show(true); T = -st.time * 0.55; state = 'runup'; }
 }
 function planShot() { // the computer reads the ball and picks its shot
-  if (!bowling() || net) return; const m = match, need = m.target !== null && m.maxBalls < 1e6 ? (m.target - m.runs) / Math.max(1, m.maxBalls - m.balls) : 0, F = fielders.filter(f => f !== bowler).map(f => ({ x: f.home.x, z: f.home.z }));
+  if (!bowling() || net || game.mode === 'zones') return; const m = match, need = m.target !== null && m.maxBalls < 1e6 ? (m.target - m.runs) / Math.max(1, m.maxBalls - m.balls) : 0, F = fielders.filter(f => f !== bowler).map(f => ({ x: f.home.x, z: f.home.z }));
   shotPlan = faceBall(D, lvl(), Math.max(game.f.rpb || 1, need * 0.9), F); shotPlan.z = shotPlan.contact ? -1.5 : 99; shotPlan.at = shotPlan.clip === 'leave' ? D.arrive.t - 0.35 : D.arrive.t - 0.42; striker.runTo(clamp(D.arrive.x - 0.62, -0.75, 0.05), -1.05, 2.2, 'stance'); striker.target = { ...striker.target, slide: true };
 }
 function strikerStep() { if (shotPlan && !shotPlan.played && state === 'ball' && T >= shotPlan.at) { shotPlan.played = true; striker.target = null; striker.setMode(shotPlan.clip); } }
@@ -733,7 +775,7 @@ const motor = (h, s, ms) => { try { const g = h?.src?.gamepad, a = g?.hapticActu
 function buzz(s, ms, both) { if (!S.rumble) return; const f = S.rumble === 2 ? 1 : 0.5, h = batSource || batHand(); motor(h, clamp(s * f, 0, 1), Math.round(ms * (S.rumble === 2 ? 1.15 : 1))); if (both && S.two) motor(hands.find(q => q !== h && q.src), clamp(s * f * 0.7, 0, 1), ms); }
 function shake(list, k) { if (S.rumble) try { navigator.vibrate?.(list.flatMap(([s, ms, gap = 0]) => [Math.round(ms * s * k), Math.round(gap + ms * (1 - s * k))])); } catch { /* not a phone */ } } // a phone buzzes in your hand
 function aimFrom(h) { h.c.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.c.matrixWorld); aimMenu(); }
-function aimMenu() { menu.updateMatrixWorld(); const hit = ray.intersectObject(menu)[0]; let n = -1; if (hit) { const x = hit.uv.x * MW, y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; drawMenu(); } return !!hit; }
+function aimMenu() { menu.updateMatrixWorld(); const hit = ray.intersectObject(menu)[0]; let n = -1; if (hit) { const x = ptr.x = hit.uv.x * MW, y = ptr.y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; drawMenu(); } return !!hit; }
 function clickMenu() { const b = buttons[hover]; if (!b) return; sfx.click(); b.fn(); if (menuOpen()) drawMenu(); }
 let rigEnd = null, settleIn = 0;
 // Shuffle about the crease: sx is towards the off side, sz towards your stumps, both from the usual spot.
@@ -753,7 +795,7 @@ function moveFeet(dt) {
 function recentre(turn = true) { // put the player's head at the batting crease, looking down the pitch (or just move them there, without turning the world)
   // Forward and up together give the way the head is turned, even when looking straight down at the bat.
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); f.multiplyScalar(Math.max(0, u.y)).addScaledVector(u, -f.y); const yaw = Math.atan2(-f.x, -f.z);
-  const b = bowling(), a = turn || rigEnd !== b ? -yaw + (b ? Math.PI : 0) : rig.rotation.y; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); rig.position.set((b ? 0.6 : off() * (S.sx - 0.45)) - p.x, 0, (b ? -19.4 : S.sz - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = b;
+  const b = bowling(), a = turn || rigEnd !== b ? -yaw + (b ? Math.PI : 0) : rig.rotation.y; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); rig.position.set((b ? bowlX() : off() * (S.sx - 0.45)) - p.x, 0, (b ? -19.4 : S.sz - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = b;
 }
 // ---- how the bat sits in the hand ----
 // The bat is fixed to the controller and always sits the same way in it: along the way the front points, with the face to the bowler when you stand side-on.
@@ -904,7 +946,7 @@ let poseT = 0; const gp = new THREE.Vector3(), gq = new THREE.Quaternion();
 function netTick(dt) {
   if (!net) return; const gap = net.since; net.since += dt; if (gap <= 5 && net.since > 5) show('Waiting for your friend', 'They may have taken the headset off', '#ffc93c', 20); if (net.since > 45) { room.drop('Your friend left.'); return; }
   const xr = renderer.xr.isPresenting, playing = game?.mode === 'versus' && state !== 'menu';
-  if ((poseT += dt) > 0.05) { poseT = 0; camera.matrixWorld.decompose(gp, gq, v1); const b = bowling(), h = xr ? gp.toArray() : b ? [0.6, 1.72, -19.6] : [-0.35 * off(), 1.68, -0.9], hq = xr ? gq.toArray() : b ? [0, 1, 0, 0] : [0, 0, 0, 1], t = trackLog.at(-1); net.send({ k: 'p', h, hq, a: b ? (xr && t ? t.p.toArray() : [0.85, 1.1, -19.4]) : pose.p.toArray(), aq: b ? [0, 0, 0, 1] : pose.q.toArray(), bat: b ? '' : S.bat }); }
+  if ((poseT += dt) > 0.05) { poseT = 0; camera.matrixWorld.decompose(gp, gq, v1); const b = bowling(), h = xr ? gp.toArray() : b ? [bowlX(), 1.72, -19.6] : [-0.35 * off(), 1.68, -0.9], hq = xr ? gq.toArray() : b ? [0, 1, 0, 0] : [0, 0, 0, 1], t = trackLog.at(-1); net.send({ k: 'p', h, hq, a: b ? (xr && t ? t.p.toArray() : [0.85, 1.1, -19.4]) : pose.p.toArray(), aq: b ? [0, 0, 0, 1] : pose.q.toArray(), bat: b ? '' : S.bat }); }
   const q = net.peer; ghost.visible = playing && !!q && !(bowler.root.visible && !bowling()); ghostBat.visible = playing && !!q?.bat && bowling(); if (!q) return; const k = 1 - Math.exp(-dt * 18);
   ghost.head.position.lerp(gp.fromArray(q.h), k); ghost.head.quaternion.slerp(gq.fromArray(q.hq), k); ghost.body.position.copy(ghost.head.position); ghost.body.position.y -= 0.56; ghost.hand.position.lerp(gp.fromArray(q.a), k); ghost.hand.visible = !q.bat; if (q.bat) { ghostBat.userData.set(q.bat); ghostBat.position.copy(ghost.hand.position); ghostBat.quaternion.slerp(gq.fromArray(q.aq), k); }
 }
@@ -922,7 +964,7 @@ const camLook = new THREE.Vector3(0, 1.1, -14);
 function pcCamera(dt) {
   if (renderer.xr.isPresenting) return;
   rig.position.set(0, 0, 0); rig.rotation.y = 0;
-  const m = menuOpen() || state === 'title', b = bowling(); if (b && !m) v1.set(1.5, 2.25, -25.5); else if (b) v1.set(0.6, 1.5, -19.4); else v1.set(m ? -off() * 0.4 : off() * (S.sx - 0.32), m ? 1.5 : 1.72, m ? -0.9 : 0.75 + S.sz); if (camera.position.distanceTo(v1) > 9) camera.position.copy(v1); camera.position.lerp(v1, Math.min(1, dt * 5));
+  const m = menuOpen() || state === 'title', b = bowling(); if (b && !m) v1.set(S.round ? -1.6 : 1.5, 2.25, -25.5); else if (b) v1.set(bowlX(), 1.5, -19.4); else v1.set(m ? -off() * 0.4 : off() * (S.sx - 0.32), m ? 1.5 : 1.72, m ? -0.9 : 0.75 + S.sz); if (camera.position.distanceTo(v1) > 9) camera.position.copy(v1); camera.position.lerp(v1, Math.min(1, dt * 5));
   const watch = path && ['play', 'done', 'field', 'over'].includes(state) && ball.visible;
   const t = watch ? v1.copy(ball.position).setY(Math.max(1, ball.position.y * 0.8)) : m ? v1.copy(menu.position) : b ? v1.set(0, 0.7, -4) : v1.set(0, 0.95, -14);
   camLook.lerp(t, Math.min(1, dt * (watch ? 5 : 3.5))); camera.lookAt(camLook);
@@ -946,7 +988,7 @@ function tick(dt) {
   if (xr) xrBat(dt); else { bat.visible = !menuOpen() && state !== 'title' && !bowling(); if (!paused) mouseBat(dt); }
   rain.material.uniforms.c.value.setFromMatrixPosition(camera.matrixWorld);
   shelf.visible = menuOpen() && !paused && !result && page === 'setup' && !bowling(); if (shelf.visible) { shelf.position.set(menu.position.x + 1.42, 1.85, -3.3); shelf.rotation.set(0.12, time * 0.7, 0); shelf.userData.set(S.bat); }
-  bat.userData.update(dt); menu.visible = menuOpen(); if (!menuOpen()) card = null; hud.visible = !menuOpen() && !!match; if (hud.visible) boards(); tracker.show(hud.visible && !!S.track); trackBat(dt);
+  bat.userData.update(dt); menu.visible = menuOpen(); if (!menuOpen()) card = moving = null; hud.visible = !menuOpen() && !!match; if (hud.visible) boards(); tracker.show(hud.visible && !!S.track); trackBat(dt);
   if (!paused) { moveFeet(dt); simulate(dt); }
   prev.p.copy(pose.p); prev.q.copy(pose.q);
   if (!xr) { const h = menuOpen() || !match ? '' : bowling() ? `Mouse aims, hold and let go to bowl. Right click: pace or spin. 1 2 3: movement. Esc: menu` : 'Mouse aims. Left click: along the ground. Right click: in the air. Arrow keys: move your feet. Esc: menu'; if (h !== helpWas) $('help').textContent = helpWas = h; }
@@ -970,7 +1012,7 @@ function simulate(dt) {
       c ||= state === 'ball' && tryBat();
       if (c) { /* hit */ }
       else if (state === 'ball' && delivery.p.z >= keeper.pos.z - 0.3 && net && !net.owner) { if (carry !== keeper) { tracked(); hold(keeper); sfx.glove(); } }
-      else if (state === 'ball' && delivery.p.z >= keeper.pos.z - 0.3) { tracked(); hold(keeper); sfx.glove(); if (D.wide) finish({ wide: true }, 'Wide', '1 run', '#ffc93c', 2); else { missed = nearMiss(); finish({ runs: 0 }, 'No run', `${last.speed} ${last.name.toLowerCase()}`, '#fff', 1.8); } }
+      else if (state === 'ball' && delivery.p.z >= keeper.pos.z - 0.3) { tracked(); hold(keeper); sfx.glove(); if (game.mode === 'zones') scoreSpot(false); else if (D.wide) finish({ wide: true }, 'Wide', '1 run', '#ffc93c', 2); else { missed = nearMiss(); finish({ runs: 0 }, 'No run', `${last.speed} ${last.name.toLowerCase()}`, '#fff', 1.8); } }
       else if (state === 'ball' && delivery.p.z > -3 && !keeper.target && keeper.mode === 'squat') { const t = Math.max(0.15, (keeper.pos.z - delivery.p.z) / delivery.v.z); keeper.runTo(delivery.p.x + delivery.v.x * t, keeper.pos.z, 7, 'catch'); }
     }
   } else if (state === 'play') playStep(dt);
@@ -1028,4 +1070,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-window.__cricket = { S, P, replay, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+window.__cricket = { S, P, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, connect, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };

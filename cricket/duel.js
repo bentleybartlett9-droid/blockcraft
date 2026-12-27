@@ -17,7 +17,7 @@ export function releaseFrom(log, kind) {
   return { kind, hand, speed: spin ? clamp(15.5 + hand * 0.95, 17, 27) : clamp(15 + hand * 2, 19, 41), dir, turn: spin ? clamp(-roll * 0.2, -2.3, 2.3) : 0, swing: spin ? 0 : clamp(-roll * 0.4, -4.5, 4.5) };
 }
 
-const SKILL = { rookie: 0.42, club: 0.58, pro: 0.74, legend: 0.88 };
+const SKILL = { rookie: 0.42, club: 0.58, pro: 0.74, legend: 0.88, insane: 0.97 };
 // d: the delivery with .arrive. want: runs a ball they are after. field: [{x, z}]. The batter is right-handed, off side is +x.
 export function faceBall(d, level, want, field) {
   const skill = SKILL[level], a = clamp(want / 2.2, 0.1, 1), x = d.arrive.x, y = d.arrive.y, L = d.length, short = L > 7.8, full = L < 4.6;

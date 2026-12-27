@@ -92,6 +92,7 @@ export const LEVELS = {
   club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.51, help: 1.13 },
   pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.56, help: 1.07 },
   legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.64, help: 1.05 },
+  insane: { name: 'Insane', pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, early: 0, carry: 0.68, help: 1.03 },
 };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.

@@ -154,7 +154,7 @@ export class Player {
     const T = st.time, v = st.v; let z;
     if (t < 0) { const s = Math.max(0, t + T), a = 0.9; z = st.zRel - v * T + v * a / 2 + (s < a ? v * s * s / (2 * a) : v * (s - a / 2)); }
     else z = st.zRel + v * 0.36 * (1 - Math.exp(-t / 0.36));
-    return { x: st.x + (t > 0.15 ? smooth((t - 0.15) / 0.8) * 1.3 * (st.left ? -1 : 1) : 0), z };
+    return { x: st.x + (t > 0.15 ? smooth((t - 0.15) / 0.8) * 1.3 * Math.sign(st.x) : 0), z };
   }
   hand(side = 'r') { const h = side === 'r' ? this.rHand : this.lHand; h.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(h.matrixWorld); }
   show(on) { this.hidden = !on; this.root.visible = on; }
