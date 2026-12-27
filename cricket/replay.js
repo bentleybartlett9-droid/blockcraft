@@ -7,11 +7,11 @@ const HZ = 1 / 30, SLOWS = 460, QUICKS = 1500, Q0 = 19, STUMP = 7; // people are
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), Y = new THREE.Vector3(0, 1, 0);
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), one = new THREE.Vector3();
 
-// Your own body, which you never see while you play: a batter standing where your head was, with both hands really on your bat.
-class Body {
-  constructor(squad, kit) {
-    const p = this.p = new Player(squad, 3, { kind: 'batter', role: 'you', x: 0, z: 0, kit }); p.show(false); p.rest = 'stance'; p.setMode('stance'); p.settle();
-    this.b = {}; p.root.traverse(n => { const k = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (k) this.b[k[1]] = n; });
+// Your own body, which you never see while you play: a batter standing where your head was, with both hands really on your bat. Friends online are drawn the same way.
+export class Body {
+  constructor(squad, kit, kind = 'batter') {
+    const p = this.p = new Player(squad, 3, { kind, role: 'you', x: 0, z: 0, kit }), stance = kind === 'batter' ? 'stance' : 'idle'; p.show(false); p.rest = stance; p.setMode(stance); p.settle();
+    this.b = {}; p.root.traverse(n => { const k = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (k) this.b[k[1]] = n; }); if (kind !== 'batter') { p.root.updateMatrixWorld(true); this.rest = {}; for (const k in this.b) this.rest[k] = this.b[k].quaternion.clone(); return; }
     // How the hands sit on the bat this model came with, so they can hold yours the same way.
     const willow = p.meshes.find(m => m.userData.slot === 'Willow'), grip = p.meshes.find(m => m.userData.slot === 'Grip'); p.root.position.set(0, 0, 0); p.root.rotation.set(0, 0, 0); p.now.time = 0; p.mixer.update(0); p.root.updateMatrixWorld(true); p.root.traverse(n => n.skeleton?.update());
     const dots = m => { const out = []; for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.localToWorld(m.getVertexPosition(i, new THREE.Vector3()))); return out; }, mid = l => l.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(l.length);
@@ -31,7 +31,10 @@ class Body {
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), pole = e.clone().sub(a).normalize().multiplyScalar(0.5).add(C.set(s === 'L' ? 0.25 : -0.45, -0.8, 0)); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = a.clone().addScaledVector(dir, x).addScaledVector(pole, h), hand = a.clone().addScaledVector(dir, d);
     this.turn(U, qa.setFromUnitVectors(A.copy(e).sub(a).normalize(), B.copy(elbow).sub(a).normalize())); const e2 = this.spot(F, new THREE.Vector3()), w2 = this.spot(H, new THREE.Vector3());
-    this.turn(F, qa.setFromUnitVectors(A.copy(w2).sub(e2).normalize(), B.copy(hand).sub(e2).normalize())); this.model(F, qc); H.quaternion.copy(qc.invert().multiply(tq));
+    this.turn(F, qa.setFromUnitVectors(A.copy(w2).sub(e2).normalize(), B.copy(hand).sub(e2).normalize())); if (tq) { this.model(F, qc); H.quaternion.copy(qc.invert().multiply(tq)); }
+  }
+  reachFor(head, hand, yaw) { // a bowler: only where the head and the ball in the hand are is known
+    const R = this.p.root; for (const k in this.rest) this.b[k].quaternion.copy(this.rest[k]); R.rotation.set(0, yaw, 0); R.position.set(head.x, 0, head.z); R.updateMatrixWorld(true); this.inv = (this.inv || new THREE.Matrix4()).copy(R.matrixWorld).invert(); this.arm('R', hand.clone().applyMatrix4(this.inv), null); R.updateMatrixWorld(true);
   }
   pose(head, bat, left, ball) { // head: where yours was. bat: the bat, already in place
     const p = this.p, R = p.root; if (left !== this.left) { this.left = left; p.mirror(left); } for (const k in this.rest) this.b[k].quaternion.copy(this.rest[k]);

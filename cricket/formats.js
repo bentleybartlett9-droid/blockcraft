@@ -24,6 +24,7 @@ export const MODES = {
   spinweb: { name: 'Spin trial', blurb: 'A dusty pitch and big turn. 18 balls, three wickets.', solo: true, balls: 18, wickets: 3, day: true, white: true, face: 'spin' },
   nets: { name: 'Batting nets', blurb: 'Bat for as long as you like.', solo: true, balls: Infinity, day: true },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
+  team: { name: 'Bat together', blurb: 'You and a friend chase a total together.', solo: true, balls: 30, wickets: 5, chase: true, hidden: true },
   bowlnets: { name: 'Bowling nets', blurb: 'Bowl for as long as you like.', solo: true, balls: Infinity, day: true, bowl: true, rpb: 1 },
   zones: { name: 'Hit the spot', blurb: 'Land 12 balls in the glowing box. Hit the stumps for more.', solo: true, balls: 12, day: true, bowl: true, rpb: 1 },
   defend: { name: 'Last over', blurb: 'You have the ball. Stop them getting the runs.', solo: true, balls: 6, wickets: 3, bowl: true, rpb: 1.9 },
@@ -74,7 +75,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
       if (how !== 'run out') B.w++;
       const c = this.catcher(by ?? 0), text = how === 'run out' ? 'run out' : how === 'c' ? (c === B.n ? `c & b ${B.n}` : `c ${c} b ${B.n}`) : how === 'hw' ? `hit wkt b ${B.n}` : how === 'lbw' ? `lbw b ${B.n}` : `b ${B.n}`;
       if (this.maxWickets === Infinity && this.who === 'you') s.outs = (s.outs || 0) + 1; // practice: the same batter carries on
-      else { s.out = text; if (this.wickets < this.maxWickets) this.on[0] = this.in(); }
+      else { s.out = text; if (this.wickets < this.maxWickets) { this.on[0] = this.in(); if (s.p !== undefined) this.bats[this.on[0]].p = s.p; } }
     } else if (runs % 2) this.on.reverse();
     if (this.balls % this.set === 0) { this.on.reverse(); this.cur = (this.cur + 1) % this.bowl.length; }
   }
@@ -108,18 +109,18 @@ export class Game {
   // pace: 'all', or 'key' (play some overs, simulate the rest). role: 'bat', 'bowl' or 'both'.
   constructor(mode, level, pace, role = 'bat', o = {}) {
     this.mode = mode; this.level = level; this.pace = pace; this.role = role; this.f = MODES[mode]; this.card = []; this.round = 0; this.over = false; this.innings = null; this.ballsLeft = this.f.test ? 2700 : Infinity;
-    this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; Object.assign(this, o);
+    this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; Object.assign(this, o); // o.f: a friend match of your own length
   }
   static load(d) { const g = Object.assign(Object.create(Game.prototype), d); g.f = MODES[g.mode]; g.ballsLeft ??= Infinity; g.balls ??= Infinity; if (g.innings) { for (const k of ['maxBalls', 'maxWickets']) g.innings[k] ??= Infinity; g.innings = Object.assign(Object.create(Innings.prototype), g.innings); if (!g.innings.bats) g.deal(g.innings); } return g; }
   save() { const { f, ...d } = this; return JSON.parse(JSON.stringify(d)); } // Infinity is stored as null
   get solo() { return !!this.f.solo; }
   get bowling() { return !!this.innings && this.innings.who === 'foe' && !this.f.duel; }
   squad(who) {
-    const l = k => SQUAD[k].split(','); if (this.mode === 'versus') return l((who === 'you') === !!this.home ? 'you' : 'away');
+    const l = k => SQUAD[k].split(','); if (this.mode === 'versus') return l((who === 'you') === !!this.home ? 'you' : 'away'); if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
     if (who === 'foe') return l(SQUAD[this.foe] ? this.foe : 'away'); const s = l('you'); if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return who === 'you' ? this.me : this.foe; }
@@ -134,8 +135,8 @@ export class Game {
     if (this.solo) {
       const o = { who: this.f.bowl ? 'foe' : 'you', maxBalls: this.f.balls, maxWickets: this.f.wickets ?? Infinity };
       if (this.f.chase) o.target = Math.round(this.f.balls / 6 * LEVELS[this.level].rpo * (this.f.hard || 1) * rnd(0.85, 1.15)) + 1;
-      if (this.mode === 'defend') o.target = Math.round(rnd(9, 16));
-      this.innings = this.deal(new Innings(o)); return null;
+      if (this.goal) o.target = this.goal; if (this.mode === 'defend') o.target = Math.round(rnd(9, 16));
+      this.innings = this.deal(new Innings(o)); if (this.pair) this.innings.bats.forEach((b, i) => { b.p = i; }); return null; // batting together: every batter belongs to one of you
     }
     const toss = this.f.duel ? 'Player 1 bats first.' : `${this.f.cup ? ['Quarter-final', 'Semi-final', 'Final'][this.round] + ': y' : 'Y'}ou play ${this.foe}. ${this.youFirst ? 'You' : 'They'} bat first.`;
     return this.advance(toss, []);
@@ -242,7 +243,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
   }
   finish(res, how, extra = []) {
     const f = this.f, lines = this.sum();
-    if ((f === MODES.super || f === MODES.versus || f.duel) && res === 0) { this.card = []; this.youFirst = f.duel || !this.youFirst; const s = this.start(); return { ...s, title: 'Tied! Go again', lines: [...lines, ...(s.lines || [])] }; }
+    if ((f === MODES.super || this.mode === 'versus' || f.duel) && res === 0) { this.card = []; this.youFirst = f.duel || !this.youFirst; const s = this.start(); return { ...s, title: 'Tied! Go again', lines: [...lines, ...(s.lines || [])] }; }
     if (f.cup && res === 0) { res = Math.random() < 0.5 ? 1 : -1; how += res > 0 ? ' You go through on boundaries.' : ' They go through on boundaries.'; }
     if (f.cup && res > 0 && this.round < 2) {
       this.round++; const old = this.foe; while (this.foe === old) this.foe = pick(TEAMS); this.card = []; this.youFirst = Math.random() < 0.5; this.balls = f.balls; this.rained = false;
@@ -254,7 +255,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
   soloEnd() {
     const n = this.innings, m = this.mode, sub = `Fours ${n.fours}, sixes ${n.sixes}${n.best ? `, longest ${Math.round(n.best)} m` : ''}.`;
     if (m === 'rearguard') { const ok = n.balls >= n.maxBalls && n.wickets < n.maxWickets; return { title: ok ? 'Test saved!' : 'All out. Test lost', sub: `You lasted ${n.balls} of ${n.maxBalls} balls. ${sub}`, win: ok, end: true }; }
-    if (this.f.chase) { const d = n.target - 1 - n.runs; return { title: n.won ? 'You won the chase!' : d === 0 ? 'It is a tie' : `Lost by ${d} run${d === 1 ? '' : 's'}`, sub: `${n.runs}/${n.wickets}. ${sub}`, win: n.won, end: true, score: n.runs }; }
+    if (this.f.chase) { const d = n.target - 1 - n.runs; return { title: n.won ? this.pair ? 'You chased it down together!' : 'You won the chase!' : d === 0 ? 'It is a tie' : `Lost by ${d} run${d === 1 ? '' : 's'}`, sub: `${n.runs}/${n.wickets}. ${sub}`, win: n.won, end: true, score: n.runs }; }
     if (m === 'defend') { const d = n.target - 1 - n.runs; return { title: n.won ? 'They got home' : d === 0 ? 'It is a tie' : `You won by ${d} run${d === 1 ? '' : 's'}!`, sub: `They made ${n.runs}/${n.wickets}. They needed ${n.target}.`, win: !n.won && d > 0, end: true }; }
     if (m === 'zones') return { title: `${n.runs} points`, sub: `${n.hits || 0} of ${n.balls} balls in the box.`, end: true, score: n.runs };
     if (this.f.bowl) return { title: `${n.wickets} wicket${n.wickets === 1 ? '' : 's'}`, sub: `${n.balls} balls, ${n.runs} runs.`, end: true, score: n.wickets };

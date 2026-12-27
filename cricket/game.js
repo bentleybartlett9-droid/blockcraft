@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import * as P from './physics.js';
 import { buildWorld, tex } from './world.js';
 import { buildTracking } from './tracking.js';
-import { buildReplay } from './replay.js';
+import { buildReplay, Body } from './replay.js';
 import { buildBat, BATS, MARKS } from './bats.js';
 import { GROUNDS } from './grounds.js';
 import { faceBall, releaseFrom } from './duel.js';
 import { openLink, newCode } from './net.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
-import { Game, MODES, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal } from './formats.js';
+import { Game, MODES, TEAMS, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal } from './formats.js';
 import { startAudio, sfx, speak } from './audio.js';
 
 const assets = await loadPeople().catch(e => { document.getElementById('msg').textContent = `The players could not be loaded (${e.message}). Check your connection and reload.`; throw e; });
@@ -18,7 +18,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1 }), S = {};
+const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 function openSave() { // the save of whoever is playing now
@@ -31,7 +31,7 @@ function openSave() { // the save of whoever is playing now
 openSave(); const slot = g => g.career ? 'savedCareer' : 'saved'; /* a career match and a quick one are kept apart */
 function guestBats(on) { if (!!on === !!S.mine) return; if (on) { S.mine = setup(); Object.assign(S, S.guest || S.mine); } else { S.guest = setup(); Object.assign(S, S.mine); S.mine = null; } bat.userData.set(S.bat); batFresh = false; save(); }
 let canSave = true; const save = () => { canSave = store(S); }; addEventListener('pagehide', save);
-const bowling = () => !!game?.bowling, lvl = () => game?.level ?? S.level, off = () => (bowling() ? net?.side ?? 1 : S.hand === 'right' ? 1 : -1); // which way the batter's off side is: +1 for a right-hander
+const bowling = () => !!game?.bowling, lvl = () => game?.level ?? S.level, team = () => !!net && game?.mode === 'team', watching = () => team() && !!match?.striker && match.striker.p !== (net.host ? 0 : 1), off = () => (bowling() ? net?.side ?? 1 : watching() ? net.hand ?? 1 : S.hand === 'right' ? 1 : -1); // which way the batter's off side is: +1 for a right-hander
 let match = null, last = { speed: '', name: '' }, game = null, gate = null, caption = '';
 
 // ---------- renderer ----------
@@ -289,7 +289,7 @@ function drawMenu() {
       text(S.career ? 'This replaces the player you have now.' : 'You start at the village club, batting at number three.', 44, 746, 32, S.career ? '#ffc93c' : '#c9d4f4');
       btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { S.name = draft.trim(); $('name').value = S.name; S.savedCareer = null; S.career = newCareer(); careerNote = ''; save(); page = 'career'; }, 1);
       }
-    } else if (page === 'friends') friendsPage(text, btn, cycle);
+    } else if (page === 'friends') friendsPage(text, btn, row);
     else {
       let y = 134; const next = (...a) => { row(y, ...a); y += 74; }, yes = [[true, 'On'], [false, 'Off']]; next('Playing as', [['me', users().find(u => u.on).name], ['all', 'Change player']], 'me', v => { if (v === 'all') { sureUser = null; page = 'users'; } });
       next('You bat', [['right', 'Right-handed'], ['left', 'Left-handed']], S.hand, v => setSide(v, S.ctrl)); next('Bat controller', [['left', 'Left controller'], ['right', 'Right controller']], holder(), v => setSide(S.hand, v)); next('Bat lean', [[-5, 'Back'], [0, `${S.lean}\u00b0, reset`], [5, 'Forward']], null, v => { S.lean = v ? clamp(S.lean + v, -30, 30) : 0; });
@@ -422,7 +422,7 @@ function simulateOver(j = 1) {
 }
 function endInnings() {
   timers = []; const n = match, key = `${game.mode}-${game.level}`; result = game.next();
-  if (result.score !== undefined && !/nets/.test(game.mode) && result.score > (S.bests[key] || 0)) { S.bests[key] = result.score; result.sub += ' New best!'; }
+  if (result.score !== undefined && !/nets|team/.test(game.mode) && result.score > (S.bests[key] || 0)) { S.bests[key] = result.score; result.sub += ' New best!'; }
   if (game.over && game.career) result.lines = [...careerResult(S.career, game), ...game.sum()];
   if (result.win) { fireworks(); sfx.cheer(1, 4); world.excite.value = 1; } if (result.end) speak(result.title, S.voice);
   match = game.over || result.restart ? n : game.innings; if (result.restart) guestBats(false); else whoseBat(); if (result.restart) { game.innings = null; S[slot(game)] = game.save(); save(); } else keep(); popup.visible = false; aimRing.visible = false; toMenu();
@@ -448,14 +448,15 @@ function toGuard() {
 }
 // Who is bowling at you: the bowler's own style, unless a challenge or the match options say otherwise.
 function facing(m = match) {
-  if (game.mode === 'sixes') return { kind: 'pace', st: null }; const q = m?.bowler, want = game.f.face || (S.bowling === 'mix' || game.career ? null : S.bowling);
+  if (game.mode === 'sixes') return { kind: 'pace', st: null }; const q = m?.bowler, want = game.f.face || (S.bowling === 'mix' || game.career || net ? null : S.bowling);
   if (P.STYLES[want]) return { kind: P.STYLES[want].kind, st: want }; return want ? { kind: want, st: q?.k === want ? q.st : null } : { kind: q?.k || 'mix', st: q?.st };
 }
 let roundNow = false; // is he coming round the wicket this over?
 let met = ''; // the last bowler you were introduced to
 function nextBall() {
   if (game.part && !match.done) { const s = playOn() || arrival; arrival = null; if (s) { newBat = false; ball.visible = false; aimRing.visible = false; waited(s); return; } }
-  R = null; missed = null; dress(); if (net) { bowler.mirror(false); umpire.home.x = S.round && bowling() ? 0.9 : -0.9; netBall(); return; }
+  R = null; missed = null; dress(); if (team()) { stand(); net.owner = !watching(); }
+  if (net && !(team() && net.owner)) { bowler.mirror(false); umpire.home.x = S.round && bowling() ? 0.9 : -0.9; netBall(); return; }
   if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
   bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trailPts = []; swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
@@ -477,6 +478,7 @@ function nextBall() {
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' ? 1 : 1.5;
   const p = P.PITCHES[game.ground] || {}; d.turn *= d.kind === 'spin' ? p.turn || 1 : 1; d.swing *= p.swing || 1; d.keep *= p.keep || 1; d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
 function startRunup() {
+  if (team() && net.told < ballNo()) { if (T > 3 && !popup.visible) show('Waiting for your friend', '', '#ffc93c', 2); return; }
   if (world.stumps[0].down) world.stumps[0].reset(); // put back up if you knocked them over between balls
   const st = action(D); Object.assign(bowler.pos, bowler.home);
   // Pose the bowler at the release point once, to find exactly where the ball will leave the hand.
@@ -484,7 +486,7 @@ function startRunup() {
   let sol = P.solveDelivery(D.release, D);
   if (Math.random() < P.LEVELS[lvl()].mercy) for (let i = 0; i < 5 && P.onStumps(D.release, D, sol.vel); i++) { D.line += off() * 0.09; sol = P.solveDelivery(D.release, D); }
   D.vel = sol.vel; D.arrive = sol.arrive;
-  T = -st.time; state = 'runup';
+  T = -st.time; state = 'runup'; sendBall(1);
   bowler.bowl(T, st); // back to his mark at once, or he is seen at the crease for a moment
   fielders.forEach(f => { if (f.role === 'field') f.setMode('ready'); }); keeper.setMode('squat');
   popup.visible = false; if (caption) { caption = ''; drawScore(); } // or "Out!" stays up through the next man's first ball
@@ -610,7 +612,7 @@ const kick = { t: 9, back: 0, twist: 0 }; // the bat gives a little in your hand
 const middle = () => bowling() || !hitInfo ? '' : hitInfo.edge ? '' : hitInfo.quality > 0.82 ? 'Right out of the middle. ' : hitInfo.quality > 0.55 ? '' : (hitInfo.up || 0) < -0.09 ? 'Off the toe. ' : (hitInfo.up || 0) > 0.12 ? 'High on the bat. ' : 'Off-centre. ';
 function onHit(c) {
   replay.mark('hit', c.p); tracked(c.p); hitInfo = c; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trailPts = [];
-  sfx.bat(c.quality, c.batSpeed, c.edge, bowling() ? {} : BATS[S.bat]); feel(c);
+  sfx.bat(c.quality, c.batSpeed, c.edge, bowling() || watching() ? BATS[net?.peer?.bat] || {} : BATS[S.bat]); if (!watching()) feel(c);
   hitInfo.shot = P.shotName(c.v, c.p.y, off(), c.edge); hitInfo.speed = Math.hypot(c.v.x, c.v.y, c.v.z) * 3.6;
   if (path.end !== 'stumps') {
     const F = fielders.map(f => ({ x: f.pos.x, z: f.pos.z, role: f.role }));
@@ -694,6 +696,7 @@ function letGo() {
   buzz(0.6, 40); sfx.whoosh(rel.hand); bowlIt(rel, trackLog.at(-1).p);
 }
 const NERVE = { rookie: 0.35, club: 0.6, pro: 0.85, legend: 1.1, insane: 1.4 };
+function sendBall(run) { if (net) net.send({ k: 'bowl', run, F: fielders.slice(0, 10).map(f => [f.home.x, f.home.z]), D: { ...D, release: { x: D.release.x, y: D.release.y, z: D.release.z }, vel: { ...D.vel }, arrive: { ...D.arrive } } }); } // your friend sees the same ball
 function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the hand's direction
   D = { kind: o.kind, speed: o.speed, length: Math.max(0.9, -aimRing.position.z), line: aimRing.position.x, turn: o.turn, swing: o.swing, keep: o.kind === 'spin' ? 0.82 : 0.9, round: S.round }; condition(D); aimRing.visible = false; popup.visible = false;
   const go = pos => {
@@ -704,9 +707,8 @@ function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the
     D.name = D.kind === 'spin' ? (D.turn > 0.5 ? 'Leg break' : D.turn < -0.5 ? 'Off break' : 'Straight one') : D.swing > 1.2 ? 'Outswinger' : D.swing < -1.2 ? 'Inswinger' : D.length < 2.3 ? 'Yorker' : D.length > 8.6 ? 'Bouncer' : D.length > 5 ? 'Good length' : 'Full ball';
   };
   fielders.forEach(f => { if (f.role === 'field') f.setMode('ready'); }); keeper.setMode('squat');
-  const tell = run => { if (net) net.send({ k: 'bowl', run, F: fielders.slice(0, 10).map(f => [f.home.x, f.home.z]), D: { ...D, release: { x: D.release.x, y: D.release.y, z: D.release.z }, vel: { ...D.vel }, arrive: { ...D.arrive } } }); };
-  if (from) { go(from); tell(0); release(0); planShot(); }
-  else { const st = action(D); Object.assign(bowler.pos, bowler.bowlPos(-st.time * 0.55, st)); bowler.bowl(0, st); bowler.update(0, 0, null); bowler.settle(); bowler.mixer.update(0); go(bowler.hand()); tell(0.55); if (net) bowler.show(true); T = -st.time * 0.55; state = 'runup'; }
+  if (from) { go(from); sendBall(0); release(0); planShot(); }
+  else { const st = action(D); Object.assign(bowler.pos, bowler.bowlPos(-st.time * 0.55, st)); bowler.bowl(0, st); bowler.update(0, 0, null); bowler.settle(); bowler.mixer.update(0); go(bowler.hand()); sendBall(0.55); if (net) bowler.show(true); T = -st.time * 0.55; state = 'runup'; }
 }
 function planShot() { // the computer reads the ball and picks its shot
   if (!bowling() || net || game.mode === 'zones') return; const m = match, need = m.target !== null && m.maxBalls < 1e6 ? (m.target - m.runs) / Math.max(1, m.maxBalls - m.balls) : 0, F = fielders.filter(f => f !== bowler).map(f => ({ x: f.home.x, z: f.home.z }));
@@ -787,7 +789,7 @@ function shuffle(dx, dz) {
 const keys = new Set(); addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && e.target !== $('name')) { keys.add(e.key); e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
 function moveFeet(dt) {
   if (shuffled > 0 && (shuffled -= dt) <= 0) save();
-  if (menuOpen() || bowling() || !['guard', 'ready', 'done', 'wait'].includes(state)) return; let x = 0, z = 0;
+  if (menuOpen() || bowling() || watching() || !['guard', 'ready', 'done', 'wait'].includes(state)) return; let x = 0, z = 0;
   if (renderer.xr.isPresenting) for (const q of hands) { const a = q.src?.gamepad?.axes; if (a) { x += a[2] || 0; z += a[3] || 0; } }
   else { x = keys.has('ArrowRight') - keys.has('ArrowLeft'); z = keys.has('ArrowDown') - keys.has('ArrowUp'); }
   const m = Math.hypot(x, z); if (m > 0.2) shuffle(clamp(x, -1, 1) * dt * 0.6, clamp(z, -1, 1) * dt * 0.8);
@@ -795,7 +797,7 @@ function moveFeet(dt) {
 function recentre(turn = true) { // put the player's head at the batting crease, looking down the pitch (or just move them there, without turning the world)
   // Forward and up together give the way the head is turned, even when looking straight down at the bat.
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); f.multiplyScalar(Math.max(0, u.y)).addScaledVector(u, -f.y); const yaw = Math.atan2(-f.x, -f.z);
-  const b = bowling(), a = turn || rigEnd !== b ? -yaw + (b ? Math.PI : 0) : rig.rotation.y; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); rig.position.set((b ? bowlX() : off() * (S.sx - 0.45)) - p.x, 0, (b ? -19.4 : S.sz - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = b;
+  const b = bowling(), a = turn || rigEnd !== b ? -yaw + (b ? Math.PI : 0) : rig.rotation.y; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); const w = watching(); rig.position.set((b ? bowlX() : w ? -off() * 2.3 : off() * (S.sx - 0.45)) - p.x, 0, (b ? -19.4 : w ? 1.6 : S.sz - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = b;
 }
 // ---- how the bat sits in the hand ----
 // The bat is fixed to the controller and always sits the same way in it: along the way the front points, with the face to the bowler when you stand side-on.
@@ -860,7 +862,7 @@ function xrBat(dt) {
   if (menuOpen()) for (const h of hands) if (h.src && (aimFrom(h), hover >= 0)) break;
 }
 const past = [], pushV = new THREE.Vector3(); let tapUp = false, taps = 0, peak = 0, scrape = 0;
-const tapping = () => renderer.xr.isPresenting && !net; // with a mouse, or against a friend, the ball just comes
+const tapping = () => renderer.xr.isPresenting && (!net || team()); // with a mouse, or against a friend, the ball just comes
 let swish = 0; // when the bat last whistled through the air
 function trackBat(dt) {
   // The turf is solid: the bat rests and slides on it, however low the hand goes.
@@ -901,21 +903,30 @@ const ghost = new THREE.Group(), ghostBat = buildBat(); { // your friend: head, 
   ghost.head = new THREE.Group(); ghost.head.add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 20, 16).scale(0.86, 1.15, 1), skin), new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 10, 0, 7, 0, 1.45).translate(0, 0.025, 0), cap), new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20).scale(0.9, 1, 1).translate(0, 0.045, -0.09), cap));
   ghost.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 16).scale(1.15, 1, 0.72), shirt); ghost.hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), skin); ghost.add(ghost.head, ghost.body, ghost.hand); ghost.traverse(m => { m.castShadow = true; m.frustumCulled = false; }); ghost.visible = ghostBat.visible = false; scene.add(ghost, ghostBat);
 }
-function leaveNet() { if (!net && !room.link) return; (net || room).link.close(); net = null; room = { code: '', typed: '', note: '' }; ghost.visible = ghostBat.visible = false; if (game?.mode === 'versus') { game = null; match = null; look = ''; dress(); } }
+const pals = { bat: new Body(squad, K.foe), ball: new Body(squad, K.foe, 'fielder1') }, hidePals = () => { pals.bat.p.show(false); pals.ball.p.show(false); };
+function leaveNet() { if (!net && !room.link) return; (net || room).link.close(); net = null; room = { code: '', typed: '', note: '' }; ghost.visible = ghostBat.visible = false; hidePals(); if (/versus|team/.test(game?.mode)) { game = null; match = null; look = ''; dress(); } }
 function connect(host, code) {
   room = { code, typed: '', note: host ? 'Waiting for your friend' : 'Connecting', host }; const me = room;
   me.link = openLink(host, code, {
     open: () => { net = { host, link: me.link, send: m => me.link.send(m), owner: false, peer: null, ready: false, since: 0 }; me.note = 'Connected'; if (host) netStart(); else if (menuOpen()) drawMenu(); },
     message: m => { try { if (net) netMessage(m); } catch (e) { console.error(e); } },
-    closed: me.drop = why => { if (room !== me) return; const was = net; net = null; me.link.close(); room = { code: '', typed: '', note: why }; ghost.visible = ghostBat.visible = false; if (was) { paused = false; result = null; popup.visible = false; timers = []; game = match = null; look = ''; dress(S.mode); page = 'friends'; toMenu(); } else if (menuOpen()) drawMenu(); },
+    closed: me.drop = why => { if (room !== me) return; const was = net; net = null; me.link.close(); room = { code: '', typed: '', note: why }; ghost.visible = ghostBat.visible = false; hidePals(); if (was) { paused = false; result = null; popup.visible = false; timers = []; game = match = null; look = ''; dress(S.mode); page = 'friends'; toMenu(); } else if (menuOpen()) drawMenu(); },
   });
 }
-function netStart() { const o = { level: S.level, ground: S.ground }; net.send({ k: 'start', ...o }); netBegin(o, true); }
+// Batting together: you each own one end. The one on strike plays the ball and the other headset follows, standing a few steps away on the leg side.
+let stood = null; const ballNo = () => match.balls + match.extras + 1;
+function stand() { const k = `${watching()},${off()}`; if (k === stood) return; stood = k; if (renderer.xr.isPresenting) recentre(false); boards(); if (match.balls || !watching()) show(watching() ? 'Your friend is on strike' : 'You are on strike', '', '#ffc93c', 1.6); }
+const LENGTHS = { 1: 2, 2: 3, 5: 5, 10: 10, 20: 10 }; // overs, and the wickets that go with them
+function netStart() {
+  const o = { level: S.level, ground: S.ground, play: S.together ? 'team' : 'versus', overs: S.overs in LENGTHS ? S.overs : 2 }; if (S.together) { o.target = Math.round(o.overs * P.LEVELS[S.level].rpo * rnd(0.9, 1.2)) + 1; o.foe = one(TEAMS); o.types = P.mixAttack(); } net.send({ k: 'start', ...o }); netBegin(o, true); }
 function netBegin(o, first) {
   wipeBat();
-  if (!P.LEVELS[o.level] || !GROUNDS[o.ground]) return; paused = false; result = null; net.ready = false; game = new Game('versus', o.level, 'all', 'both', { foe: 'Your friend', youFirst: first, home: first, ground: o.ground }); world.setGround(o.ground); last = { speed: '', name: '' }; caption = ''; begin(game.start());
+  if (!P.LEVELS[o.level] || !GROUNDS[o.ground]) return; paused = false; result = null; net.ready = false; net.told = 0; stood = null; const n = o.overs in LENGTHS ? +o.overs : 2, me = S.name || 'You';
+  if (o.play === 'team') { if (!TEAMS.includes(o.foe) || !(o.target > 0 && o.target < 999)) return; game = new Game('team', o.level, 'all', 'bat', { foe: o.foe, goal: o.target | 0, types: (Array.isArray(o.types) ? o.types : []).filter(t => P.STYLES[t]).concat(['fast', 'off', 'swing', 'leg', 'medium']).slice(0, 5), pair: first ? [me, 'Your friend'] : ['Your friend', me], ground: o.ground, f: { ...MODES.team, balls: n * 6, wickets: LENGTHS[n] } }); }
+  else game = new Game('versus', o.level, 'all', 'both', { foe: 'Your friend', youFirst: first, home: first, ground: o.ground, f: { ...MODES.versus, balls: n * 6, wickets: LENGTHS[n] } }); world.setGround(o.ground); last = { speed: '', name: '' }; caption = ''; begin(game.start());
 }
 function netBall() {
+  if (team()) { netWait('Your friend is on strike'); net.send({ k: 'ready', side: S.hand === 'right' ? 1 : -1, n: ballNo() }); return; }
   net.owner = !bowling(); bat.visible = net.owner; if (!net.owner) { bowler.show(false); striker.show(false); if (net.ready) { net.ready = false; bowlReady(); striker.show(false); } else netWait('Waiting for the batter'); }
   else { netWait('Watch the bowler'); bowler.show(false); striker.show(false); net.send({ k: 'ready', side: off() }); }
 }
@@ -926,18 +937,20 @@ function netWait(t) {
 function netAfterBall() { if (match.done) endInnings(); else nextBall(); }
 const V3 = a => { if (!Array.isArray(a) || a.length < 3 || a.some(n => !Number.isFinite(n))) throw Error('Bad message'); return a; }, xyz = o => { V3([o.x, o.y, o.z]); return new THREE.Vector3(o.x, o.y, o.z); };
 function netMessage(m) {
-  if (m.k === 'p') { net.peer = { h: V3(m.h), hq: V3(m.hq), a: V3(m.a), aq: V3(m.aq), bat: String(m.bat || '') }; net.since = 0; }
+  if (m.k === 'p') { net.peer = { h: V3(m.h), hq: V3(m.hq), a: V3(m.a), aq: V3(m.aq), bat: BATS[m.bat] ? m.bat : '' }; net.hand = m.side === -1 ? -1 : 1; net.since = 0; }
   else if (m.k === 'start') { if (!net.host) netBegin(m, false); }
+  else if (m.k === 'ready' && team()) net.told = Math.max(net.told, m.n | 0);
   else if (m.k === 'ready') { net.side = m.side === -1 ? -1 : 1; if (state === 'wait' && bowling()) { bowlReady(); striker.show(false); } else net.ready = true; }
   else if (m.k === 'bowl') {
+    if (watching() && ['runup', 'ball', 'play', 'field', 'done'].includes(state)) netWait(''); // they took guard again
     if (!bowling() && state === 'wait') {
-      const d = m.D; D = { kind: d.kind === 'spin' ? 'spin' : 'pace', name: String(d.name).slice(0, 24), wide: !!d.wide }; for (const k of ['speed', 'length', 'line', 'turn', 'swing', 'keep']) { V3([d[k], 0, 0]); D[k] = d[k]; } D.lift = clamp(+d.lift || 1, 0.5, 1.5); D.release = xyz(d.release); D.vel = xyz(d.vel); D.arrive = { ...xyz({ x: d.arrive.x, y: d.arrive.y, z: 0 }), t: +d.arrive.t || 1 };
+      const d = m.D; D = { kind: d.kind === 'spin' ? 'spin' : 'pace', name: String(d.name).slice(0, 24), wide: !!d.wide }; for (const k of ['speed', 'length', 'line', 'turn', 'swing', 'keep']) { V3([d[k], 0, 0]); D[k] = d[k]; } D.lift = clamp(+d.lift || 1, 0.5, 1.5); D.dip = clamp(+d.dip || 0, 0, 4); D.left = !!d.left; D.round = !!d.round; if (team()) { bowler.mirror(D.left); umpire.home.x = -Math.sign(action(D).x) * 0.9; } D.release = xyz(d.release); D.vel = xyz(d.vel); D.arrive = { ...xyz({ x: d.arrive.x, y: d.arrive.y, z: 0 }), t: +d.arrive.t || 1 };
       (m.F || []).slice(0, 10).forEach((q, i) => { V3([q[0], q[1], 0]); fielders[i].home = { x: q[0], z: q[1] }; Object.assign(fielders[i].pos, fielders[i].home); }); fielders.forEach(f => { if (f.role === 'field') f.setMode('ready'); }); keeper.setMode('squat'); popup.visible = false;
       if (m.run) { bowler.show(true); const st = action(D); bowler.bowl(-st.time * m.run, st); T = -st.time * clamp(+m.run, 0, 1); state = 'runup'; } else release(0);
     }
   } else if (m.k === 'hit') {
-    if (bowling() && ['ball', 'done', 'runup'].includes(state)) { const c = m.c, p = m.plan; delivery = delivery || {}; onHit({ p: xyz(c.p), v: xyz(c.v), quality: +c.quality, edge: !!c.edge, safe: !!c.safe, spin: c.spin ? xyz(c.spin) : null, batSpeed: +c.batSpeed || 0, plan: p && { ...p, fielder: p.fielder === undefined ? undefined : clamp(p.fielder | 0, 0, 10), i: clamp(p.i | 0, 0, 1e4), runs: clamp(p.runs | 0, 0, 6), per: clamp(+p.per || 2, 0.5, 9), home: clamp(+p.home || 1, 0, 20) } }); }
-  } else if (m.k === 'score' && bowling()) {
+    if ((bowling() || watching()) && ['ball', 'done', 'runup'].includes(state)) { const c = m.c, p = m.plan; delivery = delivery || {}; onHit({ p: xyz(c.p), v: xyz(c.v), quality: +c.quality, edge: !!c.edge, safe: !!c.safe, spin: c.spin ? xyz(c.spin) : null, batSpeed: +c.batSpeed || 0, plan: p && { ...p, fielder: p.fielder === undefined ? undefined : clamp(p.fielder | 0, 0, 10), i: clamp(p.i | 0, 0, 1e4), runs: clamp(p.runs | 0, 0, 6), per: clamp(+p.per || 2, 0.5, 9), home: clamp(+p.home || 1, 0, 20) } }); }
+  } else if (m.k === 'score' && (bowling() || watching())) {
     const q = m.r || {}, big = String(m.big).slice(0, 40); if (R) R.over = true; if (/^(Bowled|Hit wicket)/.test(big)) { world.stumps[0].smash({ z: 8 }); sfx.stumps(); }
     net.owner = true; const send = net.send; net.send = () => {}; finish({ runs: clamp(q.runs | 0, 0, 6), wicket: !!q.wicket, wide: !!q.wide, runout: !!q.runout, how: String(q.how || '').slice(0, 8), by: clamp(q.by | 0, 0, 10), carry: +q.carry || 0 }, big, String(m.small).slice(0, 80), /^#[0-9a-f]{3,6}$/i.test(m.color) ? m.color : '#fff', clamp(+m.wait || 2, 1, 4)); net.send = send; net.owner = false;
   }
@@ -945,18 +958,19 @@ function netMessage(m) {
 let poseT = 0; const gp = new THREE.Vector3(), gq = new THREE.Quaternion();
 function netTick(dt) {
   if (!net) return; const gap = net.since; net.since += dt; if (gap <= 5 && net.since > 5) show('Waiting for your friend', 'They may have taken the headset off', '#ffc93c', 20); if (net.since > 45) { room.drop('Your friend left.'); return; }
-  const xr = renderer.xr.isPresenting, playing = game?.mode === 'versus' && state !== 'menu';
-  if ((poseT += dt) > 0.05) { poseT = 0; camera.matrixWorld.decompose(gp, gq, v1); const b = bowling(), h = xr ? gp.toArray() : b ? [bowlX(), 1.72, -19.6] : [-0.35 * off(), 1.68, -0.9], hq = xr ? gq.toArray() : b ? [0, 1, 0, 0] : [0, 0, 0, 1], t = trackLog.at(-1); net.send({ k: 'p', h, hq, a: b ? (xr && t ? t.p.toArray() : [0.85, 1.1, -19.4]) : pose.p.toArray(), aq: b ? [0, 0, 0, 1] : pose.q.toArray(), bat: b ? '' : S.bat }); }
-  const q = net.peer; ghost.visible = playing && !!q && !(bowler.root.visible && !bowling()); ghostBat.visible = playing && !!q?.bat && bowling(); if (!q) return; const k = 1 - Math.exp(-dt * 18);
+  const xr = renderer.xr.isPresenting, playing = /versus|team/.test(game?.mode) && state !== 'menu', w = watching();
+  if ((poseT += dt) > 0.05) { poseT = 0; camera.matrixWorld.decompose(gp, gq, v1); const b = bowling(), h = xr ? gp.toArray() : b ? [bowlX(), 1.72, -19.6] : w ? [-off() * 2.3, 1.68, 1.6] : [-0.35 * off(), 1.68, -0.9], hq = xr ? gq.toArray() : b ? [0, 1, 0, 0] : [0, 0, 0, 1], t = trackLog.at(-1); net.send({ k: 'p', h, hq, a: b ? (xr && t ? t.p.toArray() : [0.85, 1.1, -19.4]) : pose.p.toArray(), aq: b ? [0, 0, 0, 1] : pose.q.toArray(), bat: b ? '' : S.bat, side: S.hand === 'right' ? 1 : -1 }); }
+  const q = net.peer; const seen = playing && !!q && (team() || bowling() || !bowler.root.visible); ghostBat.visible = seen && !!q.bat; ghost.visible = false; pals.bat.p.show(ghostBat.visible); pals.ball.p.show(seen && !q.bat); if (!q) return; const k = 1 - Math.exp(-dt * 18);
   ghost.head.position.lerp(gp.fromArray(q.h), k); ghost.head.quaternion.slerp(gq.fromArray(q.hq), k); ghost.body.position.copy(ghost.head.position); ghost.body.position.y -= 0.56; ghost.hand.position.lerp(gp.fromArray(q.a), k); ghost.hand.visible = !q.bat; if (q.bat) { ghostBat.userData.set(q.bat); ghostBat.position.copy(ghost.hand.position); ghostBat.quaternion.slerp(gq.fromArray(q.aq), k); }
+  if (!seen) return; const kit = game.f.white ? KITS.white : K; if (q.bat) { ghostBat.userData.gloves.visible = false; if (pals.bat.p.wears !== (team() ? kit.you : kit.foe)) pals.bat.p.kit(team() ? kit.you : kit.foe); pals.bat.pose(ghost.head.position, ghostBat, net.hand < 0, ball.visible ? ball.position : null); } else { v1.set(0, 0, 1).applyQuaternion(ghost.head.quaternion); pals.ball.reachFor(ghost.head.position, ghost.hand.position, Math.atan2(-v1.x, -v1.z)); }
 }
-function friendsPage(text, btn) {
-  text('Play a friend', 44, 170, 60, '#fff', 900, 900);
-  if (room.link) { text(room.host ? 'Tell your friend this code' : 'Joining room', 44, 250, 38); text(room.code, 44, 390, 180, '#ffc93c', 900, 900); text(room.note, 44, 530, 40, '#fff'); btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); return; }
-  text('You bat while they bowl, then you swap. Two overs and three wickets each.', 44, 232, 34); text(room.note, 44, 740, 34, '#ffc93c', 640);
-  btn(44, 300, 600, 130, 'Make a room', 0, () => connect(true, newCode()), 1); text(`${P.LEVELS[S.level].name}, ${GROUNDS[S.ground].name}. Change these on the Play page.`, 44, 470, 30, undefined, 620);
-  text('Or type their code', 760, 320, 36); text(room.typed.padEnd(5, '\u2013').split('').join(' '), 760, 400, 90, '#fff', 620, 900);
-  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Join'].forEach((k, i) => btn(760 + (i % 3) * 208, 476 + Math.floor(i / 3) * 108, 196, 96, k, 0, () => { if (k === 'Clear') room.typed = ''; else if (k === 'Join') { if (room.typed.length === 5) connect(false, room.typed); } else if (room.typed.length < 5) room.typed += k; }, k === 'Join' && room.typed.length === 5));
+function friendsPage(text, btn, row) {
+  if (room.link) { text('Play a friend', 44, 170, 60, '#fff', 900, 900); text(room.host ? 'Tell your friend this code' : 'Joining room', 44, 250, 38); text(room.code, 44, 390, 180, '#ffc93c', 900, 900); text(room.note, 44, 530, 40, '#fff'); btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); return; }
+  row(134, 'Game', [[false, 'Against each other'], [true, 'Bat together']], S.together, v => { S.together = v; }); row(210, 'Overs', Object.keys(LENGTHS).map(n => [+n, n]), S.overs, v => { S.overs = v; });
+  btn(44, 320, 640, 130, 'Make a room', 0, () => connect(true, newCode()), 1); (S.together ? ['You chase a total as a pair. Whoever is on', 'strike bats, and the other watches from the side.'] : ['You bat while they bowl, then you swap. You', 'can move your fielders from the pause menu.']).forEach((l, i) => text(l, 44, 500 + i * 42, 32, undefined, 640));
+  text(`${LENGTHS[S.overs]} wickets${S.together ? '' : ' each'}. ${P.LEVELS[S.level].name}, ${GROUNDS[S.ground].name}.`, 44, 600, 30, '#fff', 640); text('Difficulty and ground are on the Play page.', 44, 642, 28, '#9fb0e2', 640); text(room.note, 44, 740, 34, '#ffc93c', 640);
+  text('Or type their code', 760, 350, 34, undefined, 300); text(room.typed.padEnd(5, '\u2013').split('').join(' '), 1396, 350, 76, '#fff', 320, 900, 'right');
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Join'].forEach((k, i) => btn(760 + (i % 3) * 214, 410 + Math.floor(i / 3) * 108, 202, 96, k, 0, () => { if (k === 'Clear') room.typed = ''; else if (k === 'Join') { if (room.typed.length === 5) connect(false, room.typed); } else if (room.typed.length < 5) room.typed += k; }, k === 'Join' && room.typed.length === 5));
 }
 
 // ---------- main loop ----------
@@ -964,7 +978,7 @@ const camLook = new THREE.Vector3(0, 1.1, -14);
 function pcCamera(dt) {
   if (renderer.xr.isPresenting) return;
   rig.position.set(0, 0, 0); rig.rotation.y = 0;
-  const m = menuOpen() || state === 'title', b = bowling(); if (b && !m) v1.set(S.round ? -1.6 : 1.5, 2.25, -25.5); else if (b) v1.set(bowlX(), 1.5, -19.4); else v1.set(m ? -off() * 0.4 : off() * (S.sx - 0.32), m ? 1.5 : 1.72, m ? -0.9 : 0.75 + S.sz); if (camera.position.distanceTo(v1) > 9) camera.position.copy(v1); camera.position.lerp(v1, Math.min(1, dt * 5));
+  const m = menuOpen() || state === 'title', b = bowling(); if (b && !m) v1.set(S.round ? -1.6 : 1.5, 2.25, -25.5); else if (b) v1.set(bowlX(), 1.5, -19.4); else if (watching() && !m) v1.set(-off() * 2.7, 1.9, 2.2); else v1.set(m ? -off() * 0.4 : off() * (S.sx - 0.32), m ? 1.5 : 1.72, m ? -0.9 : 0.75 + S.sz); if (camera.position.distanceTo(v1) > 9) camera.position.copy(v1); camera.position.lerp(v1, Math.min(1, dt * 5));
   const watch = path && ['play', 'done', 'field', 'over'].includes(state) && ball.visible;
   const t = watch ? v1.copy(ball.position).setY(Math.max(1, ball.position.y * 0.8)) : m ? v1.copy(menu.position) : b ? v1.set(0, 0.7, -4) : v1.set(0, 0.95, -14);
   camLook.lerp(t, Math.min(1, dt * (watch ? 5 : 3.5))); camera.lookAt(camLook);
@@ -985,7 +999,7 @@ function tick(dt) {
   time += dt; world.time.value = time;
   const xr = renderer.xr.isPresenting;
   if (xr && settleIn > 0 && --settleIn === 0) recentre(); // the headset needs a few frames before it knows where it is
-  if (xr) xrBat(dt); else { bat.visible = !menuOpen() && state !== 'title' && !bowling(); if (!paused) mouseBat(dt); }
+  if (xr) xrBat(dt); else { bat.visible = !menuOpen() && state !== 'title' && !bowling() && !watching(); if (!paused) mouseBat(dt); }
   rain.material.uniforms.c.value.setFromMatrixPosition(camera.matrixWorld);
   shelf.visible = menuOpen() && !paused && !result && page === 'setup' && !bowling(); if (shelf.visible) { shelf.position.set(menu.position.x + 1.42, 1.85, -3.3); shelf.rotation.set(0.12, time * 0.7, 0); shelf.userData.set(S.bat); }
   bat.userData.update(dt); menu.visible = menuOpen(); if (!menuOpen()) card = moving = null; hud.visible = !menuOpen() && !!match; if (hud.visible) boards(); tracker.show(hud.visible && !!S.track); trackBat(dt);
@@ -1006,7 +1020,7 @@ function simulate(dt) {
     if (!replay.rolling && T > -0.9 && T < 0 && !net) replay.begin(); bowler.bowl(Math.min(T, 0), action(D)); const f = Math.floor(bowler.pos.z / (action(D).stride / 2)); if (f !== stepPhase) { stepPhase = f; sfx.step(); }
     if (T >= 0) { const late = T; release(0); planShot(); if (late > 0) stepBall(late); }
   } else if (state === 'ball') {
-    const a = { ...delivery.p }, va = { ...delivery.v }, tryBat = () => { const c = !bowling() && bat.visible && meet(a, delivery.p, va, dt); if (c) onHit(c); return !!c; }; let c = false;
+    const a = { ...delivery.p }, va = { ...delivery.v }, tryBat = () => { const c = !bowling() && !watching() && bat.visible && meet(a, delivery.p, va, dt); if (c) onHit(c); return !!c; }; let c = false;
     stepBall(dt, () => c = tryBat()); // a bat that got there first beats the stumps
     if (delivery) {
       c ||= state === 'ball' && tryBat();
