@@ -316,9 +316,15 @@ addEventListener('keydown', e => { if ((page !== 'create' && page !== 'newuser')
 function home() { guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
 function toMenu() { timers = []; arrival = null; simNext = declareNext = false; throwing = loose = null; state = 'menu'; hover = -1; ball.visible = false; aimRing.visible = false; meter(0); place(); drawMenu(); }
 function place() { // things that depend on which end you are at, and which side is the off side
-  const o = off(), b = bowling(); if (b) { hud.position.set(3.1, 0.85, -12.6); hud.rotation.set(0.1, Math.PI + 0.42, 0); menu.position.set(0.6, 1.5, -16.9); menu.rotation.y = Math.PI; }
-  else { hud.position.set(-o * 2.7, 0.8, -7.5); hud.rotation.set(-0.15, o * 0.42, 0); menu.position.set(-o * 0.4, 1.5, -3.5); menu.rotation.y = 0; }
-  tracker.place(o, b); popHome.set(0, b ? 3.5 : 3.25, b ? -11 : -12); popup.position.copy(popHome); popup.scale.setScalar(1); setField('pace'); if (renderer.xr.isPresenting && rigEnd !== b) recentre();
+  const o = off(), b = bowling(); if (b) { menu.position.set(0.6, 1.5, -16.9); menu.rotation.y = Math.PI; }
+  else { menu.position.set(-o * 0.4, 1.5, -3.5); menu.rotation.y = 0; }
+  boards(); popHome.set(0, b ? 3.5 : 3.25, b ? -11 : -12); popup.position.copy(popHome); popup.scale.setScalar(1); setField('pace'); if (renderer.xr.isPresenting && rigEnd !== b) recentre();
+}
+// The scoreboard and the ball tracking stand well out to either side of you, clear of the pitch. A flat screen sees less to the side than a headset, so there they come in to stay in view.
+function boards() {
+  const o = off(), b = bowling(), see = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), a = renderer.xr.isPresenting ? 0.72 : clamp(see - 0.17, 0.42, 0.72), R = b ? 7.6 : 7, x = Math.sin(a) * R, z = Math.cos(a) * R;
+  if (b) { hud.position.set(x, 0.85, z - 19.5); hud.rotation.set(0.1, Math.PI + a, 0); tracker.board.position.set(-x, 0.85, z - 19.5); tracker.board.rotation.set(0.1, Math.PI - a, 0); }
+  else { hud.position.set(-o * x, 0.8, -1 - z); hud.rotation.set(-0.15, o * a, 0); tracker.board.position.set(o * x, 0.8, -1 - z); tracker.board.rotation.set(-0.15, -o * a, 0); }
 }
 let setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
 function setField(kind) {
@@ -905,7 +911,7 @@ function tick(dt) {
   if (xr) xrBat(dt); else { bat.visible = !menuOpen() && state !== 'title' && !bowling(); if (!paused) mouseBat(dt); }
   rain.material.uniforms.c.value.setFromMatrixPosition(camera.matrixWorld);
   shelf.visible = menuOpen() && !paused && !result && page === 'setup' && !bowling(); if (shelf.visible) { shelf.position.set(menu.position.x + 1.42, 1.85, -3.3); shelf.rotation.set(0.12, time * 0.7, 0); shelf.userData.set(S.bat); }
-  bat.userData.update(dt); menu.visible = menuOpen(); if (!menuOpen()) card = null; hud.visible = !menuOpen() && !!match; tracker.show(hud.visible && !!S.track); trackBat(dt);
+  bat.userData.update(dt); menu.visible = menuOpen(); if (!menuOpen()) card = null; hud.visible = !menuOpen() && !!match; if (hud.visible) boards(); tracker.show(hud.visible && !!S.track); trackBat(dt);
   if (!paused) { moveFeet(dt); simulate(dt); }
   prev.p.copy(pose.p); prev.q.copy(pose.q);
   if (!xr) { const h = menuOpen() || !match ? '' : bowling() ? `Mouse aims, hold and let go to bowl. Right click: pace or spin. 1 2 3: movement. Esc: menu` : 'Mouse aims. Left click: along the ground. Right click: in the air. Arrow keys: move your feet. Esc: menu'; if (h !== helpWas) $('help').textContent = helpWas = h; }

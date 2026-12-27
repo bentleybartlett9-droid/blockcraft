@@ -18,8 +18,6 @@ export function buildTracking(scene, tex) {
   let pts = [], open = false, past = [];
   const T = {
     board, info: null, get on() { return board.visible; }, get points() { return pts; },
-    // Stands across the pitch from the scoreboard, level with it.
-    place(o, bowling) { if (bowling) { board.position.set(-3.1, 0.85, -12.6); board.rotation.set(0.1, Math.PI - 0.42, 0); } else { board.position.set(o * 2.7, 0.8, -7.5); board.rotation.set(-0.15, -o * 0.42, 0); } },
     show(v) { board.visible = v; },
     fresh() { pts = []; past = []; open = false; T.info = null; draw(null, 1, []); },
     begin(p) { pts = [{ x: p.x, y: p.y, z: p.z }]; open = true; },
