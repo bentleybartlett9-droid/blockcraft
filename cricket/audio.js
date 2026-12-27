@@ -1,11 +1,11 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
-const rec = {}, lastPick = {}; let table = {}, bed, rainBed;
+const rec = {}, lastPick = {}; let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed;
 let ctx, noise, crowd, master, hall, rainG, voice = true;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
   try { table = await (await fetch(new URL('sounds/hits.json', import.meta.url))).json(); } catch { table = {}; }
-  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain'].map(get));
+  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain', 'team', 'team2'].map(get));
   const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
   if (rec.crowd) { bed.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5); crowd.gain.setTargetAtTime(0.012, ctx.currentTime, 0.5); loop('crowd', bed); }
   if (rec.rain) { rainG.disconnect(); loop('rain', rainBed); }
@@ -85,7 +85,8 @@ export const sfx = {
     if (!ctx) return; const t = ctx.currentTime, g = crowd.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.05 + level * 0.5, t, 0.16); g.setTargetAtTime(0.05, t + dur, 1.3);
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
   },
-  aww() { swell('aww', 0.55, 1.8); },
+  aww() { swell('aww', 0.3, 1.8, 0.5); },
+  team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
   rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };

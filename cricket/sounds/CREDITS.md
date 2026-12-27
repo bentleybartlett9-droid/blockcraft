@@ -21,3 +21,13 @@ All from freesound.org, all Creative Commons 0 (public domain). Cut and mixed wi
 - Footstep_Grass_5.wav by GiocoSound: https://freesound.org/s/421135/
 - snd_footsteps_grass.wav by keeganjohn: https://freesound.org/s/512632/
 - Bouncy Ball Bouncing on Dry Grass by NathanaelBray: https://freesound.org/s/650976/
+
+The fielding team yelling (team, team2) is layered from these, also Creative Commons 0:
+
+- Woo 2.wav by jayfrosting: https://freesound.org/s/333421/
+- Woo.wav by soloan: https://freesound.org/s/84525/
+- Voice "Whoo-hoo!" (deleted user 5205523): https://freesound.org/s/340364/
+- YA WHOO.mp3 by Legnalegna55: https://freesound.org/s/539216/
+- Shouting Yeah.wav by tonsil5: https://freesound.org/s/416843/
+- Male voice "Yeah" (deleted user 5205523): https://freesound.org/s/340363/
+- Funny Cheering Shout (5) by Kastenfrosch: https://freesound.org/s/521965/
