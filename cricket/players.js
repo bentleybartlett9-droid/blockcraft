@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
 
 const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire'];
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
-const FACE = { fielder1: 'fielder1', batter: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
+const FACE = { fielder1: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
 const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
 const LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', 'squat', 'cheer', 'four', 'bat', 'stance']);
 // Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
@@ -32,15 +33,23 @@ function kitMaterial(t, shirt, pants, trim, print) {
   return m;
 }
 
+// Skin: pores and wrinkles from the picture itself, a little sheen, and light that gets into the shadows, as it does through real skin.
+function skin(map) {
+  const m = new THREE.MeshPhongMaterial({ map, bumpMap: map, bumpScale: 1, shininess: 16, specular: 0x241c18, emissive: 0x3a2018, emissiveMap: map });
+  return m;
+}
+
 export async function loadPeople() {
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
   const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_normal')]); cut[n] = { mask, normal }; }));
-  await Promise.all(KINDS.filter(k => !FACE[k] || FACE[k] === k).map(async n => {
+  await Promise.all(KINDS.filter(k => k !== 'batter' && (!FACE[k] || FACE[k] === k)).map(async n => {
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
+  tex.batter = { ...tex.fielder1, head: await image('batter_head', true) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(KINDS.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))].map(a => [a.name, a])) }; }));
+  await Promise.all(KINDS.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }
 
@@ -71,12 +80,13 @@ export class Squad {
     this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
   }
   material(kind, slot, kit) {
-    const t = this.assets.tex[FACE[kind] || kind], key = [slot === 'Head' || slot === 'Hair' ? FACE[kind] || kind : '', slot, slot === 'Cap' ? kit.cap : ''].join();
+    const t = this.assets.tex[FACE[kind] || kind], key = [slot === 'Head' || slot === 'Hair' ? FACE[kind] || kind : '', slot, /Cap|Shell|Gear/.test(slot) ? kit.cap : ''].join();
     if (!this.mats.has(key)) {
       const flat = c => new THREE.MeshLambertMaterial({ color: c });
-      this.mats.set(key, slot === 'Head' ? new THREE.MeshLambertMaterial({ map: t.head })
+      this.mats.set(key, slot === 'Gear' ? gearMaterial(kit.cap) : slot === 'Bat' ? batMaterial() : slot === 'Shell' ? new THREE.MeshPhongMaterial({ color: kit.cap, shininess: 95, specular: 0x262626, side: THREE.DoubleSide })
+        : slot === 'Head' ? skin(t.head)
         : slot === 'Hair' ? new THREE.MeshLambertMaterial(t.opacity ? { map: t.opacity, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : slot === 'Cap' ? new THREE.MeshLambertMaterial({ color: kit.cap, side: THREE.DoubleSide })
-        : flat({ Pad: 0xf3f3ee, Strap: 0xdadad2, Glove: 0xf6f6f2, Metal: 0x9aa3ad, Grip: 0xc8323e, Willow: 0xe6cb95 }[slot] ?? 0xffffff));
+        : flat(0xffffff));
     }
     return this.mats.get(key);
   }

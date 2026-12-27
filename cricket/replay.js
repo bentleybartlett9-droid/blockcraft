@@ -13,13 +13,8 @@ export class Body {
     const p = this.p = new Player(squad, 3, { kind, role: 'you', x: 0, z: 0, kit }), stance = kind === 'batter' ? 'stance' : 'idle'; p.show(false); p.rest = stance; p.setMode(stance); p.settle();
     this.b = {}; p.root.traverse(n => { const k = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (k) this.b[k[1]] = n; }); if (kind !== 'batter') { p.root.updateMatrixWorld(true); this.rest = {}; for (const k in this.b) this.rest[k] = this.b[k].quaternion.clone(); return; }
     // How the hands sit on the bat this model came with, so they can hold yours the same way.
-    const willow = p.meshes.find(m => m.userData.slot === 'Willow'), grip = p.meshes.find(m => m.userData.slot === 'Grip'); p.root.position.set(0, 0, 0); p.root.rotation.set(0, 0, 0); p.now.time = 0; p.mixer.update(0); p.root.updateMatrixWorld(true); p.root.traverse(n => n.skeleton?.update());
-    const dots = m => { const out = []; for (let i = 0; i < m.geometry.attributes.position.count; i++) out.push(m.localToWorld(m.getVertexPosition(i, new THREE.Vector3()))); return out; }, mid = l => l.reduce((s, q) => s.add(q), new THREE.Vector3()).divideScalar(l.length);
-    const W = dots(willow), G = dots(grip), w0 = mid(W), up = mid(G).sub(w0).normalize(); let wide = null, far = 0;
-    for (const q of W) { const d = q.clone().sub(w0); d.addScaledVector(up, -d.dot(up)); if (d.length() > far) { far = d.length(); wide = d; } } // the corner furthest out: nearly along the blade's width
-    const x = new THREE.Vector3(); for (const q of W) { const d = q.clone().sub(w0); d.addScaledVector(up, -d.dot(up)); x.addScaledVector(d, Math.sign(d.dot(wide)) || 1); } x.normalize(); let z = x.clone().cross(up); if (z.z < 0) { x.negate(); z.negate(); }
-    const top = Math.max(...W.map(q => q.clone().sub(w0).dot(up))), frame = new THREE.Matrix4().makeBasis(x, up, z).setPosition(w0.clone().addScaledVector(up, top + 0.115)), inv = frame.clone().invert(); // the same origin as our bats: where your hand goes
-    this.holds = { L: inv.clone().multiply(this.b.L_Hand.matrixWorld), R: inv.clone().multiply(this.b.R_Hand.matrixWorld) }; willow.visible = grip.visible = false;
+    const bat = p.meshes.find(m => m.userData.slot === 'Bat'); p.root.position.set(0, 0, 0); p.root.rotation.set(0, 0, 0); p.now.time = 0; p.mixer.update(0); p.root.updateMatrixWorld(true); const inv = bat.matrixWorld.clone().invert(); // the same origin as our bats: where your hand goes
+    this.holds = { L: inv.clone().multiply(this.b.L_Hand.matrixWorld), R: inv.clone().multiply(this.b.R_Hand.matrixWorld) }; bat.visible = false;
     this.rest = {}; for (const k in this.b) this.rest[k] = this.b[k].quaternion.clone(); this.at = {}; for (const k of ['L_Hand', 'R_Hand', 'Spine2', 'Head']) this.at[k] = new THREE.Vector3().setFromMatrixPosition(this.b[k].matrixWorld);
     this.scale = p.root.scale.y;
   }

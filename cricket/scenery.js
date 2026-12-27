@@ -160,3 +160,22 @@ export function crowdFlags(spots, time, excite) {
       }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o;
 }
+
+// Signs people hold up. Fours and sixes come out for a four or a six; the rest are up now and then, and all of them when something happens.
+const SAY = [['4', '#1b3f9e', '#ffffff'], ['6', '#c21f2b', '#ffffff'], ['HOWZAT!', '#f7f3e4', '#b3202c'], ['HI MUM!', '#ffe45c', '#141414'], ['4', '#f2b51d', '#141414'], ['6', '#f7f3e4', '#c21f2b'], ['HIT IT HERE', '#f7f3e4', '#1b3f9e'], ['WE LOVE CRICKET', '#d9f0ff', '#1b3f9e'], ['4', '#0c6b3c', '#ffffff'], ['6', '#5b2a8a', '#ffe45c'], ['BOOM!', '#ff7a1a', '#ffffff'], ['BAT ALL DAY', '#f7f3e4', '#0c6b3c'], ['4', '#f7f3e4', '#1b3f9e'], ['6', '#ffe45c', '#141414'], ['MY BOSS THINKS IM SICK', '#f7f3e4', '#141414'], ['GO BLUES', '#1b3f9e', '#ffd02e']];
+export function crowdSigns(spots, time, excite, call) {
+  const c = canvas(1024, 768), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  SAY.forEach(([t, bg, ink], i) => { const x = i % 4 * 256, y = Math.floor(i / 4) * 192; g.fillStyle = bg; g.fillRect(x, y, 256, 192); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(x + 10, y + 10, 236, 172); g.fillStyle = ink; if (t.length === 1) { g.font = '900 178px Arial,sans-serif'; g.fillText(t, x + 128, y + 104); return; }
+    const words = t.split(' '), lines = words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words, S = lines.length > 1 ? 66 : 74; g.font = `900 ${S}px "Arial Narrow",Arial,sans-serif`; lines.forEach((l, k) => g.fillText(l, x + 128, y + 98 + (k - (lines.length - 1) / 2) * 74, 220)); });
+  const map = texture(c), p = [], a = [], k = [], ix = []; spots.forEach(([x, y, z, t], n) => { const i = R() < 0.62 ? pick([0, 1, 4, 5, 8, 9, 12, 13]) : pick([2, 3, 6, 7, 10, 11, 14, 15]), num = i % 4 < 2 ? (i % 4 ? 6 : 4) : 0, b = p.length / 3, ph = R() * 6.28, calm = R(); for (const v of [0, 1]) for (const u of [0, 1]) { p.push(x, y, z); a.push(u - 0.5, v - 0.5, t, ph); k.push((i % 4 + 0.01 + u * 0.98) / 4, 1 - (Math.floor(i / 4) + 0.99 - v * 0.98) / 4, num, calm); } ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); });
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('card', new THREE.Float32BufferAttribute(a, 4)); q.setAttribute('kind', new THREE.Float32BufferAttribute(k, 4)); q.setIndex(ix);
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: time, uE: excite, uCall: call, map: { value: map }, light: { value: 1 } },
+    vertexShader: `attribute vec4 card;attribute vec4 kind;uniform float uT,uE,uCall;varying vec2 v;varying float sh;void main(){v=kind.xy;float e=smoothstep(kind.w*.5+.02,kind.w*.5+.14,uE),up=kind.z>.5?(abs(uCall-kind.z)<.5?e:0.):max(e,step(.62,fract(uT*(.013+.02*kind.w)+card.w)));
+      float s=sin(uT*(1.2+uE*7.)+card.w)*(.06+.12*uE),y=mix(-.4,1.72+abs(sin(uT*4.6+card.w))*.42*uE,up);vec2 q=card.xy*vec2(1.34,1.)*step(.02,up);q=vec2(q.x*cos(s)+q.y*sin(s),q.y*cos(s)-q.x*sin(s));sh=.86+.2*card.y+.1*sin(s*3.);
+      vec3 t=vec3(-cos(card.z),0.,sin(card.z)),n=vec3(-sin(card.z),0.,-cos(card.z));gl_Position=projectionMatrix*modelViewMatrix*vec4(position+t*q.x+vec3(0.,y+q.y,0.)+n*(.3-q.y*.18),1.);}`,
+    fragmentShader: `uniform sampler2D map;uniform float light;varying vec2 v;varying float sh;void main(){gl_FragColor=vec4(texture2D(map,v).rgb*sh*light,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }` });
+  const o = new THREE.Mesh(q, m); o.frustumCulled = false; m.addEventListener('dispose', () => map.dispose()); return o;
+}

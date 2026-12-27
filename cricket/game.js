@@ -88,7 +88,7 @@ const keeper = squad.add({ kind: 'keeper', role: 'keeper', x: 0, z: 9, kit: K.fo
 const bowler = squad.add({ kind: 'bowler', role: 'bowler', x: 0.6, z: -34, kit: K.foe }); fielders.push(bowler);
 const umpire = squad.add({ kind: 'umpire', role: 'umpire', x: -0.9, z: -23.5, kit: KITS.umpire });
 umpire.face = { x: 0, z: 0 };
-const striker = squad.add({ kind: 'batter', role: 'striker', x: -0.42, z: -1.05, kit: K.foe }); striker.rest = 'stance'; striker.face = { x: -0.42, z: -20 }; striker.show(false);
+const striker = squad.add({ kind: 'batter', role: 'striker', x: -0.42, z: -1.05, kit: K.foe }); striker.rest = 'stance'; striker.setMode('stance'); striker.face = { x: -0.42, z: -20 }; striker.show(false);
 // When you bowl, their batter runs his runs.
 function runLeg(n) { // the n-th run of this ball, there in time for it to be counted
   if (striker.hidden) return; const z = n % 2 === 0 ? -17.2 : -3; striker.runTo(-0.95, z, Math.abs(z - striker.pos.z) / Math.max(0.5, (n + 1) * R.per + 0.1 - T), 'idle', true); // the bat reaches the rest of the way
@@ -176,9 +176,21 @@ function board(g, H, foot) {
     t({ face: '', back: 'Back of the bat', edge: 'Edge' }[prints.at(-1).side], 990, 566, 26, '#c9d4f4', 'right', 300, 700);
   }
 }
+// The big screens in the stands: fewer things, in letters you can read from the middle. A four, a six or a wicket takes the whole screen.
+function bigBoard(g, foot) {
+  const m = match, W = 1024, H = 512, t = (s, x, y, size, col = '#fff', align = 'left', w = 600, weight = 800) => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y, w); }, box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; box(0, 0, W, H, '#0b1536'); if (!m) { t('MIDDLE', W / 2, 170, 210, '#ffc93c', 'center', 960, 900); t('STUMP', W / 2, 360, 210, '#fff', 'center', 960, 900); return; }
+  const shout = { 4: ['FOUR!', '#12834f', '#fff'], 6: ['SIX!', '#6b2fe0', '#ffe45c'], 10: ['OUT!', '#c0263a', '#fff'] }[world.call.value];
+  if (shout) { box(0, 0, W, H, shout[1]); g.save(); g.translate(W / 2, H / 2); g.fillStyle = 'rgba(255,255,255,.10)'; for (let i = 0; i < 12; i++) { g.rotate(Math.PI / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(-90, -800); g.lineTo(90, -800); g.fill(); } g.restore(); t(shout[0], W / 2, 224, 300, shout[2], 'center', 960, 900); t(`${teamName(m.who)}  ${m.maxWickets < 99 ? `${m.runs}/${m.wickets}` : m.runs}`, W / 2, 436, 76, '#fff', 'center', 960, 800); return; }
+  box(0, 0, W, 176, m.who === 'you' ? '#1f4fd1' : '#c0263a'); box(0, 176, W, 8, '#ffc93c');
+  t(teamName(m.who).toUpperCase(), 30, 60, 60, '#fff', 'left', 440, 800); t(`${m.overs} ${m.set === 5 ? 'balls' : 'overs'}`, 30, 128, 52, '#ffffffd0', 'left', 440, 700); t(m.maxWickets < 99 ? `${m.runs}/${m.wickets}` : `${m.runs}`, 994, 94, 176, '#fff', 'right', 520, 900);
+  const k = m.striker; (!k ? [] : [...new Set(m.on)].sort((a, b) => a - b).map(i => m.bats[i])).forEach((p, i) => { const y = 232 + i * 78, on = p === k; if (on) { box(0, y - 38, W, 76, '#223a86'); box(0, y - 38, 14, 76, '#ffc93c'); } t(p.n, 36, y + 2, 60, on ? '#fff' : '#b9c5ea', 'left', 600, on ? 800 : 700); t(p.r, 820, y + 2, 70, '#fff', 'right', 160, 900); t(p.b, 994, y + 4, 50, '#9fb2ea', 'right', 130, 700); });
+  const q = m.bowler; if (q) { box(0, 350, W, 72, '#141f4a'); t(q.n, 36, 387, 52, '#ffc93c', 'left', 600, 700); t(`${q.w}-${q.r}`, 820, 387, 60, '#fff', 'right', 180, 900); t(oversOf(q.b, m.set), 994, 388, 46, '#9fb2ea', 'right', 130, 700); }
+  t(need() || foot, 36, 468, 56, '#fff', 'left', 950, 800);
+}
 function drawScore() {
   board(hudTex.userData.g, 600, caption || [last.speed, last.name].filter(Boolean).join('   ')); hudTex.needsUpdate = true;
-  board(world.screen.userData.g, 512, [last.speed, last.name].filter(Boolean).join('   ')); world.screen.needsUpdate = true;
+  bigBoard(world.screen.userData.g, [last.speed, last.name].filter(Boolean).join('   ')); world.screen.needsUpdate = true;
 }
 
 // ---------- menu ----------
@@ -629,7 +641,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r; noteShot(r, bt); if (r.wide) match.add({ wide: true }); else match.add(r);
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
-  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; }
+  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
   if (wicket && !bw) {
     const how = big.replace('!', ''), who = match.catcher?.(r.by ?? 0); wait = 4; buzz(1, 400); newBat = !match.done && !!bt && match.striker !== bt;
     showOut(how, r.runout ? 'short of the crease' : r.how === 'c' ? `${who || 'the fielder'} took it on the full` : r.how === 'hw' ? 'your bat hit the stumps' : how === 'Played on' ? 'off your bat on to the stumps' : 'the ball hit the stumps', !bt ? `${match.runs}/${match.wickets}` : match.maxWickets === Infinity ? 'Only practice, so you keep batting' : `${bt.me && S.name ? S.name : bt.n} made ${bt.r} from ${bt.b} ball${bt.b === 1 ? '' : 's'}`, wait); say(`Out! ${comment(r, big)}`);
@@ -702,8 +714,8 @@ function playStep(dt) {
   if (!plan) { if (k >= last) { path = { ...path }; bowled('Played on!'); } return; }
   if (T < plan.t) return;
   if (plan.type === 'gate') { if (plan.hit) { sfx.cheer(0.7, 1.5); match.hits = (match.hits || 0) + 1; } flyOn(); finish({ runs: plan.hit ? 10 : 0 }, plan.hit ? 'Through the gate!' : 'Missed the gate', info, plan.hit ? '#7df0ae' : '#fff', 2.2); }
-  else if (plan.type === 'six') { sfx.cheer(1, 3.5); fireworks(); world.excite.value = 1; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
-  else if (plan.type === 'four') { sfx.cheer(0.7, 2.5); world.excite.value = 0.65; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
+  else if (plan.type === 'six') { sfx.cheer(1, 3.5); fireworks(); world.excite.value = 1; world.call.value = 6; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
+  else if (plan.type === 'four') { sfx.cheer(0.7, 2.5); world.excite.value = 0.65; world.call.value = 4; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
   else if (plan.type === 'caught') { sfx.glove(); if (R) R.over = true; hold(fielders[plan.fielder]); finish({ wicket: true, how: 'c', by: plan.fielder }, fielders[plan.fielder] === keeper ? 'Caught behind!' : 'Caught!', info); }
   else {
     const who = fielders[plan.fielder]; state = 'field'; sfx.glove();
@@ -1100,7 +1112,7 @@ function simulate(dt) {
   if (state === 'runup') { ball.visible = true; ball.position.copy(bowler.hand()); }
   else if (delivery && (state === 'ball' || state === 'done') && !carry) { if (state === 'done') P.stepDelivery(delivery, dt); ball.position.copy(delivery.p); }
 
-  world.excite.value = THREE.MathUtils.damp(world.excite.value, 0.05, 0.45, dt);
+  world.excite.value = THREE.MathUtils.damp(world.excite.value, 0.05, 0.45, dt); if (world.excite.value < 0.12 && world.call.value) { world.call.value = 0; drawScore(); }
   squad.update(dt, time, ball.visible ? ball.position : null);
   if (state === 'runup') ball.position.copy(bowler.hand()); else if (carry) ball.position.lerp(carry.hand(), Math.min(1, dt * 25));
   world.stumps.forEach(s => s.update(dt));
