@@ -2,6 +2,7 @@
 // On a flat screen you see it through the television cameras. In a headset your view is left alone, and it plays on a big screen in front of you.
 import * as THREE from 'three';
 import { Player } from './players.js';
+import { Trail } from './trail.js';
 
 const HZ = 1 / 30, SLOWS = 460, QUICKS = 1500, Q0 = 19, STUMP = 7; // people are noted 30 times a second, the ball and the bat every frame
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), Y = new THREE.Vector3(0, 1, 0);
@@ -53,8 +54,12 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
   const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 420), look = new THREE.Vector3(), you = new Body(squad, kit), base = new THREE.Vector3(), pq = new THREE.Vector3();
   // The words across the bottom of the picture, and the big screen for a headset.
   const tagTex = tex(1280, 128, () => {}), tag = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.1), new THREE.MeshBasicMaterial({ map: tagTex, transparent: true, depthTest: false, toneMapped: false })); tag.renderOrder = 20; tag.visible = false; tag.frustumCulled = false; scene.add(tag);
-  const TN = 120, tail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }), TN); tail.frustumCulled = false; tail.visible = false; scene.add(tail); // the line the ball leaves behind it
-  function tracer() { const from = marks.hit !== undefined && at > marks.hit ? marks.hit : marks.release ?? 0, far = cam.position.distanceTo(ball.position), k = Math.tan(cam.fov * Math.PI / 360) * 2; ball.scale.setScalar(Math.max(1, far * k * 0.0075 / 0.036)); for (let i = 0; i < TN; i++) { const s = at - (i + 1) * (marks.hit === from ? 0.011 : 0.0035), on = s > from && ball.visible; if (on) ballAt(s, pq); const d = on ? cam.position.distanceTo(pq) * k * 0.0042 * (1 - i / TN) : 0; tail.setMatrixAt(i, M.makeScale(d, d, d).setPosition(on ? pq : pq.set(0, -5, 0))); } tail.instanceMatrix.needsUpdate = true; }
+  const tail = new Trail(scene, { width: 0.04 }), came = new Trail(scene, { width: 0.032, near: 0x6ea0ff, far: 0x2f6bff }), lines = Array.from({ length: 700 }, () => new THREE.Vector3()); // where the ball went, and in blue how it got to the bat
+  function tracer() {
+    const r = marks.release ?? 0, h = marks.hit ?? 9e9, far = cam.position.distanceTo(ball.position), k = Math.tan(cam.fov * Math.PI / 360) * 2; ball.scale.setScalar(Math.max(1, far * k * 0.0075 / 0.036));
+    const part = (T, a, b, from) => { const l = []; if (!ball.visible || b - a < 0.01) { T.mesh.visible = false; return from; } let i = frameAt(quickT, nQ, a)[1], e = frameAt(quickT, nQ, b)[0]; const step = Math.max(1, Math.ceil((e - i + 1) / 330)); l.push(ballAt(a, lines[from++])); for (; i <= e; i += step) if (quickT[i] > a) l.push(lines[from++].set(get(i, 0), get(i, 1), get(i, 2))); l.push(ballAt(b, lines[from++])); T.u.thin.value = k * 0.0036; T.draw(l, null, 0.95); return from; };
+    part(tail, h, at, part(came, r, Math.min(at, h), 0));
+  }
   let rt = null; const screen = new THREE.Group(); screen.visible = false; scene.add(screen); const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4 * 9 / 16), new THREE.MeshBasicMaterial({ color: 0xffffff })); { const f = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 3.4 * 9 / 16 + 0.12), new THREE.MeshBasicMaterial({ color: 0x0b1536, toneMapped: false })); f.position.z = -0.012; screen.add(f, glass); }
   function words(big, small, skip) {
     const { g } = tagTex.userData, F = 'system-ui,"Segoe UI",sans-serif'; g.clearRect(0, 0, 1280, 128); g.fillStyle = 'rgba(8,14,44,.88)'; g.beginPath(); g.roundRect(0, 14, 1280, 100, 16); g.fill(); g.fillStyle = '#e0303e'; g.beginPath(); g.roundRect(0, 14, 250, 100, 16); g.fill(); g.textBaseline = 'middle';
@@ -128,12 +133,12 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
       showPeople(at); showThings(at); aimCam(line[seg], at, dt, cut); return true;
     },
     // A flat screen: the game's own camera becomes the television's.
-    through(camera, aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); hold(true); badge(); tracer(); tag.visible = tail.visible = true; camera.position.copy(cam.position); camera.quaternion.copy(cam.quaternion); camera.fov = cam.fov; camera.updateProjectionMatrix(); },
-    away() { tag.visible = tail.visible = false; ball.scale.setScalar(1); you.p.show(false); bat.userData.gloves.visible = true; }, // back to your own eyes, while paused or when it is done
+    through(camera, aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); hold(true); badge(); tracer(); tag.visible = true; camera.position.copy(cam.position); camera.quaternion.copy(cam.quaternion); camera.fov = cam.fov; camera.updateProjectionMatrix(); },
+    away() { tag.visible = tail.mesh.visible = came.mesh.visible = false; ball.scale.setScalar(1); you.p.show(false); bat.userData.gloves.visible = true; }, // back to your own eyes, while paused or when it is done
     // A headset: draw the television's view on to the big screen, with your own bat put back in your hand afterwards.
     odd: 0,
     shoot(hide) {
-      if (R.odd++ % 2) return; const p = bat.position.clone(), q = bat.quaternion.clone(), v = bat.visible, was = hide.map(m => m.visible), old = renderer.getRenderTarget(), xr = renderer.xr.enabled, auto = renderer.shadowMap.autoUpdate; hold(true); badge(); tracer(); tag.visible = tail.visible = true; screen.visible = false; hide.forEach(m => { m.visible = false; });
+      if (R.odd++ % 2) return; const p = bat.position.clone(), q = bat.quaternion.clone(), v = bat.visible, was = hide.map(m => m.visible), old = renderer.getRenderTarget(), xr = renderer.xr.enabled, auto = renderer.shadowMap.autoUpdate; hold(true); badge(); tracer(); tag.visible = true; screen.visible = false; hide.forEach(m => { m.visible = false; });
       renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam); renderer.setRenderTarget(old); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = auto;
       hide.forEach((m, i) => { m.visible = was[i]; }); screen.visible = true; bat.position.copy(p); bat.quaternion.copy(q); bat.visible = v; R.away(); bat.updateMatrixWorld(true);
     },

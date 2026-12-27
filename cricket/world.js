@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildGround, GROUNDS, SUN } from './grounds.js';
 import { crowdTexture } from './scenery.js';
+import { buildStumps } from './stumps.js';
 import { FIELD, PITCH, CREASE, STUMP_H } from './physics.js';
 
 export function tex(w, h, draw) {
@@ -133,21 +134,10 @@ export function buildWorld(scene, renderer) {
   let ground_ = null, theme = [false, false, 1];
   W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, call: W.call, turf: { blades, macro }, renderer }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; FIELD.r = GROUNDS[id].r || 65; { const yard = !!GROUNDS[id].r; rope.visible = circle.visible = !yard; usedU.value = yard ? 0 : 1; sights.forEach(m => { m.visible = !yard; }); } W.setTheme(...theme); W.setWear(worn); };
 
-  W.stumps = [0, -PITCH].map(z => {
-    const G = new THREE.Group(); G.position.z = z; scene.add(G);
-    const wood = lam(0xe9a55b), led = lam(0xf4f4f4, { emissive: 0x000000 }), parts = [];
-    for (const x of [-0.095, 0, 0.095]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, STUMP_H, 12).translate(0, STUMP_H / 2, 0), wood); s.position.x = x; s.castShadow = true; G.add(s); parts.push(s); }
-    for (const x of [-0.048, 0.048]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.1, 8).rotateZ(Math.PI / 2), led); b.position.set(x, STUMP_H + 0.008, 0); G.add(b); parts.push(b); }
-    const home = parts.map(p => p.position.clone()); let vel = null;
-    return {
-      parts, get down() { return !!vel; }, glow(on) { led.emissive.set(on ? 0xff1a1a : 0); wood.emissive.set(on ? 0x661000 : 0); },
-      reset() { vel = null; led.emissive.set(0); wood.emissive.set(0); parts.forEach((p, i) => { p.position.copy(home[i]); p.rotation.set(0, 0, 0); }); },
-      smash(v) { led.emissive.set(0xff1a1a); wood.emissive.set(0x661000); vel = parts.map((p, i) => ({ v: new THREE.Vector3((Math.random() - 0.5) * 3, i > 2 ? 3 + Math.random() * 2 : 0.8 + Math.random(), v.z * (i > 2 ? 0.2 : 0.07) + Math.random()), w: new THREE.Vector3(Math.sign(v.z) * (3 + Math.random() * 6), 0, (Math.random() - 0.5) * 7) })); },
-      update(dt) { if (vel) parts.forEach((p, i) => { const q = vel[i]; q.v.y -= 9.8 * dt; p.position.addScaledVector(q.v, dt); const flat = Math.abs(p.rotation.x) > 1.45; if (!flat || i > 2) { p.rotation.x += q.w.x * dt; p.rotation.z += q.w.z * dt; } if (p.position.y < 0.02) { p.position.y = 0.02; q.v.multiplyScalar(0.6); q.v.y = 0; if (i > 2) q.w.multiplyScalar(0.7); else if (flat) q.w.set(0, 0, 0); } }); },
-    };
-  });
+  W.stumps = [0, -PITCH].map(z => buildStumps(scene, z));
   // Day: sun and, for the red ball, a white sightscreen. Night: floodlights.
   W.setTheme = (day, white, dull = 1) => { // dull < 1: overcast or rain
+    W.stumps.forEach(q => q.style(!white && !GROUNDS[W.ground]?.fence));
     theme = [day, white, dull]; sky.material.map = skyTex[day ? (dull < 1 ? 2 : 1) : 0]; wides.visible = !white; W.tufts.color.setScalar((day ? 1.5 : 1) * dull); sky.material.color.setScalar(dull < 1 ? (day ? 0.55 + dull * 0.45 : dull * 0.8) : 1); dayU.value = day && dull === 1 ? 1 : 0; ground_?.theme(day, dull); screenMat.color.set(white ? 0xf2f4f6 : 0x0c1226);
     sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
   };

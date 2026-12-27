@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as P from './physics.js';
+import { Trail } from './trail.js';
 import { buildWorld, tex } from './world.js';
 import { buildTracking } from './tracking.js';
 import { buildReplay, Body } from './replay.js';
@@ -50,8 +51,7 @@ const shelf = buildBat(true); shelf.userData.gloves.visible = false; shelf.scale
 // ---------- ball ----------
 const ballTex = tex(256, 128, g => { g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, 256, 128); g.strokeStyle = '#9aa39a'; g.lineWidth = 3; for (const y of [54, 64, 74]) { g.setLineDash(y === 64 ? [] : [6, 5]); g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); } });
 const ball = new THREE.Mesh(new THREE.SphereGeometry(P.BALL_R * 1.15, 20, 14), new THREE.MeshLambertMaterial({ map: ballTex, emissive: 0x555555 })); ball.castShadow = true; ball.visible = false; scene.add(ball);
-const TR = 22, trail = new THREE.InstancedMesh(new THREE.SphereGeometry(P.BALL_R, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false }), TR);
-trail.frustumCulled = false; scene.add(trail); let trailPts = [];
+const trail = new Trail(scene);
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.4, depthWrite: false })); scene.add(blob);
 const mark = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.085, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8, depthWrite: false })); mark.position.y = 0.018; mark.visible = false; scene.add(mark);
 
@@ -101,7 +101,7 @@ const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
   const f = game?.mode === mode ? game.f : MODES[mode], bw = bowling(), key = [!!f.day, !!f.white, bw, S.weather, mode === 'zones'].join(); if (key === look) return; look = key;
   world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
-  striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); trail.material.color.set(0xff8a8a); // red in every match, brighter under the lights
+  striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); // red in every match, brighter under the lights
 }
 // Rain: streaks that fall for ever round the player.
 const rain = (() => {
@@ -523,7 +523,7 @@ function newBall() {
   R = null; missed = null; dress(); if (team()) { stand(); net.owner = !watching(); }
   if (net && !(team() && net.owner)) { bowler.mirror(false); umpire.home.x = S.round && bowling() ? 0.9 : -0.9; netBall(); return; }
   if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
-  bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trailPts = []; swing.t = 9;
+  bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trail.cut(); swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
   D = P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', facing().st);
   if (match.balls === 0 || match.atBreak || (lvl() === 'insane' && Math.random() < 0.3)) roundNow = game.mode !== 'sixes' && Math.random() < 0.3; D.round = roundNow;
@@ -679,7 +679,7 @@ const kick = { t: 9, back: 0, twist: 0 }; // the bat gives a little in your hand
 const middle = () => bowling() || !hitInfo ? '' : hitInfo.edge ? '' : hitInfo.quality > 0.82 ? 'Right out of the middle. ' : hitInfo.quality > 0.55 ? '' : (hitInfo.up || 0) < -0.09 ? 'Off the toe. ' : (hitInfo.up || 0) > 0.12 ? 'High on the bat. ' : 'Off-centre. ';
 function onHit(c) {
   if (yard().soft && !c.soft) { c.v = { x: c.v.x * yard().soft, y: c.v.y * yard().soft, z: c.v.z * yard().soft }; c.soft = true; } // the backyard ball does not fly as far
-  replay.mark('hit', c.p); tracked(c.p); hitInfo = c; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trailPts = [];
+  replay.mark('hit', c.p); tracked(c.p); hitInfo = c; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trail.cut(c.p);
   sfx.bat(c.quality, c.batSpeed, c.edge, bowling() || watching() ? BATS[net?.peer?.bat] || {} : BATS[S.bat]); if (!watching()) feel(c);
   hitInfo.shot = P.shotName(c.v, c.p.y, off(), c.edge); hitInfo.speed = Math.hypot(c.v.x, c.v.y, c.v.z) * 3.6;
   if (path.end !== 'stumps') {
@@ -736,7 +736,7 @@ const MOVES = { pace: ['Straight', 'Outswinger', 'Inswinger'], spin: ['Straight'
 function swapBall() {
   S.ball = S.ball === 'pace' ? 'spin' : 'pace'; save(); setField(S.ball); goHome(keeper, 6); show(S.ball === 'pace' ? 'Pace' : 'Spin', '', '#ffc93c', 0.9); }
 function bowlReady() {
-  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; T = 0; power = null; world.stumps.forEach(s => s.reset()); world.excite.value = 0.05; gateMesh.visible = false; gate = null; setSpot();
+  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trail.cut(); T = 0; power = null; world.stumps.forEach(s => s.reset()); world.excite.value = 0.05; gateMesh.visible = false; gate = null; setSpot();
   setField(S.ball); striker.home = { x: -0.42, z: -1.05 }; const xr = renderer.xr.isPresenting; bowler.show(!xr); const st = STYLE[S.ball + (S.round ? 'Round' : '')]; bowler.home = bowler.bowlPos(-st.time, st);
   names(); for (const f of [...fielders, umpire, striker]) goHome(f, f.role === 'field' ? 7 : 5); state = 'aim'; aimRing.visible = true; carry = null; drawScore();
   if (match.balls === 0 && !match.over.length) show(S.ball === 'pace' ? 'Pace' : 'Spin', xr ? `Hold the trigger, swing your arm over, let go. Stick aims. A swaps pace and spin.` : 'Aim with the mouse. Hold, then let go near the end of the bar.', '#ffc93c', 5);
@@ -1001,7 +1001,7 @@ function netBall() {
   else { netWait('Watch the bowler'); bowler.show(false); striker.show(false); net.send({ k: 'ready', side: off() }); }
 }
 function netWait(t) {
-  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trailPts = []; ball.visible = false; world.stumps.forEach(s => s.reset()); T = 0; state = 'wait'; swing.t = 9; aimRing.visible = false; gateMesh.visible = false; gate = null;
+  timers = []; path = plan = hitInfo = carry = delivery = D = shotPlan = null; mark.visible = false; trail.cut(); ball.visible = false; world.stumps.forEach(s => s.reset()); T = 0; state = 'wait'; swing.t = 9; aimRing.visible = false; gateMesh.visible = false; gate = null;
   names(); for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, 6); if (match.balls === 0) show(t, '', '#ffc93c', 2.5); drawScore();
 }
 function netAfterBall() { if (match.done) endInnings(); else nextBall(); }
@@ -1118,8 +1118,7 @@ function simulate(dt) {
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
   blob.visible = ball.visible; blob.position.set(ball.position.x, 0.024, ball.position.z); blob.scale.setScalar(1 + ball.position.y * 0.15);
-  if (state === 'ball' || state === 'play') { trailPts.unshift(ball.position.clone()); trailPts.length = Math.min(trailPts.length, TR); } else if (trailPts.length) trailPts.pop();
-  for (let i = 0; i < TR; i++) { const p = trailPts[i], s = p ? (1 - i / TR) * (path ? 1.3 : 0.75) : 0; trail.setMatrixAt(i, M.makeScale(s, s, s).setPosition(p || v1.set(0, -5, 0))); } trail.instanceMatrix.needsUpdate = true;
+  if (state === 'replay') trail.mesh.visible = false; else trail.follow(ball.position, ball.visible && !carry && (state === 'ball' || !!path), !path, dt);
   if (popup.visible && (popT -= dt) <= 0) popup.visible = false;
   if (fLife > 0) { fLife -= dt; for (let i = 0; i < FN * 3; i++) { if (i % 3 === 1) fv[i] -= 5 * dt; fv[i] *= 1 - 0.8 * dt; fp[i] += fv[i] * dt; } fg.attributes.position.needsUpdate = true; fire.material.opacity = Math.min(1, fLife); fire.visible = fLife > 0; }
   replay.note(dt);
