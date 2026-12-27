@@ -64,13 +64,14 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
     this.bats = []; this.on = [0, 1]; this.in(); this.in(); this.bowl = b; this.cur = 0; return this;
   }
   in() { this.bats.push({ n: this.order[this.bats.length % this.order.length], r: 0, b: 0, f: 0, s: 0, out: '', ...(this.bats.length === this.meAt ? { me: true } : {}) }); return this.bats.length - 1; }
+  catcher(i) { const a = this.field.names, B = this.bowl[this.cur].n; i %= a.length; return i === 10 ? B : a[i] === B ? a[10] : a[i]; } // who is standing where: the tenth man out there is bowling
   tally(runs, wicket, wide, how, by) {
     if (!this.bats) return; const B = this.bowl[this.cur], s = this.bats[this.on[0]];
     if (wide) { B.r++; return; }
     s.b++; s.r += runs; B.b++; B.r += runs; if (runs === 4) s.f++; if (runs === 6) s.s++;
     if (wicket) {
       if (how !== 'run out') B.w++;
-      const c = this.field.names[(by ?? 0) % this.field.names.length], text = how === 'run out' ? 'run out' : how === 'c' ? (c === B.n ? `c & b ${B.n}` : `c ${c} b ${B.n}`) : how === 'hw' ? `hit wkt b ${B.n}` : how === 'lbw' ? `lbw b ${B.n}` : `b ${B.n}`;
+      const c = this.catcher(by ?? 0), text = how === 'run out' ? 'run out' : how === 'c' ? (c === B.n ? `c & b ${B.n}` : `c ${c} b ${B.n}`) : how === 'hw' ? `hit wkt b ${B.n}` : how === 'lbw' ? `lbw b ${B.n}` : `b ${B.n}`;
       if (this.maxWickets === Infinity && this.who === 'you') s.outs = (s.outs || 0) + 1; // practice: the same batter carries on
       else { s.out = text; if (this.wickets < this.maxWickets) this.on[0] = this.in(); }
     } else if (runs % 2) this.on.reverse();

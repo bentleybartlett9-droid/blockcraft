@@ -11,20 +11,23 @@ const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
 const LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', 'squat', 'cheer', 'four', 'bat', 'stance']);
 // Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
 const GAIT = { run: 3.47 / 0.62, jog: 2.36 / 0.76, walk: 1.485 / 1.1 };
+const WAITS = new Set(['ready', 'idle', 'squat', 'stance', 'cheer', 'sad']), DIVE = 1.47, UP = 0.34; // how far over a dive goes, and how long he is in the air
 const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 // Shirt, trousers and trim are tinted through a mask, so one texture serves every team.
-function kitMaterial(t, shirt, pants, trim) {
+const PRINT = [0.34, 0.06, 0.32, 0.76]; // the part of the kit's texture that is the shirt, front and back
+function kitMaterial(t, shirt, pants, trim, print) {
   const m = new THREE.MeshLambertMaterial({ map: t.body, normalMap: t.normal, side: THREE.DoubleSide });
   m.normalScale.set(0.9, 0.9);
-  m.userData.u = { uMask: { value: t.mask }, uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uTrim: { value: new THREE.Color(trim) } };
+  m.userData.u = { uMask: { value: t.mask }, uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uTrim: { value: new THREE.Color(trim) }, uPrint: { value: print } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, m.userData.u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask;uniform vec3 uShirt,uPants,uTrim;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uPrint;uniform vec3 uShirt,uPants,uTrim;')
       .replace('#include <map_fragment>', `#include <map_fragment>
       vec3 mk=texture2D(uMask,vMapUv).rgb;
       diffuseColor.rgb*=mix(vec3(1.),uShirt,mk.r);diffuseColor.rgb*=mix(vec3(1.),uPants,mk.g);
-      diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*.8,mk.b);`);
+      diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*.8,mk.b);
+      vec2 pu=(vMapUv-vec2(${PRINT[0]},${PRINT[1]}))/vec2(${PRINT[2]},${PRINT[3]});vec4 pr=texture2D(uPrint,pu);diffuseColor.rgb=mix(diffuseColor.rgb,pr.rgb*.92,pr.a*step(0.,pu.x)*step(pu.x,1.)*step(0.,pu.y)*step(pu.y,1.));`);
   };
   return m;
 }
@@ -48,6 +51,19 @@ export class Squad {
     r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     this.blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }), 16);
     this.blobs.frustumCulled = false; this.blobs.renderOrder = 2; scene.add(this.blobs);
+    // Bits of grass and dust thrown up by skids, dives and the ball.
+    const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, 1.6, 0], 3)); tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    this.bits = new THREE.InstancedMesh(tri, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), 72); this.bits.frustumCulled = false; this.bits.visible = false; this.grit = Array.from({ length: 72 }, () => ({ t: 9 })); this.nextBit = 0; for (let i = 0; i < 72; i++) this.bits.setColorAt(i, new THREE.Color(0x4f8a35)); scene.add(this.bits);
+  }
+  turf(x, z, n, vx = 0, vz = 0, dust = false) {
+    const c = new THREE.Color(), q = () => Math.random() - 0.5;
+    for (let i = 0; i < n; i++) { const k = this.nextBit = (this.nextBit + 1) % 72; this.grit[k] = { x: x + q() * 0.4, y: 0.03, z: z + q() * 0.4, vx: vx * Math.random() + q() * 1.6, vy: 0.7 + Math.random() * (dust ? 1 : 1.9), vz: vz * Math.random() + q() * 1.6, a: Math.random() * 6, w: q() * 20, s: 0.012 + Math.random() * 0.02, t: 0 }; this.bits.setColorAt(k, c.setHSL(dust ? 0.1 : 0.27, dust ? 0.35 : 0.5, (dust ? 0.5 : 0.24) + Math.random() * 0.16)); }
+    this.bits.instanceColor.needsUpdate = true; this.bits.visible = true;
+  }
+  fly(dt) {
+    const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), Z = new THREE.Vector3(); let live = 0;
+    this.grit.forEach((b, i) => { b.t += dt; const on = b.t < 0.9; if (on) { live++; b.vy -= 7 * dt; b.x += b.vx * dt; b.z += b.vz * dt; b.y = Math.max(0.01, b.y + b.vy * dt); if (b.y <= 0.01) b.vx = b.vz = b.w = 0; b.a += b.w * dt; } const s = on ? b.s * Math.min(1, (0.9 - b.t) * 5) : 0; this.bits.setMatrixAt(i, M.compose(P.set(b.x || 0, on ? b.y : -9, b.z || 0), Q.setFromEuler(E.set(b.a || 0, b.a * 1.7 || 0, 0)), Z.setScalar(s || 1e-4))); });
+    this.bits.instanceMatrix.needsUpdate = true; this.bits.visible = live > 0;
   }
   night(on) { // floodlights throw a faint shadow four ways
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), blob = (x, y, rx, ry, rot, a) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(0,0,0,${a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); };
@@ -55,10 +71,10 @@ export class Squad {
     this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
   }
   material(kind, slot, kit) {
-    const t = this.assets.tex[FACE[kind] || kind], key = [slot === 'Kit' || slot === 'Head' || slot === 'Hair' ? FACE[kind] || kind : '', slot, slot === 'Kit' ? kit.shirt + '/' + kit.pants + '/' + kit.trim : slot === 'Cap' ? kit.cap : ''].join();
+    const t = this.assets.tex[FACE[kind] || kind], key = [slot === 'Head' || slot === 'Hair' ? FACE[kind] || kind : '', slot, slot === 'Cap' ? kit.cap : ''].join();
     if (!this.mats.has(key)) {
       const flat = c => new THREE.MeshLambertMaterial({ color: c });
-      this.mats.set(key, slot === 'Kit' ? kitMaterial(t, kit.shirt, kit.pants, kit.trim) : slot === 'Head' ? new THREE.MeshLambertMaterial({ map: t.head })
+      this.mats.set(key, slot === 'Head' ? new THREE.MeshLambertMaterial({ map: t.head })
         : slot === 'Hair' ? new THREE.MeshLambertMaterial(t.opacity ? { map: t.opacity, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : slot === 'Cap' ? new THREE.MeshLambertMaterial({ color: kit.cap, side: THREE.DoubleSide })
         : flat({ Pad: 0xf3f3ee, Strap: 0xdadad2, Glove: 0xf6f6f2, Metal: 0x9aa3ad, Grip: 0xc8323e, Willow: 0xe6cb95 }[slot] ?? 0xffffff));
     }
@@ -67,7 +83,8 @@ export class Squad {
   add(o) { const p = new Player(this, this.players.length, o); this.players.push(p); return p; }
   update(dt, time, ball) {
     const M = new THREE.Matrix4();
-    this.players.forEach((p, i) => { p.update(dt, time, ball); this.blobs.setMatrixAt(i, M.makeTranslation(p.pos.x, p.hidden ? -5 : 0.022, p.pos.z)); });
+    this.players.forEach((p, i) => { p.update(dt, time, ball); const o = p.dive ? Math.sin(p.root.rotation.x) * 0.9 : 0; this.blobs.setMatrixAt(i, M.makeTranslation(p.pos.x + (o && p.dive.x * o), p.hidden ? -5 : 0.022, p.pos.z + (o && p.dive.z * o))); });
+    if (this.bits.visible) this.fly(dt);
     this.blobs.count = this.players.length; this.blobs.instanceMatrix.needsUpdate = true;
   }
 }
@@ -77,40 +94,58 @@ export class Player {
     this.squad = squad; this.index = index; this.kind = o.kind; this.role = o.role; this.home = { x: o.x, z: o.z }; this.pos = { x: o.x, z: o.z };
     const src = squad.assets.models[o.kind]; this.root = clone(src.scene); squad.scene.add(this.root);
     this.root.scale.setScalar(0.98 + (index * 7 % 5) * 0.012);
-    this.meshes = []; this.root.traverse(n => {
+    this.joints = {}; this.meshes = []; this.root.traverse(n => {
       if (n.isMesh) { n.userData.slot = n.material.name; n.frustumCulled = true; n.castShadow = o.shadow !== false; this.meshes.push(n); if (n.isSkinnedMesh) n.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2), n.boundingSphere = n.geometry.boundingSphere; }
       if (/R_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.rHand = n;
       if (/L_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.lHand = n;
+      const j = /_(Spine|Spine2|Neck|Head)$/.exec(n.name.replace(/ /g, '_')); if (j) this.joints[j[1]] = { b: n, raw: n.quaternion.clone() };
     });
     this.mixer = new THREE.AnimationMixer(this.root); this.actions = {};
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
-    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0;
+    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0; this.tilt = 0; this.eyes = { yaw: 0, pitch: 0, bend: 0 }; this.dive = null; this.coast = null; this.focus = null; this.queue = null;
     this.rest = this.actions.bat ? 'bat' : 'idle'; this.setMode('idle'); this.now.time = index * 0.6;
   }
-  kit(k) { for (const m of this.meshes) m.material = this.squad.material(this.kind, m.userData.slot, k); }
+  kit(k) {
+    if (!this.skin) { // a shirt of their own, for the name on the back
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512; this.paper = new THREE.CanvasTexture(c); Object.assign(this.paper, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
+      this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper);
+    }
+    const u = this.skin.userData.u; u.uShirt.value.set(k.shirt); u.uPants.value.set(k.pants); u.uTrim.value.set(k.trim); this.wears = k;
+    for (const m of this.meshes) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);
+  }
+  print(name, number) { // surname and number across the back, sponsor on the front
+    const ink = this.wears.ink, key = [name, number, ink].join(); this.tag = [name, number]; if (!ink || key === this.printed) return; this.printed = key;
+    const c = this.paper.image, g = c.getContext('2d'), F = '"Arial Narrow", Arial, sans-serif', at = (u, v) => [(u - PRINT[0]) / PRINT[2] * 256, (v - PRINT[1]) / PRINT[3] * 512]; g.clearRect(0, 0, 256, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
+    g.save(); g.translate(...at(0.5, 0.345)); g.rotate(Math.PI); g.font = `700 24px ${F}`; g.fillText(name.toUpperCase(), 0, 4, 98); g.font = `900 84px ${F}`; g.fillText(String(number), 0, 62); g.restore();
+    if (this.wears.sponsor) { g.save(); g.translate(...at(0.5, 0.595)); g.font = `italic 900 25px ${F}`; g.fillText(this.wears.sponsor, 0, 0, 120); g.restore(); }
+    this.paper.needsUpdate = true;
+  }
   play(name, fade = 0.18, rate = 1) {
     const a = this.actions[name] || this.actions[this.rest]; a.timeScale = rate;
     if (a === this.now) return; a.reset().setEffectiveWeight(1).setEffectiveTimeScale(rate).play(); a.timeScale = rate;
     if (this.now) this.now.crossFadeTo(a, fade, false); this.now = a;
   }
   setMode(m, ball) {
+    if (this.dive) { if (m !== 'catch') this.queue = m; return; } // get up first
+    if (this.target && WAITS.has(m)) { this.target.then = m; return; } // finish the run before standing still, or he would skate
     if (this.mode === m && m !== 'catch') return; this.mode = m; this.modeT = 0;
     if (m === 'catch') { const h = ball?.y ?? 1; this.play(h > 1.45 ? 'high' : h > 0.55 ? 'mid' : 'low', 0.1); }
     else if (m === 'ready') this.play(this.actions.ready ? 'ready' : 'idle', 0.3);
     else if (m !== 'run' && m !== 'bowl') this.play(m === 'idle' ? this.rest : m, m === 'throw' ? 0.08 : 0.25);
+    if (m === 'cheer') { this.now.time = this.index * 0.37 % this.now.getClip().duration; this.now.timeScale = 0.9 + this.index * 7 % 5 * 0.06; } // not all in step
   }
-  runTo(x, z, speed, then = 'idle') {
+  runTo(x, z, speed, then = 'idle', quick = false) { // quick: hardly slows down at the end, for turning straight round
     // Get up to speed and slow down like a person, but still arrive exactly when asked.
-    const d = Math.hypot(x - this.pos.x, z - this.pos.z), T = d / Math.max(0.1, speed), v0 = Math.min(this.vel, speed * 1.2), a = Math.min(0.5, T * 0.35), b = then === 'catch' ? 0 : Math.min(0.5, T * 0.3);
+    const d = Math.hypot(x - this.pos.x, z - this.pos.z), T = d / Math.max(0.1, speed), v0 = Math.min(this.vel, speed * 1.2), a = Math.min(quick ? 0.35 : 0.5, T * 0.35), b = then === 'catch' || then === 'dive' ? 0 : quick ? 0.12 : Math.min(0.5, T * 0.3);
     this.trip = { x0: this.pos.x, z0: this.pos.z, d, T, v0, a, b, v: Math.max(0.05, (d - v0 * a / 2) / Math.max(0.05, T - a / 2 - b / 2)), t: 0 };
-    this.target = { x, z, then }; this.speed = speed; this.mode = 'run'; this.modeT = 0; this.stride(this.trip.v);
+    this.target = { x, z, then }; this.focus = this.dive = this.coast = this.queue = null; this.speed = speed; this.mode = 'run'; this.modeT = 0; this.stride(this.trip.v);
   }
   stride(v) { // the gait for this speed, carrying on from the same foot
     const g = v > 4.4 ? 'run' : v > 1.9 ? 'jog' : 'walk', was = this.now, k = was && was !== this.actions[g] && GAIT[was.getClip().name] ? was.time / was.getClip().duration : null;
     this.play(g, 0.22, 1); if (k !== null && this.now !== was) this.now.time = k * this.now.getClip().duration;
   }
   bowl(t, style) { // t: seconds from release, negative before it
-    if (this.mode !== 'bowl') { this.mode = 'bowl'; this.play(style.clip, 0.12, 0); } this.bt = t; this.style = style; this.target = null;
+    if (this.mode !== 'bowl') { this.mode = 'bowl'; this.play(style.clip, 0.12, 0); this.dive = this.coast = null; } this.bt = t; this.style = style; this.target = null;
   }
   bowlPos(t, st) {
     const T = st.time, v = st.v; let z;
@@ -124,28 +159,59 @@ export class Player {
     for (const k in this.actions) if (this.actions[k] !== this.now) this.actions[k].stop(); this.now.stopFading().setEffectiveWeight(1);
   }
   update(dt, time, ball) {
-    this.modeT += dt; let turn = null;
+    this.modeT += dt; let turn = null, pitch = 0, lift = 0; const v0 = this.vel;
     if (this.mode === 'bowl') {
       const q = this.bowlPos(this.bt, this.style); this.pos.x = q.x; this.pos.z = q.z; this.heading = 0; const c = this.now.getClip().duration;
       this.now.paused = false; this.now.enabled = true; this.now.setEffectiveTimeScale(0); this.now.time = Math.min(c - 0.001, Math.max(0, this.bt + this.style.time));
     } else if (this.target) {
       const q = this.trip, dx = this.target.x - q.x0, dz = this.target.z - q.z0; q.t += dt;
-      if (q.t >= q.T || q.d < 0.01) { this.pos.x = this.target.x; this.pos.z = this.target.z; this.vel = q.b ? 0 : q.v; const then = this.target.then; this.target = null; this.setMode(then, ball); }
-      else {
+      if (this.target.then === 'dive' && q.T - q.t < UP) { // take off, arms out in front
+        if (!this.dive) { this.dive = { x: dx / q.d, z: dz / q.d, v: q.v }; this.play('high', 0.14, 0.5); this.now.time = 0.14; }
+        const u = Math.min(1, 1 - (q.T - q.t) / UP); pitch = DIVE * u * (2 - u); lift = 0.1 * u + 0.5 * u * (1 - u);
+      }
+      if (q.t >= q.T || q.d < 0.01) {
+        this.pos.x = this.target.x; this.pos.z = this.target.z; this.vel = q.b ? 0 : q.v; const then = this.target.then; this.target = null;
+        if (then === 'dive') { this.mode = 'dive'; this.modeT = 0; this.now.timeScale = 0; this.squad.turf?.(this.pos.x + this.dive.x * 1.2, this.pos.z + this.dive.z * 1.2, 26, this.dive.x * 3, this.dive.z * 3); }
+        else { if (then === 'catch' && this.role === 'field' && q.v > 2.5) { this.coast = { x: dx / q.d * q.v, z: dz / q.d * q.v }; this.squad.turf?.(this.pos.x, this.pos.z, 9, dx / q.d * 2, dz / q.d * 2); } this.setMode(then, ball); }
+      } else {
         const t = q.t, e = q.T - q.b, s = t < q.a ? q.v0 * t + (q.v - q.v0) * t * t / (2 * q.a) : t < e ? (q.v0 + q.v) * q.a / 2 + q.v * (t - q.a) : q.d - q.v * (q.T - t) ** 2 / (2 * q.b);
         this.vel = t < q.a ? q.v0 + (q.v - q.v0) * t / q.a : t < e ? q.v : q.v * (q.T - t) / q.b; const k = Math.min(1, Math.max(0, s / q.d)); this.pos.x = q.x0 + dx * k; this.pos.z = q.z0 + dz * k;
         const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.x)); if (!this.target.slide) turn = Math.atan2(dx, dz);
       }
+    } else if (this.dive) { // along the grass on his front, then back up on to his feet
+      const d = this.dive, t = this.modeT, u = smooth((t - 0.5) / 0.6), v = t < 0.5 ? d.v * 0.55 * Math.exp(-t / 0.16) : 1.5 * Math.sin(Math.PI * Math.min(1, (t - 0.5) / 0.6));
+      this.pos.x += d.x * v * dt; this.pos.z += d.z * v * dt; this.vel = 0; pitch = DIVE * (1 - u); lift = 0.1 * (1 - u);
+      if (t > 0.5 && !d.up) { d.up = true; this.play('low', 0.3, 0.75); this.now.time = 0.18; }
+      if (t > 1.12) { this.dive = null; this.mode = 'catch'; this.modeT = 0; if (this.queue) { const m = this.queue; this.queue = null; this.setMode(m, ball); } }
     } else {
-      this.vel = 0; const f = this.face || ball; if (f) turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z);
+      const c = this.coast; this.vel = 0;
+      if (c) { const k = Math.exp(-dt / 0.17); this.pos.x += c.x * dt; this.pos.z += c.z * dt; c.x *= k; c.z *= k; this.vel = Math.hypot(c.x, c.z); if (this.vel < 0.7) this.coast = null; } // feet out in front, skidding to a stop
+      const f = this.focus || this.face || ball; if (f && !this.coast) turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z);
       if (this.mode === 'throw' && this.modeT > 0.95) this.setMode('idle');
     }
     const was = this.heading;
     if (turn !== null) { let d = (turn - this.heading) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.heading += d * Math.min(1, dt * 9); }
-    this.root.position.set(this.pos.x, 0, this.pos.z); this.root.rotation.y = this.heading;
-    if (dt > 0) { const bank = Math.max(-0.22, Math.min(0.22, -(this.heading - was) / dt * this.vel * 0.035)); this.lean += (bank - this.lean) * Math.min(1, dt * 8); this.root.rotation.order = 'YXZ'; this.root.rotation.z = this.lean; } // lean into a turn
+    if (dt > 0) { // lean into a turn, forward to get going and back to stop
+      const bank = Math.max(-0.22, Math.min(0.22, -(this.heading - was) / dt * this.vel * 0.035)), acc = this.coast ? -14 : (this.vel - v0) / dt, up = this.mode === 'bowl' || this.dive ? 0 : Math.max(-0.2, Math.min(0.2, acc * 0.018)) + Math.max(0, this.vel - 3) * 0.012;
+      this.lean += (bank - this.lean) * Math.min(1, dt * 8); this.tilt += (up - this.tilt) * Math.min(1, dt * 9); if (this.mode === 'bowl') this.tilt = 0;
+    }
+    this.root.position.set(this.pos.x, lift, this.pos.z); this.root.rotation.order = 'YXZ'; this.root.rotation.set(this.tilt + pitch, this.heading, this.lean);
     // Men out in the deep, standing about, only need a few updates a second.
-    this.lag += dt; const far = Math.hypot(this.pos.x, this.pos.z) > 24, every = !far ? 0 : this.mode === 'idle' || this.mode === 'ready' ? 0.07 : 0.026;
-    if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; }
+    this.lag += dt; const far = Math.hypot(this.pos.x, this.pos.z) > 24, every = far && (this.mode === 'idle' || this.mode === 'ready') ? 0.07 : 0;
+    for (const k in this.joints) this.joints[k].b.quaternion.copy(this.joints[k].raw);
+    if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; for (const k in this.joints) this.joints[k].raw.copy(this.joints[k].b.quaternion); }
+    this.watch(dt, this.focus && { x: this.focus.x, y: 1.6, z: this.focus.z } || ball);
+  }
+  // Eyes on the ball: the chest, neck and head share the turn. Runners bend forward at the waist as well.
+  watch(dt, at) {
+    const e = this.eyes, J = this.joints; if (this.mode === 'bowl' || this.dive || !J.Head) { e.yaw = e.pitch = e.bend = 0; return; }
+    let yaw = 0, pitch = 0; if (at) { const dx = at.x - this.pos.x, dz = at.z - this.pos.z, d = Math.hypot(dx, dz); yaw = (Math.atan2(dx, dz) - this.heading) % (Math.PI * 2); if (yaw > Math.PI) yaw -= Math.PI * 2; if (yaw < -Math.PI) yaw += Math.PI * 2; const far = Math.abs(yaw) > 2.5 ? 0 : 1; yaw = far * Math.max(-1.25, Math.min(1.25, yaw)); pitch = far * Math.max(-0.7, Math.min(0.75, Math.atan2(at.y - 1.6, Math.max(0.6, d)))); if (d < 0.9) yaw = 0; }
+    const k = Math.min(1, dt * 7); e.yaw += (yaw - e.yaw) * k; e.pitch += (pitch - e.pitch) * k; e.bend += ((this.target ? Math.max(0, Math.min(0.2, (this.vel - 2.5) * 0.055)) : 0) - e.bend) * k;
+    const turnBy = (j, y, p) => { // turn a joint by world angles: left or right, then up or down along the way it faces
+      if (!j || Math.abs(y) + Math.abs(p) < 0.004) return; W.identity(); for (let n = j.b.parent; n; n = n.parent) W.premultiply(n.quaternion);
+      const h = this.heading + e.yaw * 0.6; R1.setFromAxisAngle(AX.set(-Math.cos(h), 0, Math.sin(h)), p); R2.setFromAxisAngle(AX.set(0, 1, 0), y); R1.multiply(R2); j.b.quaternion.premultiply(W).premultiply(R1).premultiply(W.invert());
+    };
+    turnBy(J.Spine, 0, -e.bend); turnBy(J.Spine2, e.yaw * 0.22, -e.bend * 0.3); turnBy(J.Neck, e.yaw * 0.3, e.pitch * 0.35 + e.bend * 0.6); turnBy(J.Head, e.yaw * 0.4, e.pitch * 0.5 + e.bend * 0.7 + Math.max(0, this.tilt));
   }
 }
+const W = new THREE.Quaternion(), R1 = new THREE.Quaternion(), R2 = new THREE.Quaternion(), AX = new THREE.Vector3();
