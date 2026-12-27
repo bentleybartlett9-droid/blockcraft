@@ -24,6 +24,7 @@ export const MODES = {
   spinweb: { name: 'Spin trial', blurb: 'A dusty pitch and big turn. 18 balls, three wickets.', solo: true, balls: 18, wickets: 3, day: true, white: true, face: 'spin' },
   nets: { name: 'Batting nets', blurb: 'Bat for as long as you like.', solo: true, balls: Infinity, day: true },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
+  daily: { name: 'Daily 12', blurb: 'The same 12 balls for everyone today.', solo: true, balls: 12, hidden: true },
   campaign: { name: 'Campaign', blurb: 'From the backyard to the final.', solo: true, balls: 12, wickets: 3, chase: true, hidden: true },
   team: { name: 'Bat together', blurb: 'You and a friend chase a total together.', solo: true, balls: 30, wickets: 5, chase: true, hidden: true },
   bowlnets: { name: 'Bowling nets', blurb: 'Bowl for as long as you like.', solo: true, balls: Infinity, day: true, bowl: true, rpb: 1 },
@@ -258,6 +259,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (m === 'rearguard') { const ok = n.balls >= n.maxBalls && n.wickets < n.maxWickets; return { title: ok ? 'Test saved!' : 'All out. Test lost', sub: `You lasted ${n.balls} of ${n.maxBalls} balls. ${sub}`, win: ok, end: true }; }
     if (this.f.chase) { const d = n.target - 1 - n.runs; return { title: n.won ? this.pair ? 'You chased it down together!' : 'You won the chase!' : d === 0 ? 'It is a tie' : `Lost by ${d} run${d === 1 ? '' : 's'}`, sub: `${n.runs}/${n.wickets}. ${sub}`, win: n.won, end: true, score: n.runs }; }
     if (m === 'defend') { const d = n.target - 1 - n.runs; return { title: n.won ? 'They got home' : d === 0 ? 'It is a tie' : `You won by ${d} run${d === 1 ? '' : 's'}!`, sub: `They made ${n.runs}/${n.wickets}. They needed ${n.target}.`, win: !n.won && d > 0, end: true }; }
+    if (m === 'daily') { const s = Math.max(0, n.runs - 5 * n.wickets); return { title: `${s} point${s === 1 ? '' : 's'}`, sub: `${n.runs} run${n.runs === 1 ? '' : 's'}${n.wickets ? `, less ${n.wickets * 5} for getting out ${n.wickets === 1 ? 'once' : n.wickets === 2 ? 'twice' : n.wickets + ' times'}` : ' and never out'}.`, end: true, score: s }; }
     if (m === 'zones') return { title: `${n.runs} points`, sub: `${n.hits || 0} of ${n.balls} balls in the box.`, end: true, score: n.runs };
     if (this.f.bowl) return { title: `${n.wickets} wicket${n.wickets === 1 ? '' : 's'}`, sub: `${n.balls} balls, ${n.runs} runs.`, end: true, score: n.wickets };
     if (m === 'targets') return { title: `${n.runs} points`, sub: `${n.hits || 0} gates from ${n.balls} balls.`, end: true, score: n.runs };
@@ -358,4 +360,24 @@ export function stageResult(c, game, result) { // keep the stars, open the next 
   const n = game.innings, s = starsFor(n), i = game.stage, was = c.stars[i] || 0, next = CAMPAIGN[i + 1], opens = n.won && next && c.open <= i + 1; if (s > was) c.stars[i] = s; if (opens) c.open = i + 2;
   result.stars = s; result.next = n.won && next ? i + 1 : null;
   result.lines = [`${n.won ? '\u2713' : '\u2717'} Win the match`, `${s && n.wickets <= 1 ? '\u2713' : '\u2717'} Lose no more than one wicket`, `${s && n.maxBalls - n.balls >= 6 ? '\u2713' : '\u2717'} Win with an over to spare`]; if (opens) result.lines.push(LOCKED.includes(next.ground) ? 'You have opened the next match, and a new ground for every game.' : 'You have opened the next match.'); if (n.won && !next) { result.title = 'You won the campaign!'; result.lines.push('From the backyard to the final. What an innings.'); }
+}
+
+// ---------- the daily challenge: the same 12 balls for everyone, and a code to compare scores with ----------
+export const today = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+export function seeded(seed, fn) { // run fn with chance that always falls the same way for the same seed
+  const old = Math.random; let a = Math.imul(seed + 1, 2654435761) >>> 0; Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  try { return fn(); } finally { Math.random = old; }
+}
+const PLACES = ['mcg', 'yard', 'scg', 'orroroo', 'perth', 'village', 'lords', 'gabba', 'brokenhill', 'eden', 'adelaide', 'hobart', 'arena'];
+export const dailyPlan = day => seeded(day * 97, () => ({ ground: PLACES[(day * 5) % PLACES.length], light: Math.random() < 0.6, types: mixAttack() }));
+export function dailyGame(day) { const p = dailyPlan(day); return new Game('daily', 'club', 'all', 'bat', { dayNo: day, types: p.types, ground: p.ground, f: { ...MODES.daily, day: p.light } }); }
+const two = n => String(n).padStart(2, '0'), check = (day, score) => (day * 7919 + score * 613 + 4271) % 97;
+export const dailyCode = (day, score) => two(day % 90 + 10) + two(score) + two(check(day, score));
+export function readCode(code, day) { // what a friend's code says: their score, or why it cannot be used
+  if (!/^\d{6}$/.test(code)) return { bad: 'That code is not finished.' }; const d = +code.slice(0, 2), s = +code.slice(2, 4), c = +code.slice(4);
+  if (d === day % 90 + 10) return c === check(day, s) ? { score: s } : { bad: 'That code is not right. Check the numbers.' };
+  for (let k = 1; k < 30; k++) for (const q of [day - k, day + k]) if (d === q % 90 + 10 && c === check(q, s)) return { bad: 'That code is from a different day.' }; return { bad: 'That code is not right. Check the numbers.' };
+}
+export function dailyDone(was, day, score) { // your first go each day is the one that counts
+  if (was?.day === day) return was; return { day, score, streak: was?.day === day - 1 ? was.streak + 1 : 1, best: Math.max(score, was?.best || 0) };
 }
