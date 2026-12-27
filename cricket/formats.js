@@ -24,6 +24,7 @@ export const MODES = {
   spinweb: { name: 'Spin trial', blurb: 'A dusty pitch and big turn. 18 balls, three wickets.', solo: true, balls: 18, wickets: 3, day: true, white: true, face: 'spin' },
   nets: { name: 'Batting nets', blurb: 'Bat for as long as you like.', solo: true, balls: Infinity, day: true },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
+  campaign: { name: 'Campaign', blurb: 'From the backyard to the final.', solo: true, balls: 12, wickets: 3, chase: true, hidden: true },
   team: { name: 'Bat together', blurb: 'You and a friend chase a total together.', solo: true, balls: 30, wickets: 5, chase: true, hidden: true },
   bowlnets: { name: 'Bowling nets', blurb: 'Bowl for as long as you like.', solo: true, balls: Infinity, day: true, bowl: true, rpb: 1 },
   zones: { name: 'Hit the spot', blurb: 'Land 12 balls in the glowing box. Hit the stumps for more.', solo: true, balls: 12, day: true, bowl: true, rpb: 1 },
@@ -266,7 +267,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
 
 // ---------- career: one batter's life in cricket ----------
 export const TIERS = ['Village club', 'State side', 'National team'];
-const SEASON = [['t10', 't20', 't10', 't20', 'odi'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']], VENUES = [['village', 'orroroo', 'brokenhill', 'adelaide', 'arena'], ['gabba', 'adelaide', 'scg', 'arena', 'mcg'], ['mcg', 'adelaide', 'scg', 'gabba', 'mcg']];
+const SEASON = [['t10', 't20', 't10', 't20', 'odi'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']], VENUES = [['village', 'orroroo', 'brokenhill', 'adelaide', 'arena'], ['gabba', 'adelaide', 'scg', 'hobart', 'mcg'], ['perth', 'lords', 'eden', 'gabba', 'mcg']];
 const PAR = { t10: 16, t20: 24, odi: 36, test: 62 }, ORDER = [1.15, 1.15, 1.05, 0.9, 0.75]; // a fair match in runs, and less is asked further down
 export const FIRST_POS = 2, LAST_POS = ORDER.length - 1;
 export function newCareer() {
@@ -328,4 +329,33 @@ export function careerResult(c, game) { // returns lines to add to the result sc
 }
 export function sitOut(c, foe, name) { // dropped: the side plays without you
   const won = Math.random() < 0.5; c.log = [`Dropped. The side ${won ? 'beat' : 'lost to'} ${foe}, ${name}`, ...c.log].slice(0, 4); c.dropped = false; c.form = Math.max(c.form, 40); turnPage(c, []); return won;
+}
+
+// ---------- the campaign: one chase at every ground, from the backyard to the final ----------
+// k: how steep the chase is. up: levels above the difficulty you picked. types: the bowling you meet there.
+export const CAMPAIGN = [
+  { ground: 'yard', foe: 'Next door', overs: 2, wickets: 3, k: 0.8, up: 0, day: true, types: ['medium', 'off', 'medium', 'leg', 'flight'], line: 'Beat the neighbours. A soft ball, five fielders, and the hose is the boundary.' },
+  { ground: 'village', foe: 'The Village XI', overs: 3, wickets: 4, k: 0.8, up: 0, day: true, white: true, types: ['medium', 'off', 'swing', 'leg', 'seam'], line: 'Your first real match, on a slow and bumpy pitch.' },
+  { ground: 'orroroo', foe: 'Orroroo', overs: 3, wickets: 4, k: 0.85, up: 0, day: true, types: ['off', 'leg', 'medium', 'finger', 'flight'], line: 'Dry and dusty. Watch for the spinners.' },
+  { ground: 'brokenhill', foe: 'Silver City', overs: 3, wickets: 4, k: 0.9, up: 0, day: true, types: ['fast', 'medium', 'fast', 'cutter', 'off'], line: 'Baked hard, and their quicks love it.' },
+  { ground: 'hobart', foe: 'Hobart', overs: 4, wickets: 5, k: 0.85, up: 1, day: true, types: ['swing', 'seam', 'leftswing', 'medium', 'off'], line: 'Your first big ground. The ball swings and seams.' },
+  { ground: 'adelaide', foe: 'Adelaide', overs: 4, wickets: 5, k: 0.9, up: 1, types: ['swing', 'fast', 'leftswing', 'leg', 'cutter'], line: 'Under lights, with the new ball moving.' },
+  { ground: 'scg', foe: 'Sydney', overs: 4, wickets: 5, k: 0.95, up: 1, types: ['leg', 'off', 'leftwrist', 'medium', 'mystery'], line: 'It turns, and turns a long way.' },
+  { ground: 'gabba', foe: 'Brisbane', overs: 4, wickets: 5, k: 1, up: 1, day: true, types: ['fast', 'leftfast', 'seam', 'fast', 'off'], line: 'Quick, with extra bounce, in front of a full house.' },
+  { ground: 'perth', foe: 'Perth', overs: 5, wickets: 5, k: 0.95, up: 1, types: ['express', 'fast', 'leftfast', 'quick', 'seam'], line: 'The fastest pitch of them all.' },
+  { ground: 'eden', foe: 'Kolkata', overs: 5, wickets: 5, k: 0.9, up: 2, types: ['mystery', 'darts', 'off', 'leftwrist', 'fast'], line: 'Big turn, and the loudest crowd in the world.' },
+  { ground: 'lords', foe: 'London', overs: 5, wickets: 5, k: 0.95, up: 2, day: true, types: ['swing', 'seam', 'leftswing', 'cutter', 'flight'], line: 'Swing all day in front of the old pavilion.' },
+  { ground: 'mcg', foe: 'Melbourne', overs: 5, wickets: 5, k: 1.05, up: 2, types: ['express', 'swing', 'leg', 'leftfast', 'death'], line: 'The final. Everyone is watching.' },
+];
+export const LOCKED = ['hobart', 'perth', 'eden', 'lords']; // these open for every game once the campaign gets you there
+export const isOpen = (id, c) => !LOCKED.includes(id) || CAMPAIGN.findIndex(s => s.ground === id) < (c?.open || 1);
+export function stage(i, level) { // a match of the campaign, ready to play
+  const s = CAMPAIGN[i], L = Object.keys(LEVELS), at = L.indexOf(level), lv = L[Math.min(level === 'insane' ? 4 : 3, at + s.up)], target = Math.round(s.overs * LEVELS[lv].rpo * s.k * rnd(0.95, 1.05)) + 1;
+  return new Game('campaign', lv, 'all', 'bat', { stage: i, foe: s.foe, goal: target, types: s.types, ground: s.ground, f: { ...MODES.campaign, balls: s.overs * 6, wickets: s.wickets, day: !!s.day, white: !!s.white } });
+}
+export const starsFor = n => n.won ? 1 + (n.wickets <= 1) + (n.maxBalls - n.balls >= 6) : 0; // win; lose no more than one wicket; win with an over left
+export function stageResult(c, game, result) { // keep the stars, open the next ground, and say so
+  const n = game.innings, s = starsFor(n), i = game.stage, was = c.stars[i] || 0, next = CAMPAIGN[i + 1], opens = n.won && next && c.open <= i + 1; if (s > was) c.stars[i] = s; if (opens) c.open = i + 2;
+  result.stars = s; result.next = n.won && next ? i + 1 : null;
+  result.lines = [`${n.won ? '\u2713' : '\u2717'} Win the match`, `${s && n.wickets <= 1 ? '\u2713' : '\u2717'} Lose no more than one wicket`, `${s && n.maxBalls - n.balls >= 6 ? '\u2713' : '\u2717'} Win with an over to spare`]; if (opens) result.lines.push(LOCKED.includes(next.ground) ? 'You have opened the next match, and a new ground for every game.' : 'You have opened the next match.'); if (n.won && !next) { result.title = 'You won the campaign!'; result.lines.push('From the backyard to the final. What an innings.'); }
 }

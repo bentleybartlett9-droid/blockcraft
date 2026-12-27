@@ -2,6 +2,7 @@
 // Angles are as in grounds.js: 180 is behind the bowler, and bigger numbers are further to the batter's left.
 import * as THREE from 'three';
 import { RAD, rnd, pick, box, tube, slab, noise, kit } from './outback.js';
+import { backyard } from './backyard.js';
 const C = c => new THREE.Color(c), mixed = (a, b, t) => a.clone().lerp(b, Math.min(1, Math.max(0, t))), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const RINGS = [67.7, 68.6, 69.6, 70.8, 72.3, 74.2, 76.6, 79.6, 83, 87, 92, 98, 106, 118, 136, 160, 200, 260, 345];
 // Sightscreens on wheels, one at each end.
@@ -70,6 +71,7 @@ function clubrooms(K, seat, sign) {
 }
 
 export const COUNTRY = {
+  yard: backyard,
   // ---------- Orroroo Oval ----------
   // The little cream and maroon stand, red brick clubrooms beside it, iron sheds, two dugouts, and the grain silos over the gum trees.
   orroroo(tools) {

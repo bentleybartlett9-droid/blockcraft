@@ -1,6 +1,6 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}; let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed;
-let ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus;
+let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -63,7 +63,7 @@ export const sfx = {
   // Ball on bat. The harder and truer you hit it the bigger the crack; the toe and the shoulder thud; an edge snicks. Every bat has its own voice.
   bat(q, speed, edge = false, kind = {}) {
     if (!ctx) return; const w = kind.weight || 1, v = Math.min(1, 0.42 + speed / 30), b = 410 / Math.sqrt(w), real = rec.hits && table.bat, t = ctx.currentTime, sweet = q > 0.55;
-    stands.gain.cancelScheduledValues(t); stands.gain.setTargetAtTime(0.3, t, 0.01); stands.gain.setTargetAtTime(1, t + 0.22, 0.25); bus = middle;
+    stands.gain.cancelScheduledValues(t); stands.gain.setTargetAtTime(0.3 * small, t, 0.01); stands.gain.setTargetAtTime(small, t + 0.22, 0.25); bus = middle;
     if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
     else if (sweet) {
       const big = Math.max(0, (q - 0.55) / 0.45) * v; if (real) play('bat', v * 1.5, 1.05 / Math.sqrt(w), 0.5 + big * 0.5); burst(3600, 0.6, 0.012, v * (real ? 0.55 : 1.3), 'highpass', 0, 0.9); burst(1650, 1, 0.034, v * (real ? 0.4 : 0.9), 'bandpass', 0, 0.8);
@@ -88,6 +88,7 @@ export const sfx = {
     if (!ctx) return; const t = ctx.currentTime, g = crowd.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.05 + level * 0.5, t, 0.16); g.setTargetAtTime(0.05, t + dur, 1.3);
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
   },
+  size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },

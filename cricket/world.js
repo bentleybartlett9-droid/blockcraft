@@ -47,21 +47,21 @@ export function buildWorld(scene, renderer) {
   blades.wrapS = blades.wrapT = THREE.RepeatWrapping; blades.anisotropy = 8;
   const macro = tex(256, 256, (g, w) => { const d = g.createImageData(w, w), n = Array.from({ length: 5 }, (_, o) => { const s = 4 << o; return { s, v: Float32Array.from({ length: s * s }, Math.random) }; }); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let t = 0, a = 0.5; for (const { s, v } of n) { const fx = x / w * s, fy = y / w * s, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, q = fy - j, U = u * u * (3 - 2 * u), Q = q * q * (3 - 2 * q), V = (a, b) => v[(b % s) * s + a % s]; t += a * ((V(i, j) * (1 - U) + V(i + 1, j) * U) * (1 - Q) + (V(i, j + 1) * (1 - U) + V(i + 1, j + 1) * U) * Q); a *= 0.5; } const k = (y * w + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = t * 255; d.data[k + 3] = 255; } g.putImageData(d, 0, 0); });
   macro.wrapS = macro.wrapT = THREE.RepeatWrapping; macro.colorSpace = THREE.NoColorSpace;
-  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, dryU = { value: 0 }, sizeU = { value: 200 }, gm = lam(0xffffff, { map: blades });
+  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, dryU = { value: 0 }, sizeU = { value: 200 }, usedU = { value: 1 }, gm = lam(0xffffff, { map: blades });
   gm.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU, uDry: dryU, uSize: sizeU });
+    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU, uDry: dryU, uSize: sizeU, uUsed: usedU });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;uniform float uDry,uSize;').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;uniform float uDry,uSize,uUsed;').replace('#include <map_fragment>', `
       vec2 g=vG.xz;vec3 n1=texture2D(map,g*.72).rgb,n2=texture2D(map,mat2(.8,.6,-.6,.8)*g*.33+.31).rgb;float m1=texture2D(uMac,g*.021).r,m2=texture2D(uMac,g*.13+.4).r,m3=texture2D(uMac,g*.55).r;
       vec3 turf=mix(n1,n2,.4)*(.66+.34*m1+.28*m2+.24*m3)*vec3(1.22,.98,.86)*1.24;turf=mix(vec3(dot(turf,vec3(.3,.6,.1))),turf,.74)*vec3(1.06,1.,.92);
       vec2 vd=normalize(cameraPosition.xz-g+vec2(.001));vec2 w=(g+vec2(0.,10.))*.698+(m2-.5)*.22+(m3-.5)*.12,aw=fwidth(w)+.05,st=(smoothstep(-aw,aw,sin(w))*2.-1.)*uMow;
       turf*=1.+st.x*(.07+.12*vd.y)+st.y*(.06+.10*vd.x);turf=mix(turf,turf*vec3(1.16,1.05,.72),smoothstep(.52,.75,m1)*.4);
       if(uDry>.0){float pt=m1*.55+m2*.45;turf=mix(turf,turf*vec3(1.42,1.06,.55),clamp(uDry*(.35+.75*smoothstep(.42,.66,pt)),0.,1.));turf=mix(turf,vec3(.37,.255,.14)*(.65+.7*m3),uDry*.8*smoothstep(.54,.70,pt+(m3-.5)*.16));}
-      float sq=smoothstep(12.5,11.,abs(g.x))*smoothstep(13.2,12.,abs(g.y+10.06));turf=mix(turf,turf*vec3(1.17,1.1,.9),sq*.6);
+      float sq=uUsed*smoothstep(12.5,11.,abs(g.x))*smoothstep(13.2,12.,abs(g.y+10.06));turf=mix(turf,turf*vec3(1.17,1.1,.9),sq*.6);
       float strip=smoothstep(.03,.0,abs(fract(g.x/3.06+.5)-.5)-.47);turf*=1.-sq*(1.-strip)*.12;
       // the rest of the square: strips used earlier in the summer, bare at the ends where the bowlers land
       float id=floor(g.x/3.06+.5),hw=fract(sin(id*12.7+3.1)*437.5),al=abs(g.y+10.06),used=step(.5,abs(id))*step(abs(id),3.5)*sq*(abs(id)<1.5?.45:1.)*step(.38,hw)*smoothstep(.0,.05,.5-abs(fract(g.x/3.06+.5)-.5))*smoothstep(11.6,11.2,al)*(.10+.9*smoothstep(10.9,9.2,al)*smoothstep(5.4,8.4,al))*(.2+1.3*m3);
-      turf=mix(turf,vec3(.42,.32,.16)*(.75+.5*m3),clamp(used*hw,0.,.75));
+      turf=mix(turf,vec3(.42,.32,.16)*(.75+.5*m3),clamp(used*hw,0.,.75)*uUsed);
       // run-ups, worn from hours of bowling
       float ru=smoothstep(1.,.25,abs(abs(g.x)-.75))*smoothstep(11.4,12.4,al)*smoothstep(25.,15.,al)*(.4+m3);turf=mix(turf,vec3(.36,.29,.14),clamp(ru*.3,0.,.4));
       float shade=texture2D(uSh,(g-vec2(0.,${FIELD.cz.toFixed(3)}))/uSize+.5).r;turf*=mix(vec3(1.),mix(vec3(.36,.43,.52),vec3(1.06,1.03,.96),shade),uDay);
@@ -115,15 +115,15 @@ export function buildWorld(scene, renderer) {
   
   const dots = [], IN = 27.43, arc = Math.PI * IN, round = 2 * (arc + PITCH); // 30 yards from each middle stump, joined by straight lines: a disc every five yards
   for (let i = 0; i < 46; i++) { let q = i / 46 * round, x, z; if (q < arc) { x = Math.cos(q / IN) * IN; z = Math.sin(q / IN) * IN; } else if ((q -= arc) < PITCH) { x = -IN; z = -q; } else if ((q -= PITCH) < arc) { x = -Math.cos(q / IN) * IN; z = -PITCH - Math.sin(q / IN) * IN; } else { x = IN; z = -PITCH + q - arc; } const d = new THREE.CircleGeometry(0.11, 10); d.rotateX(-Math.PI / 2); dots.push(at(d, x, 0.02, z)); }
-  scene.add(new THREE.Mesh(mergeGeometries(dots), new THREE.MeshBasicMaterial({ color: 0xffffff })));
+  const circle = new THREE.Mesh(mergeGeometries(dots), new THREE.MeshBasicMaterial({ color: 0xffffff })); scene.add(circle);
 
   const stadium = new THREE.Group(); stadium.position.z = FIELD.cz; scene.add(stadium);
   const ads = tex(2048, 128, () => {}), paintAds = ([a, b, f], rope) => { const g = ads.userData.g; if (rope) { g.fillStyle = '#ece8dc'; g.fillRect(0, 0, 2048, 128); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < 0.6 ? '110,96,70' : '90,110,50'},${Math.random() * 0.12})`; g.fillRect(Math.random() * 2048, Math.random() * 128, 2 + Math.random() * 14, 1 + Math.random() * 4); } for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(70,60,44,.55)'; g.fillRect(i * 128, 0, 3, 128); g.fillStyle = i % 4 ? 'rgba(0,0,0,0)' : '#8c2f34'; g.fillRect(i * 128 + 3, 0, 40, 128); } } else ['MIDDLE STUMP', 'HOWZAT COLA', 'MIDDLE STUMP', 'GOOGLY BANK'].forEach((t, i) => { const q = g.createLinearGradient(i * 512, 0, i * 512 + 512, 128); q.addColorStop(0, i % 2 ? b : a); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(i * 512, 0, 512, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(i * 512 + 40, 128); g.lineTo(i * 512 + 120, 0); g.lineTo(i * 512 + 170, 0); g.lineTo(i * 512 + 90, 128); g.fill(); g.fillStyle = f; g.font = '900 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, i * 512 + 270, 67, 420); }); ads.needsUpdate = true; if (cushion) cushion.needsUpdate = true; };
-  let cushion = null;
+  let cushion = null, rope = null;
   ads.wrapS = THREE.RepeatWrapping; ads.repeat.x = -9;
   const ad = new THREE.Mesh(new THREE.CylinderGeometry(68, 68, 1.1, 90, 1, true), new THREE.MeshBasicMaterial({ map: ads, side: THREE.BackSide })); ad.position.y = 0.55; stadium.add(ad);
   { // boundary cushion
-    const c = cushion = ads.clone(); c.repeat.set(-22, 1); const m = new THREE.Mesh(new THREE.LatheGeometry([[FIELD.r - 0.02, 0.01], [FIELD.r + 0.16, 0.27], [FIELD.r + 0.36, 0.01]].map(p => new THREE.Vector2(...p)), 120), lam(0xffffff, { map: c, side: THREE.DoubleSide })); m.position.z = FIELD.cz; scene.add(m); }
+    const c = cushion = ads.clone(); c.repeat.set(-22, 1); const m = new THREE.Mesh(new THREE.LatheGeometry([[FIELD.r - 0.02, 0.01], [FIELD.r + 0.16, 0.27], [FIELD.r + 0.36, 0.01]].map(p => new THREE.Vector2(...p)), 120), lam(0xffffff, { map: c, side: THREE.DoubleSide })); m.position.z = FIELD.cz; scene.add(m); rope = m; }
   // Crowd: each row of seats is one ring showing painted spectators, so 14,000 people cost almost nothing to draw.
   const people = crowdTexture();
   // Sightscreens, big screen, floodlights.
@@ -131,7 +131,7 @@ export function buildWorld(scene, renderer) {
   const sights = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); return m; });
   W.screen = tex(1024, 512, () => {});
   let ground_ = null, theme = [false, false, 1];
-  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, renderer }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; W.setTheme(...theme); W.setWear(worn); };
+  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, renderer }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; FIELD.r = GROUNDS[id].r || 65; { const yard = !!GROUNDS[id].r; rope.visible = circle.visible = !yard; usedU.value = yard ? 0 : 1; sights.forEach(m => { m.visible = !yard; }); } W.setTheme(...theme); W.setWear(worn); };
 
   W.stumps = [0, -PITCH].map(z => {
     const G = new THREE.Group(); G.position.z = z; scene.add(G);
@@ -152,7 +152,7 @@ export function buildWorld(scene, renderer) {
     sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
   };
   // Wear 0..1: the surface dries, darkens and breaks up.
-  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74] }; let worn = 0; // grey at the MCG, dry and brown in Sydney, a green tinge in Brisbane
+  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], hobart: [0.86, 0.95, 0.78], perth: [0.97, 1, 0.9], eden: [0.98, 0.9, 0.78], lords: [0.92, 0.98, 0.8], yard: [0.86, 0.86, 0.62], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74] }; let worn = 0; // grey at the MCG, dry and brown in Sydney, a green tinge in Brisbane
   W.setWear = w => { worn = w; const k = SOIL[W.ground] || SOIL.arena; pitch.material.color.setRGB(k[0] * (1 - w * 0.12), k[1] * (1 - w * 0.2), k[2] * (1 - w * 0.3)); };
   return W;
 }

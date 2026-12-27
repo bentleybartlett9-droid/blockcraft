@@ -33,6 +33,8 @@ function nlerp(a, b, t) {
 export const PITCHES = {
   mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.35, lift: 0.97 },
   adelaide: { note: 'The ball swings', swing: 1.3 }, arena: { note: 'Flat and good for hitting', turn: 0.8, swing: 0.8 }, village: { note: 'Slow, low and bumpy', lift: 0.9, keep: 0.95, bumps: 0.09 },
+  hobart: { note: 'Green, and the ball moves about', swing: 1.25, lift: 1.04 }, perth: { note: 'The fastest and bounciest of all', lift: 1.2, keep: 1.05, swing: 0.95 }, eden: { note: 'Slow and dusty, with big turn', turn: 1.45, lift: 0.93, keep: 0.96 }, lords: { note: 'Swings all day, and seams', swing: 1.4, turn: 0.95 },
+  yard: { note: 'Bumpy grass, a soft ball and a short boundary', lift: 0.9, keep: 0.93, bumps: 0.06, swing: 0.8 },
   orroroo: { note: 'Dry and dusty, and takes spin', turn: 1.25, lift: 0.96, bumps: 0.05 }, brokenhill: { note: 'Baked hard: quick, with bounce', lift: 1.09, keep: 1.02, swing: 0.85 },
 };
 export function stepDelivery(b, dt) {
@@ -318,13 +320,13 @@ export function rollOn(o, dt) {
   const w = o.w ??= { x: 0, y: 0, z: 0 }, r0 = radius(o.p); let { x, y, z } = o.v; const k = DRAG * len(o.v);
   o.v.x -= k * x * dt; o.v.y -= (G + k * y) * dt; o.v.z -= k * z * dt; for (const a of ['x', 'y', 'z']) o.p[a] += o.v[a] * dt;
   const r = radius(o.p), nx = (o.p.x - FIELD.cx) / (r || 1), nz = (o.p.z - FIELD.cz) / (r || 1), vr = o.v.x * nx + o.v.z * nz;
-  if (r0 < 67.9 && r >= 67.9 && o.p.y < 1.1 && vr > 0) { o.v.x -= 1.35 * vr * nx; o.v.z -= 1.35 * vr * nz; o.p.x -= (r - 67.85) * nx; o.p.z -= (r - 67.85) * nz; o.v.y *= 0.6; } // the advertising boards
-  const floor = r < 70 ? BALL_R : r < 88 ? 2 + (r - 70) * 0.5 : 14.5 + (r - 84) * 0.62;
+  const B = FIELD.r < 60 ? FIELD.r + 5.5 : 67.9, S = FIELD.r < 60 ? 1e9 : 70; if (r0 < B && r >= B && o.p.y < (FIELD.r < 60 ? 1.7 : 1.1) && vr > 0) { o.v.x -= 1.35 * vr * nx; o.v.z -= 1.35 * vr * nz; o.p.x -= (r - B + 0.05) * nx; o.p.z -= (r - B + 0.05) * nz; o.v.y *= 0.6; } // the advertising boards, or the backyard fence
+  const floor = r < S ? BALL_R : r < 88 ? 2 + (r - 70) * 0.5 : 14.5 + (r - 84) * 0.62;
   if (o.p.y < floor) {
-    o.p.y = floor; if (r < 70) { if (o.v.y < -0.7) turfBounce(o.v, w); else { o.v.y = 0; const h = Math.hypot(o.v.x, o.v.z), f = h > 0 ? Math.max(0, h - 3.2 * dt) / h : 0; o.v.x *= f; o.v.z *= f; } }
+    o.p.y = floor; if (r < S) { if (o.v.y < -0.7) turfBounce(o.v, w); else { o.v.y = 0; const h = Math.hypot(o.v.x, o.v.z), f = h > 0 ? Math.max(0, h - 3.2 * dt) / h : 0; o.v.x *= f; o.v.z *= f; } }
     else { o.v.y = Math.abs(o.v.y) * 0.32; o.v.x = o.v.x * 0.35 - nx * 0.8; o.v.z = o.v.z * 0.35 - nz * 0.8; o.hops = (o.hops || 0) + 1; } // seats and people
   }
-  return !(o.hops > 7 || (r < 70 && o.v.y === 0 && Math.hypot(o.v.x, o.v.z) < 0.05));
+  return !(o.hops > 7 || (r < S && o.v.y === 0 && Math.hypot(o.v.x, o.v.z) < 0.05));
 }
 
 // Who gets to the ball first? fielders: [{x,z,role}]
