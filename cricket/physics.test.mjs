@@ -13,6 +13,8 @@ for (const lv of Object.keys(P.LEVELS)) for (const off of [1, -1]) for (let i = 
 console.log('off target', bad, 'of 1800'); assert(bad < 10);
 console.log([...new Map(hs.map(h => [h.split(' ').slice(0, -2).join(' '), h])).values()].join('\n'));
 
+// each bowler bowls their own way
+for (const st of Object.keys(P.STYLES)) { const n = {}, sp = []; for (let i = 0; i < 400; i++) { const d = P.chooseDelivery(P.STYLES[st].kind, 'legend', 1, false, st), s = P.solveDelivery(rel, d); assert(Number.isFinite(s.vel.z) && Math.abs(s.arrive.x - d.line) < 0.06); n[d.name] = 1; sp.push(d.speed * 3.6); } console.log(st, Math.round(Math.min(...sp)), '-', Math.round(Math.max(...sp)), 'km/h', Object.keys(n).join(', ')); }
 // Upright bat, face to the bowler (bat +Z -> world -Z is a half turn about Y).
 const q = { x: 0, y: 1, z: 0, w: 0 };
 const hit = (vb, tilt = 0, bx = 0, lv = 'pro') => {

@@ -118,7 +118,7 @@ export function buildWorld(scene, renderer) {
   // Sightscreens, big screen, floodlights.
   const screenMat = new THREE.MeshBasicMaterial({ color: 0x0c1226 });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); }
-  W.screen = tex(1024, 420, () => {});
+  W.screen = tex(1024, 512, () => {});
   let ground_ = null, theme = [false, false, 1];
   W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff']); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7)); ground_ = buildGround(id, { tex, people, ads, boxes, screenTex: W.screen, time: W.time, excite: W.excite }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); ad.visible = !GROUNDS[id].fence; W.setTheme(...theme); };
 
