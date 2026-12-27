@@ -263,7 +263,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
 
 // ---------- career: one batter's life in cricket ----------
 export const TIERS = ['Village club', 'State side', 'National team'];
-const SEASON = [['t10', 't20', 't10', 't20', 'odi'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']], VENUES = [['village', 'arena', 'village', 'adelaide', 'arena'], ['gabba', 'adelaide', 'scg', 'arena', 'mcg'], ['mcg', 'adelaide', 'scg', 'gabba', 'mcg']];
+const SEASON = [['t10', 't20', 't10', 't20', 'odi'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']], VENUES = [['village', 'orroroo', 'brokenhill', 'adelaide', 'arena'], ['gabba', 'adelaide', 'scg', 'arena', 'mcg'], ['mcg', 'adelaide', 'scg', 'gabba', 'mcg']];
 const PAR = { t10: 16, t20: 24, odi: 36, test: 62 }, ORDER = [1.15, 1.15, 1.05, 0.9, 0.75]; // a fair match in runs, and less is asked further down
 export const FIRST_POS = 2, LAST_POS = ORDER.length - 1;
 export function newCareer() {

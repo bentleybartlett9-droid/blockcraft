@@ -16,19 +16,19 @@ export function buildWorld(scene, renderer) {
   const W = { time: { value: 0 }, excite: { value: 0.05 } };
   // Both skies are drawn once, with layered noise clouds, into textures.
   const skies = [0, 1, 2].map(day => {
-    const seed = { value: 0 }, rt = new THREE.WebGLRenderTarget(2048, 1024, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), sc = new THREE.Scene();
-    sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { day: { value: day }, seed }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 u;uniform float day,seed;
+    const seed = { value: 0 }, fair = { value: 0 }, rt = new THREE.WebGLRenderTarget(2048, 1024, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), sc = new THREE.Scene();
+    sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, uniforms: { day: { value: day }, seed, fair }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `varying vec2 u;uniform float day,seed,fair;
         float H(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
         float N(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(H(i),H(i+vec3(1,0,0)),f.x),mix(H(i+vec3(0,1,0)),H(i+vec3(1,1,0)),f.x),f.y),mix(mix(H(i+vec3(0,0,1)),H(i+vec3(1,0,1)),f.x),mix(H(i+vec3(0,1,1)),H(i+vec3(1,1,1)),f.x),f.y),f.z);}
         float F(vec3 p){float a=.5,s=0.;for(int i=0;i<7;i++){s+=a*N(p);p=p*2.03+7.1;a*=.5;}return s;}
         void main(){float a=(u.x-.5)*6.28318,e=(u.y-.5)*3.14159;vec3 d=vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e));float h=max(d.y,0.);
-          vec2 q=d.xz/(h+.12)*1.15+seed;float c=F(vec3(q,3.)),c2=F(vec3(q+vec2(.09,.05),3.));float cov=smoothstep(.53,.74,c)*smoothstep(.0,.16,h);
-          vec3 blue=mix(vec3(.52,.70,.88),vec3(.045,.20,.56),pow(h,.5));vec3 cl=mix(vec3(.52,.57,.65),vec3(1.),clamp(.55+(c-c2)*7.,0.,1.));
+          vec2 q=d.xz/(h+.12)*1.15+seed;float c=F(vec3(q,3.)),c2=F(vec3(q+vec2(.09,.05),3.));float cov=smoothstep(.53+fair,.74+fair,c)*smoothstep(.0,.16,h);
+          vec3 blue=mix(mix(vec3(.52,.70,.88),vec3(.045,.20,.56),pow(h,.5)),mix(vec3(.44,.64,.86),vec3(.018,.12,.50),pow(h,.40)),step(.01,fair));vec3 cl=mix(vec3(.52,.57,.65),vec3(1.),clamp(.55+(c-c2)*7.,0.,1.));
           vec3 sun=normalize(vec3(20.,30.,12.));float s=max(dot(d,sun),0.);vec3 D=mix(blue,cl,cov*.92)+vec3(1.,.85,.6)*(pow(s,900.)*4.+pow(s,24.)*.16);
           vec3 K=mix(vec3(.10,.085,.10),vec3(.006,.010,.028),smoothstep(0.,.5,h))+vec3(.05,.045,.05)*smoothstep(.45,.8,c)*(1.-h);
                     vec3 G=mix(vec3(.50,.54,.59),vec3(.27,.30,.35),pow(h,.6))*(.62+.75*smoothstep(.25,.75,c2)+(c-c2)*2.2);gl_FragColor=vec4(day>1.5?G:mix(K,D,day),1.);}` })));
-    return { map: rt.texture, paint(s) { seed.value = s; const old = renderer.toneMapping, xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(null); renderer.toneMapping = old; renderer.xr.enabled = xr; } };
+    return { map: rt.texture, paint(s, clear = 0) { seed.value = s; fair.value = clear; const old = renderer.toneMapping, xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(null); renderer.toneMapping = old; renderer.xr.enabled = xr; } };
   }), skyTex = skies.map(s => s.map); skies.forEach(s => s.paint(0));
   const sky = new THREE.Mesh(new THREE.SphereGeometry(360, 40, 24), new THREE.MeshBasicMaterial({ map: skyTex[0], side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -5; scene.add(sky);
   const hemi = new THREE.HemisphereLight(0xcfdcff, 0x58783f, 1.7); scene.add(hemi);
@@ -47,15 +47,16 @@ export function buildWorld(scene, renderer) {
   blades.wrapS = blades.wrapT = THREE.RepeatWrapping; blades.anisotropy = 8;
   const macro = tex(256, 256, (g, w) => { const d = g.createImageData(w, w), n = Array.from({ length: 5 }, (_, o) => { const s = 4 << o; return { s, v: Float32Array.from({ length: s * s }, Math.random) }; }); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let t = 0, a = 0.5; for (const { s, v } of n) { const fx = x / w * s, fy = y / w * s, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, q = fy - j, U = u * u * (3 - 2 * u), Q = q * q * (3 - 2 * q), V = (a, b) => v[(b % s) * s + a % s]; t += a * ((V(i, j) * (1 - U) + V(i + 1, j) * U) * (1 - Q) + (V(i, j + 1) * (1 - U) + V(i + 1, j + 1) * U) * Q); a *= 0.5; } const k = (y * w + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = t * 255; d.data[k + 3] = 255; } g.putImageData(d, 0, 0); });
   macro.wrapS = macro.wrapT = THREE.RepeatWrapping; macro.colorSpace = THREE.NoColorSpace;
-  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, gm = lam(0xffffff, { map: blades });
+  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, dryU = { value: 0 }, sizeU = { value: 200 }, gm = lam(0xffffff, { map: blades });
   gm.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU });
+    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU, uDry: dryU, uSize: sizeU });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;uniform float uDry,uSize;').replace('#include <map_fragment>', `
       vec2 g=vG.xz;vec3 n1=texture2D(map,g*.72).rgb,n2=texture2D(map,mat2(.8,.6,-.6,.8)*g*.33+.31).rgb;float m1=texture2D(uMac,g*.021).r,m2=texture2D(uMac,g*.13+.4).r,m3=texture2D(uMac,g*.55).r;
       vec3 turf=mix(n1,n2,.4)*(.66+.34*m1+.28*m2+.24*m3)*vec3(1.22,.98,.86)*1.24;turf=mix(vec3(dot(turf,vec3(.3,.6,.1))),turf,.74)*vec3(1.06,1.,.92);
       vec2 vd=normalize(cameraPosition.xz-g+vec2(.001));vec2 w=(g+vec2(0.,10.))*.698+(m2-.5)*.22+(m3-.5)*.12,aw=fwidth(w)+.05,st=(smoothstep(-aw,aw,sin(w))*2.-1.)*uMow;
       turf*=1.+st.x*(.07+.12*vd.y)+st.y*(.06+.10*vd.x);turf=mix(turf,turf*vec3(1.16,1.05,.72),smoothstep(.52,.75,m1)*.4);
+      if(uDry>.0){float pt=m1*.55+m2*.45;turf=mix(turf,turf*vec3(1.42,1.06,.55),clamp(uDry*(.35+.75*smoothstep(.42,.66,pt)),0.,1.));turf=mix(turf,vec3(.37,.255,.14)*(.65+.7*m3),uDry*.8*smoothstep(.54,.70,pt+(m3-.5)*.16));}
       float sq=smoothstep(12.5,11.,abs(g.x))*smoothstep(13.2,12.,abs(g.y+10.06));turf=mix(turf,turf*vec3(1.17,1.1,.9),sq*.6);
       float strip=smoothstep(.03,.0,abs(fract(g.x/3.06+.5)-.5)-.47);turf*=1.-sq*(1.-strip)*.12;
       // the rest of the square: strips used earlier in the summer, bare at the ends where the bowlers land
@@ -63,7 +64,7 @@ export function buildWorld(scene, renderer) {
       turf=mix(turf,vec3(.42,.32,.16)*(.75+.5*m3),clamp(used*hw,0.,.75));
       // run-ups, worn from hours of bowling
       float ru=smoothstep(1.,.25,abs(abs(g.x)-.75))*smoothstep(11.4,12.4,al)*smoothstep(25.,15.,al)*(.4+m3);turf=mix(turf,vec3(.36,.29,.14),clamp(ru*.3,0.,.4));
-      float shade=texture2D(uSh,(g-vec2(0.,${FIELD.cz.toFixed(3)}))/200.+.5).r;turf*=mix(vec3(1.),mix(vec3(.36,.43,.52),vec3(1.06,1.03,.96),shade),uDay);
+      float shade=texture2D(uSh,(g-vec2(0.,${FIELD.cz.toFixed(3)}))/uSize+.5).r;turf*=mix(vec3(1.),mix(vec3(.36,.43,.52),vec3(1.06,1.03,.96),shade),uDay);
       diffuseColor.rgb*=turf;`);
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 64), gm); ground.rotation.x = -Math.PI / 2; ground.position.z = FIELD.cz; ground.receiveShadow = true; scene.add(ground);
@@ -117,7 +118,7 @@ export function buildWorld(scene, renderer) {
   scene.add(new THREE.Mesh(mergeGeometries(dots), new THREE.MeshBasicMaterial({ color: 0xffffff })));
 
   const stadium = new THREE.Group(); stadium.position.z = FIELD.cz; scene.add(stadium);
-  const ads = tex(2048, 128, () => {}), paintAds = ([a, b, f]) => { const g = ads.userData.g; ['MIDDLE STUMP', 'HOWZAT COLA', 'MIDDLE STUMP', 'GOOGLY BANK'].forEach((t, i) => { const q = g.createLinearGradient(i * 512, 0, i * 512 + 512, 128); q.addColorStop(0, i % 2 ? b : a); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(i * 512, 0, 512, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(i * 512 + 40, 128); g.lineTo(i * 512 + 120, 0); g.lineTo(i * 512 + 170, 0); g.lineTo(i * 512 + 90, 128); g.fill(); g.fillStyle = f; g.font = '900 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, i * 512 + 270, 67, 420); }); ads.needsUpdate = true; if (cushion) cushion.needsUpdate = true; };
+  const ads = tex(2048, 128, () => {}), paintAds = ([a, b, f], rope) => { const g = ads.userData.g; if (rope) { g.fillStyle = '#ece8dc'; g.fillRect(0, 0, 2048, 128); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < 0.6 ? '110,96,70' : '90,110,50'},${Math.random() * 0.12})`; g.fillRect(Math.random() * 2048, Math.random() * 128, 2 + Math.random() * 14, 1 + Math.random() * 4); } for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(70,60,44,.55)'; g.fillRect(i * 128, 0, 3, 128); g.fillStyle = i % 4 ? 'rgba(0,0,0,0)' : '#8c2f34'; g.fillRect(i * 128 + 3, 0, 40, 128); } } else ['MIDDLE STUMP', 'HOWZAT COLA', 'MIDDLE STUMP', 'GOOGLY BANK'].forEach((t, i) => { const q = g.createLinearGradient(i * 512, 0, i * 512 + 512, 128); q.addColorStop(0, i % 2 ? b : a); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(i * 512, 0, 512, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(i * 512 + 40, 128); g.lineTo(i * 512 + 120, 0); g.lineTo(i * 512 + 170, 0); g.lineTo(i * 512 + 90, 128); g.fill(); g.fillStyle = f; g.font = '900 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, i * 512 + 270, 67, 420); }); ads.needsUpdate = true; if (cushion) cushion.needsUpdate = true; };
   let cushion = null;
   ads.wrapS = THREE.RepeatWrapping; ads.repeat.x = -9;
   const ad = new THREE.Mesh(new THREE.CylinderGeometry(68, 68, 1.1, 90, 1, true), new THREE.MeshBasicMaterial({ map: ads, side: THREE.BackSide })); ad.position.y = 0.55; stadium.add(ad);
@@ -127,10 +128,10 @@ export function buildWorld(scene, renderer) {
   const people = crowdTexture();
   // Sightscreens, big screen, floodlights.
   const screenMat = new THREE.MeshBasicMaterial({ color: 0x0c1226 });
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); }
+  const sights = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); return m; });
   W.screen = tex(1024, 512, () => {});
   let ground_ = null, theme = [false, false, 1];
-  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff']); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); ad.visible = !GROUNDS[id].fence; W.setTheme(...theme); W.setWear(worn); };
+  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, renderer }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; W.setTheme(...theme); W.setWear(worn); };
 
   W.stumps = [0, -PITCH].map(z => {
     const G = new THREE.Group(); G.position.z = z; scene.add(G);
@@ -151,7 +152,7 @@ export function buildWorld(scene, renderer) {
     sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
   };
   // Wear 0..1: the surface dries, darkens and breaks up.
-  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66] }; let worn = 0; // grey at the MCG, dry and brown in Sydney, a green tinge in Brisbane
+  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74] }; let worn = 0; // grey at the MCG, dry and brown in Sydney, a green tinge in Brisbane
   W.setWear = w => { worn = w; const k = SOIL[W.ground] || SOIL.arena; pitch.material.color.setRGB(k[0] * (1 - w * 0.12), k[1] * (1 - w * 0.2), k[2] * (1 - w * 0.3)); };
   return W;
 }

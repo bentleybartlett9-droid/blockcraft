@@ -33,6 +33,7 @@ function nlerp(a, b, t) {
 export const PITCHES = {
   mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.35, lift: 0.97 },
   adelaide: { note: 'The ball swings', swing: 1.3 }, arena: { note: 'Flat and good for hitting', turn: 0.8, swing: 0.8 }, village: { note: 'Slow, low and bumpy', lift: 0.9, keep: 0.95, bumps: 0.09 },
+  orroroo: { note: 'Dry and dusty, and takes spin', turn: 1.25, lift: 0.96, bumps: 0.05 }, brokenhill: { note: 'Baked hard: quick, with bounce', lift: 1.09, keep: 1.02, swing: 0.85 },
 };
 export function stepDelivery(b, dt) {
   const s = len(b.v), k = DRAG * s;

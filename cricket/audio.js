@@ -1,6 +1,6 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}; let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed;
-let ctx, noise, crowd, master, hall, rainG, voice = true;
+let ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -28,23 +28,25 @@ export function startAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.connect(ctx.destination);
-  master = ctx.createGain(); master.gain.value = 0.9; master.connect(squash);
+  master = ctx.createGain(); master.gain.value = 0.9; master.connect(squash); bus = master;
+  // The bat has its own way out, so the crowd never squashes it, and the crowd dips for a moment under each strike.
+  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; lid.connect(ctx.destination); middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); stands = ctx.createGain(); stands.connect(master);
   const sr = ctx.sampleRate; noise = ctx.createBuffer(1, sr * 4, sr);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // The ring of the stands: a couple of slaps off the far side, then a soft tail.
   const ir = ctx.createBuffer(2, sr * 1.6, sr); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); let lp = 0; for (let i = 0; i < a.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * 0.35; a[i] = t < 0.04 ? 0 : lp * Math.exp(-t * 4.2) * 0.5; } for (const [t, v] of [[0.19 + c * 0.03, 0.9], [0.36 - c * 0.04, 0.6], [0.52, 0.3]]) for (let i = 0; i < sr * 0.01; i++) a[Math.floor(t * sr) + i] += (Math.random() * 2 - 1) * v * Math.exp(-i / sr * 400); }
   const con = ctx.createConvolver(); con.buffer = ir; hall = ctx.createGain(); hall.gain.value = 0.35; hall.connect(con).connect(master);
   // Crowd bed: voices are noise pushed through moving vowel-like bands, left and right.
-  crowd = ctx.createGain(); crowd.gain.value = 0.05; crowd.connect(master);
+  crowd = ctx.createGain(); crowd.gain.value = 0.05; crowd.connect(stands);
   for (let i = 0; i < 10; i++) {
     const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), v = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), fl = ctx.createGain(), p = ctx.createStereoPanner(), f = [260, 380, 520, 700, 860, 1150, 1500, 2100, 2700, 3400][i];
     s.buffer = noise; s.loop = true; s.loopStart = Math.random() * 2; s.loopEnd = 3 + Math.random(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 2.2; v.gain.value = [1, 1.2, 1.3, 1.1, 0.9, 0.65, 0.4, 0.24, 0.14, 0.08][i] * 0.9; p.pan.value = (i % 2 ? 1 : -1) * 0.6;
     l.frequency.value = 0.11 + Math.random() * 0.5; lg.gain.value = v.gain.value * 0.45; fl.gain.value = f * 0.12; l.connect(lg).connect(v.gain); l.connect(fl).connect(b.frequency); l.start(); s.connect(b).connect(v).connect(p).connect(crowd); s.start();
   }
   rainG = ctx.createGain(); rainG.gain.value = 0; rainG.connect(master); const rs = ctx.createBufferSource(), rf = ctx.createBiquadFilter(); rs.buffer = noise; rs.loop = true; rf.type = 'highpass'; rf.frequency.value = 1800; rs.connect(rf).connect(rainG); rs.start();
-  bed = ctx.createGain(); bed.gain.value = 0; bed.connect(master); rainBed = ctx.createGain(); rainBed.gain.value = 0; rainBed.connect(master); loadSounds();
+  bed = ctx.createGain(); bed.gain.value = 0; bed.connect(stands); rainBed = ctx.createGain(); rainBed.gain.value = 0; rainBed.connect(master); loadSounds();
 }
-function out(g, wet) { g.connect(master); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(hall); } }
+function out(g, wet) { g.connect(bus); if (wet) { const w = ctx.createGain(); w.gain.value = wet; g.connect(w).connect(hall); } }
 function burst(freq, q, dur, vol, type = 'bandpass', when = 0, wet = 0) {
   if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
   s.buffer = noise; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
@@ -58,17 +60,17 @@ function tone(f0, f1, dur, vol, type = 'sine', when = 0, wet = 0) {
 // Struck wood: a few unrelated pitches that die away fast.
 const wood = (base, ring, vol, wet, when = 0) => [[1, 1], [2.32, 0.6], [4.25, 0.36], [6.63, 0.18]].forEach(([k, v]) => tone(base * k * (0.98 + Math.random() * 0.04), base * k * 0.93, ring / Math.sqrt(k), vol * v, 'sine', when, wet));
 export const sfx = {
-  bat(q, speed, weight = 1, edge = false) {
-    const v = Math.min(1, 0.3 + speed / 32), b = 400 / Math.sqrt(weight);
-    if (rec.hits && table.bat) {
-      if (edge) play('tap', v * 0.55, 1.5, 0.2);
-      else if (q > 0.55) { play('bat', v * 1.5, 1.04 / Math.sqrt(weight), 0.7); tone(150, 62, 0.12, v * 0.5 * weight, 'sine', 0, 0.2); }
-      else { play('tap', v * 0.9, 0.75 / Math.sqrt(weight), 0.2, 2600); tone(120, 60, 0.1, v * 0.4); }
-      return;
-    }
-    if (edge) { burst(5200, 1.5, 0.018, v * 0.9); wood(1250, 0.035, v * 0.35, 0.25); }
-    else if (q > 0.55) { burst(3800, 0.6, 0.012, v * 1.3, 'highpass', 0, 0.9); burst(1700, 1, 0.035, v * 0.9, 'bandpass', 0, 0.9); wood(b, 0.1, v * 0.75, 0.9); tone(150, 62, 0.13, v * 0.75 * weight, 'sine', 0, 0.3); }
-    else { burst(900, 0.9, 0.04, v * 0.8); wood(b * 0.62, 0.06, v * 0.6, 0.25); tone(120, 60, 0.1, v * 0.5); }
+  // Ball on bat. The harder and truer you hit it the bigger the crack; the toe and the shoulder thud; an edge snicks. Every bat has its own voice.
+  bat(q, speed, edge = false, kind = {}) {
+    if (!ctx) return; const w = kind.weight || 1, v = Math.min(1, 0.42 + speed / 30), b = 410 / Math.sqrt(w), real = rec.hits && table.bat, t = ctx.currentTime, sweet = q > 0.55;
+    stands.gain.cancelScheduledValues(t); stands.gain.setTargetAtTime(0.3, t, 0.01); stands.gain.setTargetAtTime(1, t + 0.22, 0.25); bus = middle;
+    if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
+    else if (sweet) {
+      const big = Math.max(0, (q - 0.55) / 0.45) * v; if (real) play('bat', v * 1.5, 1.05 / Math.sqrt(w), 0.5 + big * 0.5); burst(3600, 0.6, 0.012, v * (real ? 0.55 : 1.3), 'highpass', 0, 0.9); burst(1650, 1, 0.034, v * (real ? 0.4 : 0.9), 'bandpass', 0, 0.8);
+      wood(b, kind.w < 0.95 ? 0.07 : 0.11, v * (real ? 0.42 : 0.75), 0.7); tone(172 / Math.sqrt(w), 58, 0.15, v * 0.75 * Math.min(1.3, w), 'sine', 0, 0.25); if (big > 0.7) burst(1200, 0.7, 0.05, 0.3 * big, 'bandpass', 0.17, 0.9); // off the far stand
+    } else { if (real) play('tap', v * 1.35, 0.7 / Math.sqrt(w), 0.2, 2300); burst(850, 0.9, 0.045, v * 0.7); wood(b * 0.6, 0.06, v * 0.5, 0.2); tone(118, 54, 0.12, v * 0.65); }
+    if (kind.glass) sfx.clink(q); if (kind.bag) { for (let i = 0; i < 16; i++) burst(3200 + Math.random() * 5200, 1.6, 0.012 + Math.random() * 0.02, v * 0.3 * Math.random(), 'bandpass', Math.random() * 0.2); burst(300, 0.6, 0.11, v * 0.7, 'lowpass'); } // glass rings, plastic crinkles
+    bus = master;
   },
   clink(q) { const f = 1900 + Math.random() * 250; [[1, 1, 0.34], [1.52, 0.55, 0.22], [2.63, 0.4, 0.16], [3.9, 0.2, 0.09]].forEach(([k, v, d]) => tone(f * k, f * k * 0.995, d * (0.6 + q * 0.6), v * 0.16, 'sine', 0.004, 0.5)); }, // glass
   tap() { if (play('tap', 0.16, 0.7, 0, 1800)) return; tone(160, 90, 0.05, 0.12); },
@@ -76,7 +78,7 @@ export const sfx = {
   stumps() { if (play('stumps', 1.1, 1.05, 0.5)) return; burst(3000, 0.7, 0.03, 0.9, 'highpass', 0, 0.6); for (let i = 0; i < 6; i++) wood(520 + Math.random() * 420, 0.09, 0.5 / (1 + i * 0.35), 0.5, i * (0.03 + Math.random() * 0.035)); wood(1500, 0.05, 0.22, 0.4, 0.33); wood(1700, 0.05, 0.16, 0.4, 0.45); },
   glove() { if (play('glove', 0.5, 0.9, 0.12)) return; burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },
   step() { if (play('step', 0.3)) return; burst(220, 0.9, 0.06, 0.2); burst(1400, 0.7, 0.03, 0.04); },
-  whoosh(v) { if (play('whoosh', Math.min(0.45, v * 0.02), 0.85)) return; burst(700, 0.8, 0.16, Math.min(0.3, v * 0.012)); },
+  whoosh(v) { if (play('whoosh', Math.min(0.5, v * 0.022), 0.85)) return; burst(700, 0.8, 0.16, Math.min(0.3, v * 0.012)); },
   click() { tone(700, 900, 0.05, 0.15); },
   cheer(level, dur) {
     if (ctx && rec.cheer && rec.claps) {
