@@ -13,8 +13,10 @@ export const BATS = {
   long: { name: 'Longbow', blurb: 'Long blade. Digs out yorkers and full balls.', w: 0.96, len: 1.16, power: 1.05, sweet: 0.95, weight: 1.05, edge: 0.04, spine: 0.067, wood: ['#e6c78e', '#bd8f55'], ink: '#4b2394', ink2: '#7ee0ff', word: 'LONGBOW', grip: 0x3aa6d8 },
   nichols: { name: 'Gay Nichols', blurb: 'Loud, proud and big in the middle.', w: 1.03, len: 1, power: 1.06, sweet: 1.15, weight: 1.1, edge: 0.044, spine: 0.073, wood: ['#f1dcb0', '#d2a868'], ink: '#7b2fbe', ink2: '#ffffff', bands: ['#e5262b', '#ff8a1c', '#ffd91f', '#1fa64a', '#2459d6', '#8a2fc4'], word: 'GAY NICHOLS', grip: 0xffffff },
   tarrant: { name: 'Tarrant', blurb: 'The brother of all bats.', w: 1.05, len: 1.02, power: 1.1, sweet: 1.1, weight: 1.15, edge: 0.046, spine: 0.076, wood: ['#eed6a4', '#c99a5a'], ink: '#0b5c3a', ink2: '#ffcf33', word: 'TARRANT', grip: 0x12804f },
-  saturday: { name: 'Saturday Night', blurb: 'A bag of coke on a cricket bat handle.', w: 1.5, len: 0.78, power: 1.04, sweet: 1.2, weight: 1.2, edge: 0.04, grip: 0xe23b4a, bag: true, puff: [0xffffff, 0.8] },
+  saturday: { name: "Tig's Saturday Night", blurb: 'A bag of coke on a cricket bat handle.', w: 1.5, len: 0.78, power: 1.04, sweet: 1.2, weight: 1.2, edge: 0.04, grip: 0xe23b4a, bag: true, puff: [0xffffff, 0.8] },
   scott: { name: 'Scott', blurb: 'A longneck of Coopers Pale Ale. Give it a roll first.', w: 1.16, len: 0.96, power: 1.1, sweet: 1.05, weight: 1.3, edge: 0.05, grip: 0x1f8a4c, ale: true, glass: true },
+  billy: { name: 'Billy', blurb: 'A glass bong, packed and ready.', w: 1.24, len: 0.98, power: 1.07, sweet: 1.12, weight: 1.05, edge: 0.05, grip: 0xffffff, bands: ['#d02a2a', '#f2b91f', '#1b9a48'], bong: true, glass: true },
+  hartley: { name: "Hartley's Signature", blurb: 'Gatorade bottle bong, hose and all.', w: 1.45, len: 0.88, power: 1.04, sweet: 1.2, weight: 0.95, edge: 0.05, grip: 0xf47b20, bong: true, gator: true },
   vintage: { name: 'Grandad', blurb: 'Dark, thin and old. For showing off.', w: 0.9, len: 0.97, power: 0.88, sweet: 0.7, weight: 0.9, edge: 0.022, spine: 0.044, wood: ['#a9773f', '#6b4322'], ink: '#2c1a0c', ink2: '#e7cf9a', word: 'EST. 1921', grip: 0x5a3a22 },
 };
 
@@ -22,7 +24,7 @@ const TOP = -0.115, LEN = 0.575, HALF = 0.054, R0 = 0.0178; // blade: top, lengt
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), mix = (a, b, t) => a + (b - a) * t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 // The shape of a bat a fraction t of the way down the blade: half width, how thick the edges are, how thick the spine is, and where the face sits.
 function shape(b, t) {
-  if (b.bag) return bagShape(b, t); if (b.ale) return aleShape(b, t); const H = HALF * b.w, L = LEN * b.len, y = t * L, sh = 0.05 + 0.02 * b.w, up = clamp(y / sh, 0, 1), toe = L - y, rad = 0.024;
+  if (b.bag) return bagShape(b, t); if (b.ale) return aleShape(b, t); if (b.gator) return gatorShape(b, t); if (b.bong) return bongShape(b, t); const H = HALF * b.w, L = LEN * b.len, y = t * L, sh = 0.05 + 0.02 * b.w, up = clamp(y / sh, 0, 1), toe = L - y, rad = 0.024;
   let half = mix(R0 + 0.001, H, Math.pow(Math.sin(up * Math.PI / 2), 0.85)); if (toe < rad) half -= rad * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(1 - toe / rad, 2))));
   const edge = mix(0.03, b.edge, ease(t / 0.4)) * mix(1, 0.8, ease((t - 0.8) / 0.2)), spine = Math.max(edge + 0.002, mix(R0 * 2, b.spine, ease(t / 0.66)) * mix(1, 0.62, ease((t - 0.76) / 0.24)));
   return { half, edge, spine, y: TOP - y, face: mix(R0, 0.02, up) - 0.0025 * Math.sin(t * Math.PI) };
@@ -84,7 +86,7 @@ function skin(b) { // three strips side by side: the face, the back and an edge
   g.fillStyle = '#23201d'; g.fillRect(0, H * 0.984, W, H); g.fillStyle = 'rgba(60,36,14,.3)'; g.fillRect(0, H * 0.978, W, H * 0.006);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-// The Saturday Night: a clear zip bag with loose white powder slumped in the bottom of it.
+// Tig's Saturday Night: a clear zip bag with loose white powder slumped in the bottom of it.
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 function lumps(x, y, z) { // smooth noise, 0 to 1
   const h = (a, b, c) => { const n = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return n - Math.floor(n); }, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = ease(x - i), v = ease(y - j), w = ease(z - k);
@@ -187,6 +189,91 @@ function aleMesh(b) {
   const cap = new THREE.CylinderGeometry(0.0225, 0.0265, 0.013, 84, 1), v = cap.attributes.position; for (let i = 0; i < v.count; i++) if (v.getY(i) < 0) { const a = Math.atan2(v.getZ(i), v.getX(i)), k = 1 + 0.05 * Math.cos(a * 21); v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } cap.computeVertexNormals();
   add(new THREE.MeshPhongMaterial({ color: 0xd9a531, specular: 0xfff0c0, shininess: 60 }), 0, cap.translate(0, TOP - 0.002, 0)); return o;
 }
+// A brass cone packed with bud: a few lumpy nugs heaped over the rim, light and dark green, with orange hairs and a dusting of crystals. on: puts a piece on the end of the stem, so far along it.
+function packCone(add, on, k0, r) {
+  const brass = new THREE.MeshPhongMaterial({ color: 0xc99a3c, specular: 0xfff0c0, shininess: 70, side: THREE.DoubleSide }), R = Math.random, parts = [], col = new THREE.Color(), hair = [], up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+  add(on(new THREE.CylinderGeometry(r * 0.36, r * 0.36, 0.012, 14), k0), brass, 0); add(on(new THREE.CylinderGeometry(r, r * 0.36, 0.028, 24, 1, true), k0 + 0.018), brass, 0); add(on(new THREE.TorusGeometry(r, 0.0018, 6, 26).rotateX(Math.PI / 2), k0 + 0.032), brass, 0);
+  for (const [x, y, z, s] of [[0, 0.3, 0, 0.72], [0.5, 0.12, 0.1, 0.5], [-0.46, 0.14, 0.2, 0.52], [0.08, 0.12, -0.52, 0.5], [-0.1, 0.14, 0.54, 0.48], [0.3, 0.62, -0.12, 0.42], [-0.22, 0.7, 0.1, 0.44], [0.04, 1.02, 0.02, 0.34]]) {
+    const g = new THREE.IcosahedronGeometry(1, 3), q = g.attributes.position, c = new Float32Array(q.count * 3), h = R() * 40; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = lumps(v.x * 3.4 + h, v.y * 3.4, v.z * 3.4), f = lumps(v.x * 9 + h, v.y * 9, v.z * 9), w = r * s * (0.72 + 0.42 * n + 0.2 * f); q.setXYZ(i, v.x * w + x * r, v.y * w + y * r, v.z * w + z * r); col.setHex(0x2c5a18).lerp(new THREE.Color(0x9ccc46), clamp(n * 0.55 + f * 0.75 - 0.15, 0, 1)); if (f > 0.8) col.lerp(new THREE.Color(0xf1f7dc), 0.45); col.toArray(c, i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); parts.push(g);
+    for (let i = 0; i < 7; i++) { v.set(R() - 0.5, R() * 0.9, R() - 0.5).normalize(); const l = r * (0.22 + R() * 0.2); hair.push(new THREE.CylinderGeometry(0.0003, 0.0005, l, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, v.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.3, R() - 0.5)).normalize())).translate((x + v.x * s) * r, (y + v.y * s) * r, (z + v.z * s) * r)); }
+  }
+  add(on(mergeGeometries(parts), k0 + 0.03), lam({ vertexColors: true }), 0); add(on(mergeGeometries(hair), k0 + 0.03), lam({ color: 0xe0761c }), 0);
+}
+// The Billy: a beaker bong in green glass. A straight tube with an ice pinch, a wide foot with the water in it, and the stem and cone out of one side.
+const WATER = 0.7; // how far down the water starts
+function bongShape(b, t) {
+  const H = HALF * b.w, lip = 0.0045 * Math.exp(-Math.pow((t - 0.012) / 0.016, 2)), pinch = 0.0055 * Math.exp(-Math.pow((t - 0.36) / 0.022, 2)), ring = 0.0026 * Math.exp(-Math.pow((t - 0.545) / 0.011, 2)), foot = 0.014 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(clamp((t - 0.965) / 0.035, 0, 1), 2))));
+  const half = mix(0.0395, H, Math.pow(clamp((t - 0.55) / 0.4, 0, 1), 1.15)) + lip - pinch + ring - foot, z = x => half * FLAT * Math.sqrt(Math.max(0, 1 - Math.pow(x / half, 2))), m = MID * 0.8;
+  return { half, edge: 0, y: TOP - t * LEN * b.len, face: m, front: x => m + z(x), back: x => m - z(x) };
+}
+function bongTex() { // on the glass: a leaf sticker front and back, the rasta bands, and bubbles and scum in the water
+  const W = 1024, H = 1664, [c, g] = canvas(W, H), R = Math.random, Y = t => t * H;
+  for (const [t, h, k] of [[0.055, 0.012, '#d02a2a'], [0.069, 0.012, '#f2b91f'], [0.083, 0.012, '#1b9a48'], [0.537, 0.016, 'rgba(210,255,225,.55)']]) { g.fillStyle = k; g.fillRect(0, Y(t), W, Y(h)); }
+  const scum = g.createLinearGradient(0, Y(WATER - 0.03), 0, Y(WATER + 0.02)); scum.addColorStop(0, 'rgba(120,96,40,0)'); scum.addColorStop(0.6, 'rgba(120,96,40,.45)'); scum.addColorStop(1, 'rgba(214,240,214,.25)'); g.fillStyle = scum; g.fillRect(0, Y(WATER - 0.03), W, Y(0.05));
+  for (let i = 0; i < 520; i++) { const low = R() < 0.6, y = Y(low ? WATER + R() * 0.03 : WATER + 0.02 + R() * 0.26), r = 2 + Math.pow(R(), 2) * 11; g.strokeStyle = `rgba(232,255,240,${0.3 + R() * 0.5})`; g.lineWidth = 1.6; g.beginPath(); g.arc(R() * W, y, r, 0, 7); g.stroke(); }
+  const leaf = (x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#fbfdf4'; g.beginPath(); g.arc(0, -8, 118, 0, 7); g.fill(); g.strokeStyle = '#1b7a3a'; g.lineWidth = 7; g.stroke();
+    for (const [a, l] of [[0, 100], [0.62, 86], [-0.62, 86], [1.2, 62], [-1.2, 62], [1.85, 34], [-1.85, 34]]) { g.save(); g.translate(0, 34); g.rotate(a); const w = l * 0.17, n = 7; g.fillStyle = '#23913f'; g.beginPath(); g.moveTo(0, 0); for (let i = 1; i <= n; i++) { const q = i / n, k = w * Math.sin(Math.PI * Math.pow(q, 0.8)); g.lineTo(k + 3, -l * (q - 0.1)); g.lineTo(k * 0.8, -l * (q - 0.06)); } g.lineTo(0, -l); for (let i = n; i >= 1; i--) { const q = i / n, k = w * Math.sin(Math.PI * Math.pow(q, 0.8)); g.lineTo(-k * 0.8, -l * (q - 0.06)); g.lineTo(-k - 3, -l * (q - 0.1)); } g.closePath(); g.fill(); g.strokeStyle = '#0f5f27'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -l * 0.94); g.stroke(); g.restore(); }
+    g.strokeStyle = '#23913f'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 34); g.quadraticCurveTo(4, 58, -2, 78); g.stroke(); g.restore(); };
+  for (const m of [0, W / 2, W]) { leaf(m, Y(0.215), 1.12); g.save(); g.translate(m, Y(0.455)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 88px "Arial Black",system-ui,sans-serif'; g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#0c3d1e'; g.strokeText('BILLY', 0, 0, 300); g.fillStyle = '#ffd84a'; g.fillText('BILLY', 0, 0, 300); g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function bongMesh(b) {
+  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; o.add(k); return k; }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false });
+  const turn = (from, k, shut) => { const p = []; if (shut) p.push(new THREE.Vector2(0, -from * L)); for (let i = 0; i <= 56; i++) { const t = from + (1 - from) * i / 56; p.push(new THREE.Vector2(Math.max(0, bongShape(b, t).half - k), -t * L + (i === 56 ? k : 0))); } p.push(new THREE.Vector2(0, -L + k)); p.reverse(); const g = new THREE.LatheGeometry(p, 36), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) u.setY(i, 1 + q.getY(i) / L); return g.scale(1, 1, FLAT).translate(0, TOP, MID * 0.8); };
+  const glass = turn(0, 0), rim = (t, r) => new THREE.TorusGeometry(bongShape(b, t).half - 0.001, r, 8, 40).rotateX(Math.PI / 2).scale(1, 1, FLAT).translate(0, TOP - t * L, MID * 0.8);
+  add(glass, see(0x1c7a45, 0.5, THREE.BackSide), 1.1); add(turn(WATER, 0.004, true), see(0x5f9a66, 0.72), 1.3); add(glass, see(0x35b56a, 0.34), 1.5); add(glass, new THREE.MeshLambertMaterial({ map: bongTex(), transparent: true, depthWrite: false }), 1.6); add(glass, new THREE.MeshMatcapMaterial({ matcap: shineTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }), 1.7);
+  const thick = new THREE.MeshPhongMaterial({ color: 0x2fa35c, specular: 0xffffff, shininess: 90 }); add(rim(0.012, 0.0042), thick, 0); add(rim(0.985, 0.0045), thick, 0);
+  // the stem runs down through a rubber grommet into the water, and the brass cone sits on top of it
+  const t0 = 0.79, s0 = bongShape(b, t0), a = new THREE.Vector3(s0.half - 0.004, s0.y, MID * 0.8), d = new THREE.Vector3(0.74, 0.67, 0).normalize(), up = new THREE.Vector3(0, 1, 0), aim = new THREE.Quaternion().setFromUnitVectors(up, d), along = (g, k) => g.applyQuaternion(aim).translate(a.x + d.x * k, a.y + d.y * k, a.z);
+  add(along(new THREE.CylinderGeometry(0.0062, 0.0062, 0.135, 14), 0.002), new THREE.MeshPhongMaterial({ color: 0xa9dcbb, specular: 0xffffff, shininess: 80 }), 0); add(along(new THREE.CylinderGeometry(0.0105, 0.0125, 0.012, 18), 0.004), lam({ color: 0x17181a }), 0);
+  packCone(add, along, 0.072, 0.019); return o;
+}
+// Hartley's Signature: a sports drink bottle turned into a bong. Clear ribbed plastic, an orange lid, blue drink left in the bottom, and a bit of garden hose out of one side with a brass cone in it. The label is drawn for the game.
+const DRINK = 0.66, DEEP = 0.74, SIT = -0.012; // how far down the drink starts, how deep the bottle is against its width, and where its middle sits
+function gatorShape(b, t) {
+  const H = HALF * b.w, bump = (at, w) => Math.exp(-Math.pow((t - at) / w, 2)), foot = 0.016 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(clamp((t - 0.96) / 0.04, 0, 1), 2))));
+  let half = mix(0.036, H, Math.pow(ease((t - 0.085) / 0.23), 0.8)); half -= 0.0085 * (ease((t - 0.585) / 0.05) - ease((t - 0.73) / 0.06)); // the waist you grab it by
+  for (const at of [0.2, 0.235, 0.27]) half -= 0.0028 * bump(at, 0.0085); for (const at of [0.63, 0.66, 0.69]) half -= 0.0022 * bump(at, 0.008); half -= 0.0026 * (bump(0.325, 0.007) + bump(0.578, 0.007)) + 0.0024 * bump(0.9, 0.009) + foot;
+  const m = SIT * ease((t - 0.085) / 0.2), z = x => half * DEEP * Math.sqrt(Math.max(0, 1 - Math.pow(x / half, 2))); return { half, edge: 0, y: TOP - t * LEN * b.len, face: m, front: x => m + z(x), back: x => m - z(x) };
+}
+function gatorTex() { // on the plastic: smoke hanging inside, bubbles and a dirty tide line on the drink, and the label front and back
+  const W = 1280, H = 1280, [c, g] = canvas(W, H), R = Math.random, Y = t => t * H;
+  const smoke = g.createLinearGradient(0, Y(0.08), 0, Y(DRINK)); smoke.addColorStop(0, 'rgba(240,244,240,.12)'); smoke.addColorStop(1, 'rgba(240,244,240,.4)'); g.fillStyle = smoke; g.fillRect(0, Y(0.08), W, Y(DRINK - 0.08));
+  for (let i = 0; i < 90; i++) { const x = R() * W, y = Y(0.12 + R() * 0.52), r = 30 + R() * 80, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(250,252,250,${0.08 + R() * 0.16})`); q.addColorStop(1, 'rgba(250,252,250,0)'); g.fillStyle = q; for (const k of [-W, 0, W]) { g.save(); g.translate(k, 0); g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); } }
+  const tide = g.createLinearGradient(0, Y(DRINK - 0.05), 0, Y(DRINK + 0.012)); tide.addColorStop(0, 'rgba(112,82,28,0)'); tide.addColorStop(0.75, 'rgba(112,82,28,.55)'); tide.addColorStop(1, 'rgba(225,244,255,.5)'); g.fillStyle = tide; g.fillRect(0, Y(DRINK - 0.05), W, Y(0.062));
+  for (let i = 0; i < 430; i++) { const low = R() < 0.6, y = Y(low ? DRINK - 0.004 + R() * 0.03 : DRINK + 0.02 + R() * 0.28), r = 2 + Math.pow(R(), 2) * 9; g.fillStyle = 'rgba(220,244,255,.16)'; g.strokeStyle = `rgba(236,250,255,${0.35 + R() * 0.5})`; g.lineWidth = 1.6; g.beginPath(); g.arc(R() * W, y, r, 0, 7); g.fill(); g.stroke(); }
+  const y0 = Y(0.335), y1 = Y(0.57), h = y1 - y0, m0 = (y0 + y1) / 2; const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#0d3f9e'); q.addColorStop(1, '#0a1f5c'); g.fillStyle = q; g.fillRect(0, y0, W, h); g.fillStyle = '#f47b20'; g.fillRect(0, y0, W, 9); g.fillRect(0, y1 - 9, W, 9);
+  const bolt = (k, col) => { g.fillStyle = col; g.beginPath(); [[26, -118], [-46, 14], [-6, 14], [-28, 118], [50, -26], [8, -26]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * k, y * k)); g.closePath(); g.fill(); };
+  for (const m of [0, W / 2, W]) {
+    g.save(); g.translate(m, m0); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    g.save(); g.translate(0, -34); g.font = '900 206px "Arial Black",Arial,system-ui,sans-serif'; g.fillStyle = '#ffffff'; g.fillText('G', 0, 8, 210); g.translate(12, 0); g.strokeStyle = '#0c318a'; g.lineWidth = 12; g.beginPath(); [[26, -118], [-46, 14], [-6, 14], [-28, 118], [50, -26], [8, -26]].forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x * 0.86, y * 0.86)); g.closePath(); g.stroke(); bolt(0.86, '#f47b20'); g.restore();
+    g.font = 'italic 900 56px "Arial Black",Arial,system-ui,sans-serif'; g.lineWidth = 9; g.strokeStyle = '#071640'; g.strokeText('GATORADE', 0, 102, 330); g.fillStyle = '#ffffff'; g.fillText('GATORADE', 0, 102, 330); g.restore();
+  }
+  for (const m of [W / 4, W * 0.75]) { g.save(); g.translate(m, m0); g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = '800 30px system-ui,sans-serif'; g.fillText('BLUE BOLT', 0, -40, 200); g.fillText('600 ML', 0, 0, 200); g.fillStyle = '#f47b20'; g.font = '900 34px system-ui,sans-serif'; g.fillText('HARTLEY\u2019S', 0, 50, 220); g.restore(); }
+  for (const m of [0, W / 2, W]) { // signed in white marker, front and back
+    g.save(); g.translate(m, Y(0.845)); g.rotate(-0.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 700 104px "Segoe Script","Brush Script MT","Dancing Script",cursive'; g.lineJoin = g.lineCap = 'round'; for (const [k, w] of [['rgba(6,40,96,.55)', 9], ['#ffffff', 2]]) { g.strokeStyle = k; g.lineWidth = w; g.strokeText('Hartley', 0, 0, 330); } g.fillStyle = '#ffffff'; g.fillText('Hartley', 0, 0, 330);
+    for (const [k, w] of [['rgba(6,40,96,.55)', 13], ['#ffffff', 7]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.moveTo(-150, 66); g.bezierCurveTo(-40, 40, 70, 44, 166, 50); g.bezierCurveTo(90, 56, 10, 66, -36, 84); g.stroke(); } g.restore();
+  }
+  for (let i = 0; i < 26; i++) { const x = R() * W, y = y0 + R() * h, l = 20 + R() * 60; g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1 + R() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * (R() - 0.5), Math.min(y1, y + l)); g.stroke(); } // scuffed
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function gatorMesh(b) {
+  const o = new THREE.Group(), L = LEN * b.len, add = (g, m, order = 0) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; o.add(k); }, see = (color, opacity, side = THREE.FrontSide) => new THREE.MeshLambertMaterial({ color, transparent: true, opacity, side, depthWrite: false }), shiny = (color, shininess = 50) => new THREE.MeshPhongMaterial({ color, specular: 0x999999, shininess });
+  const turn = (from, k, shut) => { // the bottle, or what's in it, spun round and then squashed a little front to back
+    const p = shut ? [new THREE.Vector2(0, -from * L)] : [], N = 84; for (let i = 0; i <= N; i++) { const t = from + (1 - from) * i / N; p.push(new THREE.Vector2(Math.max(0, gatorShape(b, t).half - k), -t * L + (i === N ? k : 0))); } p.push(new THREE.Vector2(0, -L + k)); p.reverse();
+    const g = new THREE.LatheGeometry(p, 36), u = g.attributes.uv, q = g.attributes.position; for (let i = 0; i < u.count; i++) { const t = -q.getY(i) / L; u.setY(i, 1 - t); q.setZ(i, q.getZ(i) * DEEP + SIT * ease((t - 0.085) / 0.2)); } g.computeVertexNormals(); const n = g.attributes.normal, P = p.length, a = new THREE.Vector3(), c = new THREE.Vector3(); for (let j = 0; j < P; j++) { a.fromBufferAttribute(n, j).add(c.fromBufferAttribute(n, 36 * P + j)).normalize(); n.setXYZ(j, a.x, a.y, a.z); n.setXYZ(36 * P + j, a.x, a.y, a.z); } return g.translate(0, TOP, 0); // no crease where the ends meet
+  };
+  const skin = turn(0.07, 0); add(skin, see(0xa9c6d8, 0.3, THREE.BackSide), 1.1); add(turn(DRINK, 0.004, true), see(0x0f7fe0, 0.86), 1.3); add(skin, see(0xe4f2fa, 0.16), 1.5); add(skin, new THREE.MeshLambertMaterial({ map: gatorTex(), transparent: true, depthWrite: false }), 1.6); add(skin, new THREE.MeshMatcapMaterial({ matcap: shineTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }), 1.7);
+  // the lid, ridged so you can grip it, and the ring it snapped off
+  const lid = new THREE.CylinderGeometry(0.038, 0.0395, 0.034, 120, 1), v = lid.attributes.position; for (let i = 0; i < v.count; i++) { const a = Math.atan2(v.getZ(i), v.getX(i)), k = Math.hypot(v.getX(i), v.getZ(i)) > 0.01 ? 1 + 0.03 * Math.sign(Math.cos(a * 30)) : 1; v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } lid.computeVertexNormals(); const orange = shiny(0xf26a12, 40);
+  add(lid.scale(1, 1, 0.9).translate(0, TOP - 0.013, 0), orange); add(new THREE.CylinderGeometry(0.0375, 0.0375, 0.005, 40).scale(1, 1, 0.9).translate(0, TOP - 0.0345, 0), orange);
+  // garden hose, poked through a hole with a lump of putty round it, down into the drink
+  const t0 = 0.79, s = gatorShape(b, t0), at = (x, y) => new THREE.Vector3(x, s.y + y, SIT), path = new THREE.CatmullRomCurve3([at(s.half - 0.055, -0.05), at(s.half - 0.004, 0), at(s.half + 0.036, 0.042), at(s.half + 0.058, 0.082)]), hose = new THREE.TubeGeometry(path, 26, 0.0088, 14), end = path.getPoint(1), d = path.getTangent(1), aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), on = (g, k) => g.applyQuaternion(aim).translate(end.x + d.x * k, end.y + d.y * k, end.z);
+  const [hc, hg] = canvas(16, 64); hg.fillStyle = '#1f8a3c'; hg.fillRect(0, 0, 16, 64); hg.fillStyle = '#f0d43a'; hg.fillRect(0, 6, 16, 7); hg.fillRect(0, 38, 16, 7); const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; add(hose, new THREE.MeshPhongMaterial({ map: ht, specular: 0x555555, shininess: 30 }));
+  const putty = new THREE.IcosahedronGeometry(0.0185, 3), w = putty.attributes.position; for (let i = 0; i < w.count; i++) { const k = 0.82 + 0.4 * lumps(w.getX(i) * 170, w.getY(i) * 170, w.getZ(i) * 170); w.setXYZ(i, w.getX(i) * k, w.getY(i) * k, w.getZ(i) * k); } putty.computeVertexNormals(); add(putty.scale(0.62, 1, 1).rotateZ(0.8).translate(s.half + 0.001, s.y + 0.004, SIT), lam({ color: 0x3f7fd0 }));
+  packCone(add, on, 0.002, 0.0195); return o;
+}
 // A puff of powder where the ball hit, left hanging in the air as the bat swings on.
 function puffer() {
   const N = 70, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
@@ -265,7 +352,7 @@ export function buildBat(onShow = false) { // onShow: a floating display bat, wh
   const draw = () => { if (!prints) return; hits.forEach((h, i) => { spot(BATS[now], h, p, n); Q.setFromUnitVectors(z, n).multiply(roll.setFromAxisAngle(z, h.roll)); const d = h.size, old = 1 - (hits.length - 1 - i) / MARKS * 0.55; S.set(h.side === 'edge' ? Math.min(d, BATS[now].edge * 0.8) : d, d, 1); prints.setMatrixAt(i, M.compose(p, Q, S)); prints.setColorAt(i, tint.set(h.red ? 0xa3161c : 0x5a5f78).lerp(new THREE.Color(h.red ? 0xb5835a : 0xb49a6e), 1 - old)); }); prints.count = hits.length; prints.instanceMatrix.needsUpdate = true; if (prints.instanceColor) prints.instanceColor.needsUpdate = true; };
   bat.userData = { blade, gloves, get hits() { return hits; }, set(id) {
     if (!BATS[id]) id = 'classic'; if (now === id) return; now = id; const b = BATS[id];
-    made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
+    made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : b.gator ? gatorMesh(b) : b.bong ? bongMesh(b) : new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
     bat.traverse(o => { if (o !== prints && o !== ring) { o.castShadow = !onShow; o.frustumCulled = false; } }); draw();
   },
   // Leave the ball's print where it struck, with a ring round the newest one for a few seconds.
