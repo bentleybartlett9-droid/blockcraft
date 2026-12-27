@@ -87,9 +87,9 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // pad: extra reach of the bat (m). guide: how much the ball follows your swing. mercy: chance that a ball heading for the stumps is bowled past them instead. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
 // help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 2.6, react: 0.85, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.64, help: 1.4 },
-  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.1, react: 0.7, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.6, help: 1.3 },
-  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.4, react: 0.5, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.64, help: 1.18 },
+  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3, react: 0.72, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.56, help: 1.22 },
+  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.5, react: 0.62, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.54, help: 1.16 },
+  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.6, react: 0.48, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.6, help: 1.09 },
   legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.68, help: 1.05 },
 };
 

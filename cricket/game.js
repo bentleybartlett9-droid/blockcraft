@@ -104,11 +104,21 @@ const STYLE = {
 const FONT = 'system-ui,"Segoe UI",sans-serif';
 const popTex = tex(1024, 320, () => {}), popup = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.44), new THREE.MeshBasicMaterial({ map: popTex, transparent: true, depthTest: false, toneMapped: false })); popup.position.set(0, 5.7, -12); popup.renderOrder = 8; popup.visible = false; scene.add(popup);
 let popT = 0;
+const popHome = new THREE.Vector3(0, 5.7, -12);
 function show(big, small = '', color = '#fff', time = 2.6) {
+  popup.position.copy(popHome); popup.scale.setScalar(1);
   const { g } = popTex.userData; g.clearRect(0, 0, 1024, 320); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0a1230';
   g.font = `900 150px ${FONT}`; g.lineWidth = 22; g.strokeText(big, 512, 112, 980); g.fillStyle = color; g.fillText(big, 512, 112, 980);
   g.font = `700 58px ${FONT}`; g.lineWidth = 14; g.strokeText(small, 512, 250, 980); g.fillStyle = '#fff'; g.fillText(small, 512, 250, 980);
   popTex.needsUpdate = true; popup.visible = true; popT = time;
+}
+// You are out: a red board in front of wherever you are looking, with how it happened and what the batter made.
+function showOut(how, why, made, time) {
+  const { g } = popTex.userData; g.clearRect(0, 0, 1024, 320); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#b3121d'; g.beginPath(); g.roundRect(6, 6, 1012, 308, 36); g.fill(); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff';
+  g.font = `900 140px ${FONT}`; g.fillText('OUT!', 512, 88, 960); g.font = `800 54px ${FONT}`; g.fillText(`${how}: ${why}`, 512, 194, 960); g.font = `600 44px ${FONT}`; g.fillText(made, 512, 264, 960);
+  popTex.needsUpdate = true; popup.visible = true; popT = time; popup.scale.setScalar(1.15); popup.position.copy(popHome);
+  if (renderer.xr.isPresenting) { const at = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), to = camera.getWorldDirection(new THREE.Vector3()); to.y = 0; if (to.length() > 0.1) popup.position.copy(at).addScaledVector(to.normalize(), 7).setY(at.y + 0.9); }
 }
 const hudTex = tex(1024, 600, () => {}), hud = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.289), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, toneMapped: false })); hud.rotation.order = 'YXZ'; scene.add(hud);
 function need() {
@@ -287,7 +297,7 @@ function toMenu() { timers = []; arrival = null; simNext = declareNext = false; 
 function place() { // things that depend on which end you are at, and which side is the off side
   const o = off(), b = bowling(); if (b) { hud.position.set(3.1, 0.85, -12.6); hud.rotation.set(0.1, Math.PI + 0.42, 0); menu.position.set(0.6, 1.5, -16.9); menu.rotation.y = Math.PI; }
   else { hud.position.set(-o * 2.7, 0.8, -7.5); hud.rotation.set(-0.15, o * 0.42, 0); menu.position.set(-o * 0.4, 1.5, -3.5); menu.rotation.y = 0; }
-  popup.position.set(0, b ? 3.5 : 3.25, b ? -11 : -12); setField('pace'); if (renderer.xr.isPresenting && rigEnd !== b) recentre();
+  popHome.set(0, b ? 3.5 : 3.25, b ? -11 : -12); popup.position.copy(popHome); popup.scale.setScalar(1); setField('pace'); if (renderer.xr.isPresenting && rigEnd !== b) recentre();
 }
 let setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
 function setField(kind) {
@@ -362,7 +372,7 @@ function facing(m = match) {
 }
 let met = ''; // the last bowler you were introduced to
 function nextBall() {
-  if (game.part && !match.done) { const s = playOn() || arrival; arrival = null; if (s) { ball.visible = false; aimRing.visible = false; waited(s); return; } }
+  if (game.part && !match.done) { const s = playOn() || arrival; arrival = null; if (s) { newBat = false; ball.visible = false; aimRing.visible = false; waited(s); return; } }
   R = null; missed = null; dress(); if (net) { netBall(); return; }
   if (bowling()) { bowlReady(); return; }
   bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trailPts = []; swing.t = 9;
@@ -376,7 +386,8 @@ function nextBall() {
   const st = STYLE[D.kind], b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 6);
   for (const f of [...fielders, umpire]) if (f !== bowler) goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6);
   state = 'ready'; T = 0; taps = 0; drawScore();
-  const q = match.bowler, own = P.STYLES[facing().st]; if (q && own && met !== q.n + own.name) { met = q.n + own.name; show(q.n, `${own.name} from the far end`, '#fff', 1.7); }
+  const q = match.bowler, own = P.STYLES[facing().st]; if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
+  else if (q && own && met !== q.n + own.name) { met = q.n + own.name; show(q.n, `${own.name} from the far end`, '#fff', 1.7); }
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' ? 1 : 1.5;
@@ -421,7 +432,7 @@ function throughGate(pts) {
   for (let i = 1; i < pts.length; i++) { const d = p => p.x * s - p.z * c - gate.R; if (d(pts[i - 1]) < 0 && d(pts[i]) >= 0) { const side = pts[i].x * c + pts[i].z * s; return Math.abs(side) < 4.5 && pts[i].y < 5 ? i : 0; } }
   return 0;
 }
-let missed = null;
+let missed = null, newBat = false;
 // How far a ball that beat the bat missed the stumps by, when it was close enough to show again.
 function nearMiss() { const m = delivery && Math.abs(D.arrive.x + (delivery.p.x - D.arrive.x) * 0.15) - P.STUMP_HALF_W; if (m === null || m > 0.22 || D.arrive.y > 1.1) return null; return Math.max(0.01, m); }
 function bowled(text) {
@@ -450,11 +461,14 @@ function hitWicket() {
 function finish(r, big, small, color = '#fff', wait = 3) {
   state = 'done'; const wicket = r.wicket, bw = bowling();
   if (net && !net.owner) return; // the batter's headset keeps the score
-  const s0 = match.who === 'you' && !gate ? match.striker : null, r0 = s0?.r; if (r.wide) match.add({ wide: true }); else match.add(r);
+  const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r; if (r.wide) match.add({ wide: true }); else match.add(r);
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
   if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; fielders.forEach(f => { if (!f.target) f.setMode('cheer'); else f.target.then = 'cheer'; }); umpire.setMode('out'); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; }
-  show(big, small, color, wait); say(comment(r, big)); drawScore();
+  if (wicket && !bw) {
+    const how = big.replace('!', ''), who = match.field?.names?.[(r.by ?? 0) % match.field.names.length]; wait = 4; buzz(1, 400); newBat = !match.done && !!bt && match.striker !== bt;
+    showOut(how, r.runout ? 'short of the crease' : r.how === 'c' ? `${who || 'the fielder'} took it on the full` : r.how === 'hw' ? 'your bat hit the stumps' : how === 'Played on' ? 'off your bat on to the stumps' : 'the ball hit the stumps', !bt ? `${match.runs}/${match.wickets}` : match.maxWickets === Infinity ? 'Only practice, so you keep batting' : `${bt.me && S.name ? S.name : bt.n} made ${bt.r} from ${bt.b} ball${bt.b === 1 ? '' : 's'}`, wait); say(`Out! ${comment(r, big)}`);
+  } else { show(big, small, color, wait); say(comment(r, big)); } drawScore();
   after(wait, afterBall);
 }
 function say(t) { if (!t) return; caption = t; drawScore(); speak(t, S.voice); }
