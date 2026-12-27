@@ -6,7 +6,7 @@ export const STUMP_H = 0.711, STUMP_HALF_W = 0.114;
 const G = 9.81, DRAG = 0.0065;
 
 // Bat space: origin at the bottom hand, blade runs along -Y, hitting face is +Z.
-export const BLADE = { x: 0.054, yTop: -0.13, yBot: -0.69, zFront: 0.02, zBack: -0.03, sweet: -0.50 };
+export const BLADE = { x: 0.054, yTop: -0.13, yBot: -0.69, zFront: 0.02, zBack: -0.034, sweet: -0.50 };
 
 const v = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -28,16 +28,23 @@ function nlerp(a, b, t) {
 }
 
 // ---------- delivery ----------
-// b: {p, v, swing, turn, keep, bounced}
+// b: {p, v, swing, turn, keep, spun, lift, bounced}. lift: how much the pitch makes it bounce.
+// Every ground has its own pitch.
+export const PITCHES = {
+  mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.35, lift: 0.97 },
+  adelaide: { note: 'The ball swings', swing: 1.3 }, arena: { note: 'Flat and good for hitting', turn: 0.8, swing: 0.8 }, village: { note: 'Slow, low and bumpy', lift: 0.9, keep: 0.95, bumps: 0.09 },
+};
 export function stepDelivery(b, dt) {
   const s = len(b.v), k = DRAG * s;
-  b.v.x += (-k * b.v.x + (b.bounced ? 0 : b.swing)) * dt;
-  b.v.y += (-G - k * b.v.y) * dt;
+  // In the air: a seamer swings late, a spinner drifts the other way first and then dips.
+  const late = b.bounced ? 0 : clamp((b.p.z + 18.5) / 7.5, 0.15, 1.7), rip = b.bounced || !b.spun ? 0 : b.turn;
+  b.v.x += (-k * b.v.x + late * b.swing - 0.4 * rip) * dt;
+  b.v.y += (-G - k * b.v.y - (0.45 * Math.abs(rip) + (b.bounced ? 0 : b.dip)) * late) * dt;
   b.v.z += -k * b.v.z * dt;
   b.p.x += b.v.x * dt; b.p.y += b.v.y * dt; b.p.z += b.v.z * dt;
   if (b.p.y < BALL_R && b.v.y < 0) {
     b.p.y = BALL_R;
-    b.v.y *= -0.57;
+    b.v.y *= -0.57 * (b.bounced ? 1 : b.lift);
     if (!b.bounced) { b.bounced = true; b.v.z *= b.keep; b.v.x += b.turn; b.bounceAt = { ...b.p }; }
     return true;
   }
@@ -45,7 +52,7 @@ export function stepDelivery(b, dt) {
 }
 
 export const newDelivery = (p, vel, d) =>
-  ({ p: { ...p }, v: { ...vel }, swing: d.swing, turn: d.turn, keep: d.keep, bounced: false, bounceAt: null });
+  ({ p: { ...p }, v: { ...vel }, swing: d.swing, turn: d.turn, keep: d.keep, spun: d.kind === 'spin', lift: d.lift ?? 1, dip: d.dip || 0, bounced: false, bounceAt: null });
 
 function fly(p, vel, d, zEnd) {
   const b = newDelivery(p, vel, d);
@@ -78,22 +85,32 @@ export function solveDelivery(release, d) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 // pad: extra reach of the bat (m). guide: how much the ball follows your swing. mercy: chance that a ball heading for the stumps is bowled past them instead. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
+// help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.1, react: 0.7, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.6 },
-  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.6, react: 0.6, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.55 },
-  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.6, react: 0.48, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.6 },
-  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.68 },
+  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 2.6, react: 0.85, reach: 0.4, hands: 0.08,  rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.64, help: 1.4 },
+  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.1, react: 0.7, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.6, help: 1.3 },
+  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.4, react: 0.5, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.64, help: 1.18 },
+  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.68, help: 1.05 },
 };
-export const BOWLERS = { mix: 'Mixed', pace: 'Pace', spin: 'Spin' };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.
+// turn: how far theirs spins compared with the usual.
 export const STYLES = {
-  fast: { name: 'Fast', kind: 'pace', speed: 1.08, balls: ['good', 'good', 'full', 'yorker', 'bouncer', 'bouncer', 'out'] },
-  swing: { name: 'Swing', kind: 'pace', speed: 0.97, balls: ['out', 'out', 'in', 'in', 'full', 'good', 'yorker'] },
-  medium: { name: 'Medium', kind: 'pace', speed: 0.86, balls: ['good', 'good', 'full', 'slower', 'slower', 'in', 'yorker'] },
-  off: { name: 'Off spin', kind: 'spin', speed: 1.03, balls: ['offbreak', 'offbreak', 'offbreak', 'arm'] },
-  leg: { name: 'Leg spin', kind: 'spin', speed: 0.94, balls: ['legbreak', 'legbreak', 'legbreak', 'googly', 'arm'] },
+  fast: { name: 'Fast', kind: 'pace', speed: 1.1, balls: ['good', 'good', 'full', 'yorker', 'bouncer', 'bouncer', 'out', 'reverse', 'slowbounce'] },
+  swing: { name: 'Swing', kind: 'pace', speed: 0.97, balls: ['out', 'out', 'in', 'in', 'full', 'good', 'yorker', 'offcut'] },
+  medium: { name: 'Medium', kind: 'pace', speed: 0.87, balls: ['good', 'full', 'slower', 'slower', 'legcut', 'legcut', 'offcut', 'yorker', 'slowbounce'] },
+  off: { name: 'Off spin', kind: 'spin', speed: 1, balls: ['offbreak', 'offbreak', 'offbreak', 'offbreak', 'topspin', 'arm'] },
+  finger: { name: 'Finger spin', kind: 'spin', speed: 1.05, balls: ['finger', 'finger', 'finger', 'finger', 'under', 'arm'] },
+  leg: { name: 'Leg spin', kind: 'spin', speed: 0.93, turn: 1.15, balls: ['legbreak', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper'] },
+  quick: { name: 'Fast spin', kind: 'spin', speed: 1.22, turn: 0.75, balls: ['legbreak', 'legbreak', 'googly', 'googly', 'flipper', 'topspin'] },
+  mystery: { name: 'Mystery spin', kind: 'spin', speed: 1.04, balls: ['offbreak', 'offbreak', 'doosra', 'carrom', 'carrom', 'flipper', 'topspin'] },
 };
+export const BOWLERS = { mix: 'Mixed', pace: 'Any pace', spin: 'Any spin', ...Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.name])) };
+// Five bowlers for an innings, never the same again: quick and slow take turns, and no two bowl alike.
+export function mixAttack() {
+  const deck = kind => Object.keys(STYLES).filter(k => STYLES[k].kind === kind).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(x => x[1]), q = deck('pace'), s = deck('spin');
+  return [q[0], s[0], q[1], s[1], Math.random() < 0.5 ? q[2] : s[2]];
+}
 // off: +1 when the off side is +x (right-hander), -1 for a left-hander.
 export function chooseDelivery(kind, level, off, sixes = false, style = null) {
   const L = LEVELS[level];
@@ -104,7 +121,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     d = { name: 'Slot ball', speed: rnd(23, 27), length: rnd(3.5, 5.5), line: off * rnd(-0.02, 0.18), swing: 0, turn: 0 };
     kind = 'pace';
   } else if (kind === 'pace') {
-    const type = pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']);
+    let type = pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']); if (type === 'slowbounce' && L.pace < 0.7) type = 'slower';
     d = { name: 'Good length', speed: rnd(35, 39), length: rnd(5.5, 7.5), line: off * rnd(-0.05, 0.3), swing: 0, turn: rnd(-0.4, 0.4) };
     if (type === 'full') Object.assign(d, { name: 'Full ball', length: rnd(3, 4.5) });
     if (type === 'out') Object.assign(d, { name: 'Outswinger', swing: off * 4, length: rnd(4, 6), line: off * rnd(0.05, 0.4) });
@@ -112,18 +129,28 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     if (type === 'yorker') Object.assign(d, { name: 'Yorker', length: rnd(1.7, 2.2), line: off * rnd(-0.08, 0.12) });
     if (type === 'bouncer') Object.assign(d, { name: 'Bouncer', length: rnd(9, 10.5), speed: rnd(36, 40), line: off * rnd(0.05, 0.3) });
     if (type === 'slower') Object.assign(d, { name: 'Slower ball', speed: rnd(27, 30), length: rnd(4, 6) });
+    if (type === 'slowbounce') Object.assign(d, { name: 'Slower bouncer', speed: rnd(28, 31), length: rnd(8.5, 10), line: off * rnd(0, 0.3) });
+    if (type === 'legcut') Object.assign(d, { name: 'Leg cutter', speed: rnd(32, 35), length: rnd(4.5, 6.5), line: off * rnd(0.02, 0.32), turn: off * rnd(0.9, 1.6) });
+    if (type === 'offcut') Object.assign(d, { name: 'Off cutter', speed: rnd(32, 35), length: rnd(4.5, 6.5), line: off * rnd(-0.08, 0.18), turn: -off * rnd(0.9, 1.6) });
+    if (type === 'reverse') Object.assign(d, { name: 'Reverse swinger', swing: -off * 5.5, length: rnd(2.2, 3.4), line: off * rnd(-0.08, 0.1) });
   } else {
-    const type = pick(own?.balls || ['offbreak', 'offbreak', 'legbreak', 'legbreak', 'googly', 'arm']);
+    const type = pick(own?.balls || ['offbreak', 'offbreak', 'finger', 'finger', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper', 'arm']);
     d = { name: 'Off break', speed: rnd(22, 25), length: rnd(3.5, 5.5), line: off * rnd(-0.08, 0.22), swing: 0, turn: -off * rnd(0.8, 1.8) };
     if (type === 'legbreak') Object.assign(d, { name: 'Leg break', turn: off * rnd(0.9, 2), line: off * rnd(0, 0.35) });
     if (type === 'googly') Object.assign(d, { name: 'Googly', turn: -off * rnd(0.8, 1.6) });
     if (type === 'arm') Object.assign(d, { name: 'Arm ball', turn: 0, speed: rnd(25, 27) });
+    if (type === 'finger') Object.assign(d, { name: 'Finger spinner', turn: off * rnd(0.7, 1.5), line: off * rnd(-0.03, 0.28), speed: rnd(22.5, 25) });
+    if (type === 'under') Object.assign(d, { name: 'Undercutter', turn: off * rnd(0, 0.3), line: off * rnd(-0.08, 0.12), speed: rnd(24.5, 26.5), lift: 0.8, keep: 0.92 });
+    if (type === 'topspin') Object.assign(d, { name: 'Top spinner', turn: 0, length: rnd(4.2, 6), dip: 2.2, lift: 1.2 });
+    if (type === 'flipper') Object.assign(d, { name: 'Flipper', turn: 0, speed: rnd(25.5, 27.5), length: rnd(4, 5.8), line: off * rnd(-0.06, 0.12), lift: 0.66, keep: 0.95 });
+    if (type === 'doosra') Object.assign(d, { name: 'Doosra', turn: off * rnd(0.7, 1.4), line: off * rnd(0, 0.28) });
+    if (type === 'carrom') Object.assign(d, { name: 'Carrom ball', turn: off * rnd(1, 1.9), line: off * rnd(0, 0.32), speed: rnd(21.5, 23.5) });
   }
-  d.kind = kind; if (own) d.speed *= own.speed;
-  d.keep = kind === 'spin' ? 0.82 : 0.9;
-  // Slow spin barely slows further, or it would be unplayably loopy.
-  d.speed *= kind === 'spin' ? mix(1, L.pace, 0.45) : L.pace;
-  d.swing *= L.pace;
+  d.kind = kind; if (own) { d.speed *= own.speed; if (kind === 'spin') d.turn *= own.turn || 1; }
+  d.keep ??= kind === 'spin' ? 0.82 : 0.9;
+  // Spin slows down less than pace does on the easier levels, or it would be unplayably loopy, but it is always the slower of the two.
+  d.speed *= kind === 'spin' ? mix(1, L.pace, 0.62) : L.pace;
+  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= mix(0.45, 1, L.pace);
   return d;
 }
 
@@ -160,14 +187,19 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
     const nw = rotate(q, nl);
     const r = v(w.x - hand.x, w.y - hand.y, w.z - hand.z);
     const bv = v(batV.x + batW.y * r.z - batW.z * r.y, batV.y + batW.z * r.x - batW.x * r.z, batV.z + batW.x * r.y - batW.y * r.x);
-    bv.x *= power; bv.y *= power; bv.z *= power;
+    const push0 = power * mix(L.help, 1, clamp((len(bv) - 7) / 11, 0, 1)) * clamp(len(bv) / 3, 0, 1) + (power > 1 ? 1 - clamp(len(bv) / 3, 0, 1) : 0); bv.x *= push0; bv.y *= push0; bv.z *= push0; // a real swing in a headset is slower than a batter's: gentle ones get the most help, a still bat gets none
     const rel = v(ballV.x - bv.x, ballV.y - bv.y, ballV.z - bv.z);
     const vn = dot(rel, nw);
     if (vn >= 0) continue;
     const offLen = Math.abs(l.y - BLADE.sweet) / (0.3 * kind.sweet), offWid = Math.abs(l.x) / hx / Math.sqrt(kind.sweet);
     const quality = clamp(1 - 0.5 * offLen * offLen - 0.35 * offWid * offWid, edge ? 0 : L.pad * 5, 1);
-    const e = mix(0.18, 0.55, quality), massRatio = mix(0.62, 0.89, quality);
-    const j = -(1 + e) * massRatio * vn, grip = 0.12;
+    // The bat is a free body when the ball meets it: away from its balance point it turns instead of pushing back, so toe and edge hits lose power.
+    const mass = 1.15 * Math.pow(kind.weight || 1, 0.6), off = l.x / L.assist / Math.sqrt(kind.w * kind.sweet), low = (l.y - BLADE.sweet) / Math.sqrt(kind.sweet);
+    const give = 1 / mass + low * low / 0.18 + off * off / 0.0042, ratio = 1 / (1 + BALL_M * give), e = mix(0.18, 0.62, quality) * (1 - 0.0022 * Math.max(0, -vn - 25));
+    const j = -(1 + e) * ratio * vn, grip = 0.12;
+    if (!edge) { // hit towards one side, the face twists open or shut while the ball is on it
+      const a = clamp(BALL_M * j * off / 0.0022 * 0.0005, -0.22, 0.22) * (1 - L.guide), c1 = Math.cos(a), s1 = Math.sin(a), face = Math.sign(nl.z) || 1, t = v(nl.x * c1 + nl.z * s1 * face, nl.y, nl.z * c1 - nl.x * s1 * face), m = rotate(q, t); nw.x = m.x; nw.y = m.y; nw.z = m.z;
+    }
     const out = v(0, 0, 0);
     for (const a of ['x', 'y', 'z']) out[a] = ballV[a] + j * nw[a] - grip * (rel[a] - vn * nw[a]);
     const swing = Math.hypot(bv.x, bv.z), flat = Math.hypot(out.x, out.z);
@@ -176,14 +208,17 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
       const low = -flat * mix(0.6, 0.06, Math.min(1, L.guide * 2)); if (out.y < low) out.y = low; // not driven straight into the turf
     }
     // Beating the infield is easy; clearing the rope takes a hard swing out of the middle.
-    const s = len(out), fast = 20, most = mix(22, 45, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
+    if (!edge && quality > 0.4 && flat > 8) { // well hit and going up: ease it towards the angle that carries furthest
+      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.85 ? 0.75 : el > 0.1 && el < 0.52 ? 0.52 : el, e1 = mix(el, to, Math.min(1, L.guide * 1.5)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
+    }
+    const s = len(out), fast = 20, most = mix(24, 45, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
     if (s > want) for (const a of ['x', 'y', 'z']) out[a] *= want / s;
     // Friction along the face spins the ball: cutting under it makes it hang, slicing across it makes it curl.
     const rt = v(rel.x - vn * nw.x, rel.y - vn * nw.y, rel.z - vn * nw.z), ks = 2.5 * grip / BALL_R;
     const spin = v(ks * (nw.y * rt.z - nw.z * rt.y), ks * (nw.z * rt.x - nw.x * rt.z), ks * (nw.x * rt.y - nw.y * rt.x)), sl = len(spin); if (sl > 120) for (const a of ['x', 'y', 'z']) spin[a] *= 120 / sl;
     // Start clear of the bat.
     const push = Math.max(0, BALL_R - dist) + 0.002;
-    return { p: v(w.x + nw.x * push, Math.max(BALL_R, w.y + nw.y * push), w.z + nw.z * push), v: out, quality, edge, spin, side: clamp(l.x / hx, -1, 1), up: l.y - BLADE.sweet, batSpeed: len(bv) / power, t };
+    return { p: v(w.x + nw.x * push, Math.max(BALL_R, w.y + nw.y * push), w.z + nw.z * push), v: out, quality, edge, spin, side: clamp(l.x / hx, -1, 1), up: l.y - BLADE.sweet, at: { x: clamp(l.x / hx, -1, 1), y: clamp(l.y, yBot, BLADE.yTop), side: Math.abs(l.x) > hx * 0.98 && Math.abs(nl.x) > Math.abs(nl.z) ? 'edge' : nl.z >= 0 ? 'face' : 'back' }, batSpeed: len(bv) / push0, t };
   }
   return null;
 }
@@ -254,6 +289,20 @@ export function simulatePath(p, vel, safe = false, spin = null) { // safe: it ca
     carry = Math.hypot(q.x - p.x, q.z - p.z);
   }
   return { pts, end, carry };
+}
+
+// A ball nobody is chasing any more: over the rope, off the boards, up into the seats and back down. Returns false once it has stopped.
+export function rollOn(o, dt) {
+  const w = o.w ??= { x: 0, y: 0, z: 0 }, r0 = radius(o.p); let { x, y, z } = o.v; const k = DRAG * len(o.v);
+  o.v.x -= k * x * dt; o.v.y -= (G + k * y) * dt; o.v.z -= k * z * dt; for (const a of ['x', 'y', 'z']) o.p[a] += o.v[a] * dt;
+  const r = radius(o.p), nx = (o.p.x - FIELD.cx) / (r || 1), nz = (o.p.z - FIELD.cz) / (r || 1), vr = o.v.x * nx + o.v.z * nz;
+  if (r0 < 67.9 && r >= 67.9 && o.p.y < 1.1 && vr > 0) { o.v.x -= 1.35 * vr * nx; o.v.z -= 1.35 * vr * nz; o.p.x -= (r - 67.85) * nx; o.p.z -= (r - 67.85) * nz; o.v.y *= 0.6; } // the advertising boards
+  const floor = r < 70 ? BALL_R : r < 88 ? 2 + (r - 70) * 0.5 : 14.5 + (r - 84) * 0.62;
+  if (o.p.y < floor) {
+    o.p.y = floor; if (r < 70) { if (o.v.y < -0.7) turfBounce(o.v, w); else { o.v.y = 0; const h = Math.hypot(o.v.x, o.v.z), f = h > 0 ? Math.max(0, h - 3.2 * dt) / h : 0; o.v.x *= f; o.v.z *= f; } }
+    else { o.v.y = Math.abs(o.v.y) * 0.32; o.v.x = o.v.x * 0.35 - nx * 0.8; o.v.z = o.v.z * 0.35 - nz * 0.8; o.hops = (o.hops || 0) + 1; } // seats and people
+  }
+  return !(o.hops > 7 || (r < 70 && o.v.y === 0 && Math.hypot(o.v.x, o.v.z) < 0.05));
 }
 
 // Who gets to the ball first? fielders: [{x,z,role}]

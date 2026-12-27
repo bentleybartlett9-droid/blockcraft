@@ -1,5 +1,5 @@
 // Match formats: who bats when, targets, simulated innings, Tests, tournament, career. No graphics in here.
-import { LEVELS, STYLES } from './physics.js';
+import { LEVELS, STYLES, mixAttack } from './physics.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 
 // balls: per innings. day: daylight. white: white clothing and a red ball. bowl: you are the bowler.
@@ -60,7 +60,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
   }
   // ---- the scorecard: who has faced and bowled what ----
   deal(order, attack, me = -1) { // names in batting order, and the bowlers, who take an over each in turn
-    this.order = order; this.field = attack; this.meAt = me; const b = attack.bowlers.map((n, i) => { const st = ATTACK[i % 5]; return { n, st, k: STYLES[st].kind, b: 0, r: 0, w: 0 }; });
+    this.order = order; this.field = attack; this.meAt = me; const b = attack.bowlers.map((n, i) => { const st = (attack.types || ATTACK)[i % 5]; return { n, st, k: STYLES[st].kind, b: 0, r: 0, w: 0 }; });
     this.bats = []; this.on = [0, 1]; this.in(); this.in(); this.bowl = b; this.cur = 0; return this;
   }
   in() { this.bats.push({ n: this.order[this.bats.length % this.order.length], r: 0, b: 0, f: 0, s: 0, out: '', ...(this.bats.length === this.meAt ? { me: true } : {}) }); return this.bats.length - 1; }
@@ -117,7 +117,7 @@ export class Game {
     if (who === 'foe') return l(SQUAD[this.foe] ? this.foe : 'away'); const s = l('you'); if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return who === 'you' ? this.me : this.foe; }

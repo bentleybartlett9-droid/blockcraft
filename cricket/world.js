@@ -129,6 +129,7 @@ export function buildWorld(scene, renderer) {
     for (const x of [-0.048, 0.048]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.1, 8).rotateZ(Math.PI / 2), led); b.position.set(x, STUMP_H + 0.008, 0); G.add(b); parts.push(b); }
     const home = parts.map(p => p.position.clone()); let vel = null;
     return {
+      get down() { return !!vel; },
       reset() { vel = null; led.emissive.set(0); wood.emissive.set(0); parts.forEach((p, i) => { p.position.copy(home[i]); p.rotation.set(0, 0, 0); }); },
       smash(v) { led.emissive.set(0xff1a1a); wood.emissive.set(0x661000); vel = parts.map((p, i) => ({ v: new THREE.Vector3((Math.random() - 0.5) * 3, i > 2 ? 3 + Math.random() * 2 : 0.8 + Math.random(), v.z * (i > 2 ? 0.2 : 0.07) + Math.random()), w: new THREE.Vector3(Math.sign(v.z) * (3 + Math.random() * 6), 0, (Math.random() - 0.5) * 7) })); },
       update(dt) { if (vel) parts.forEach((p, i) => { const q = vel[i]; q.v.y -= 9.8 * dt; p.position.addScaledVector(q.v, dt); const flat = Math.abs(p.rotation.x) > 1.45; if (!flat || i > 2) { p.rotation.x += q.w.x * dt; p.rotation.z += q.w.z * dt; } if (p.position.y < 0.02) { p.position.y = 0.02; q.v.multiplyScalar(0.6); q.v.y = 0; if (i > 2) q.w.multiplyScalar(0.7); else if (flat) q.w.set(0, 0, 0); } }); },

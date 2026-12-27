@@ -1,6 +1,6 @@
 # Sound credits
 
-All from freesound.org, all Creative Commons 0 (public domain). Cut and mixed with tools/sounds.py.
+All from freesound.org, all Creative Commons 0 (public domain). Cut and mixed with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
 
 - Catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/813394/
 - Cricket ball bouncing on a bat.wav by GH0STY_XD: https://freesound.org/s/594342/
