@@ -20,7 +20,7 @@ function stumpShape() {
   const g = turned([[0.0172, 0], [0.0184, 0.05], [0.0190, 0.3], [0.0188, 0.626], [0.0168, 0.629], [0.0168, 0.632], [0.0188, 0.635], [0.0188, 0.652], [0.0168, 0.655], [0.0168, 0.658], [0.0190, 0.661], [0.0190, 0.692], [0.0178, 0.701], [0.0145, 0.7075], [0.008, 0.7105], [0, H]], 16);
   const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setY(i, p.getY(i) / H); return g; // painted by height, not by how the points are spaced
 }
-function bailShape() { const h = [[0.0001, -0.054], [0.0052, -0.0535], [0.0056, -0.037], [0.0098, -0.034], [0.0108, -0.026], [0.0088, -0.017], [0.0088, -0.012], [0.0106, -0.008], [0.0106, 0.008], [0.0088, 0.012], [0.0088, 0.017], [0.0108, 0.026], [0.0098, 0.034], [0.0056, 0.037], [0.0052, 0.0535], [0.0001, 0.054]]; return turned(h, 12).rotateZ(Math.PI / 2); }
+function bailShape() { const h = [[0.0001, -0.054], [0.0052, -0.0535], [0.0056, -0.037], [0.0098, -0.034], [0.0108, -0.026], [0.0088, -0.017], [0.0088, -0.012], [0.0106, -0.008], [0.0106, 0.008], [0.0088, 0.012], [0.0088, 0.017], [0.0108, 0.026], [0.0098, 0.034], [0.0056, 0.037], [0.0052, 0.0535], [0.0001, 0.054]]; return turned(h.map(([r, y]) => [r * 1.45, y]), 14).rotateZ(Math.PI / 2); } // a touch thicker than the real thing, so you can see them from where you bat
 
 let shapes = null, skins = null;
 export function buildStumps(scene, z) {
@@ -28,11 +28,11 @@ export function buildStumps(scene, z) {
   const G = new THREE.Group(); G.position.z = z; scene.add(G);
   const post = new THREE.MeshPhongMaterial({ map: skins.wood, shininess: 42, specular: 0x3a342a }), cross = new THREE.MeshPhongMaterial({ map: skins.bail, shininess: 42, specular: 0x3a342a }), parts = [];
   for (const x of [-0.095, 0, 0.095]) { const s = new THREE.Mesh(shapes[0], post); s.position.x = x; s.castShadow = true; G.add(s); parts.push(s); }
-  for (const x of [-0.0475, 0.0475]) { const b = new THREE.Mesh(shapes[1], cross); b.position.set(x, H + 0.006, 0); b.castShadow = true; G.add(b); parts.push(b); }
+  for (const x of [-0.0475, 0.0475]) { const b = new THREE.Mesh(shapes[1], cross); b.position.set(x, H + 0.0085, 0); b.castShadow = true; G.add(b); parts.push(b); }
   { // the scuffed, watered earth they are knocked into
     const t = canvas(128, 64, g => { for (const x of [0.2125, 0.5, 0.7875]) { const q = g.createRadialGradient(x * 128, 32, 3, x * 128, 32, 17); q.addColorStop(0, 'rgba(52,34,18,.95)'); q.addColorStop(0.35, 'rgba(74,50,28,.6)'); q.addColorStop(1, 'rgba(90,64,38,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 64); } }); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.165).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false })); m.position.y = 0.012; m.renderOrder = 3; G.add(m); }
   const home = parts.map(p => p.position.clone()); let vel = null, bright = false, t = 0;
-  const light = on => { post.color.set(bright && on ? 0xff6a6a : 0xffffff); cross.color.set(bright ? on ? 0xff3030 : 0xeef4ff : 0xffffff); if (bright) { post.emissive.set(on ? 0xff0808 : 0x9fc4ff); post.emissiveIntensity = on ? 1.5 : 0.55; cross.emissive.set(on ? 0xff0808 : 0x35507f); cross.emissiveIntensity = on ? 1.6 : 0.6; } else { post.emissive.set(0); cross.emissive.set(0); } };
+  const light = on => { post.color.set(bright && on ? 0xff6a6a : 0xffffff); cross.color.set(bright ? on ? 0xff3030 : 0xffc21f : 0xf0b878); if (bright) { post.emissive.set(on ? 0xff0808 : 0x9fc4ff); post.emissiveIntensity = on ? 1.5 : 0.55; cross.emissive.set(on ? 0xff0808 : 0xa86a00); cross.emissiveIntensity = on ? 1.6 : 0.6; } else { post.emissive.set(0); cross.emissive.set(0); } };
   return {
     parts, get down() { return !!vel; }, glow: light,
     // bright: the coloured ones that flash when they are hit
