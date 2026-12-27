@@ -189,16 +189,22 @@ function aleMesh(b) {
   const cap = new THREE.CylinderGeometry(0.0225, 0.0265, 0.013, 84, 1), v = cap.attributes.position; for (let i = 0; i < v.count; i++) if (v.getY(i) < 0) { const a = Math.atan2(v.getZ(i), v.getX(i)), k = 1 + 0.05 * Math.cos(a * 21); v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } cap.computeVertexNormals();
   add(new THREE.MeshPhongMaterial({ color: 0xd9a531, specular: 0xfff0c0, shininess: 60 }), 0, cap.translate(0, TOP - 0.002, 0)); return o;
 }
-// A brass cone packed with bud: a few lumpy nugs heaped over the rim, light and dark green, with orange hairs and a dusting of crystals. on: puts a piece on the end of the stem, so far along it.
-function packCone(add, on, k0, r) {
-  const brass = new THREE.MeshPhongMaterial({ color: 0xc99a3c, specular: 0xfff0c0, shininess: 70, side: THREE.DoubleSide }), R = Math.random, parts = [], col = new THREE.Color(), hair = [], up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
-  add(on(new THREE.CylinderGeometry(r * 0.36, r * 0.36, 0.012, 14), k0), brass, 0); add(on(new THREE.CylinderGeometry(r, r * 0.36, 0.028, 24, 1, true), k0 + 0.018), brass, 0); add(on(new THREE.TorusGeometry(r, 0.0018, 6, 26).rotateX(Math.PI / 2), k0 + 0.032), brass, 0);
-  for (const [x, y, z, s] of [[0, 0.3, 0, 0.72], [0.5, 0.12, 0.1, 0.5], [-0.46, 0.14, 0.2, 0.52], [0.08, 0.12, -0.52, 0.5], [-0.1, 0.14, 0.54, 0.48], [0.3, 0.62, -0.12, 0.42], [-0.22, 0.7, 0.1, 0.44], [0.04, 1.02, 0.02, 0.34]]) {
+// Bud: lumpy nugs, light and dark green, with orange hairs and a dusting of crystals. list: where each one sits and how big it is, all times r.
+function nugs(list, r) {
+  const R = Math.random, parts = [], col = new THREE.Color(), hair = [], up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
+  for (const [x, y, z, s] of list) {
     const g = new THREE.IcosahedronGeometry(1, 3), q = g.attributes.position, c = new Float32Array(q.count * 3), h = R() * 40; for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i); const n = lumps(v.x * 3.4 + h, v.y * 3.4, v.z * 3.4), f = lumps(v.x * 9 + h, v.y * 9, v.z * 9), w = r * s * (0.72 + 0.42 * n + 0.2 * f); q.setXYZ(i, v.x * w + x * r, v.y * w + y * r, v.z * w + z * r); col.setHex(0x2c5a18).lerp(new THREE.Color(0x9ccc46), clamp(n * 0.55 + f * 0.75 - 0.15, 0, 1)); if (f > 0.8) col.lerp(new THREE.Color(0xf1f7dc), 0.45); col.toArray(c, i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); parts.push(g);
     for (let i = 0; i < 7; i++) { v.set(R() - 0.5, R() * 0.9, R() - 0.5).normalize(); const l = r * (0.22 + R() * 0.2); hair.push(new THREE.CylinderGeometry(0.0003, 0.0005, l, 4).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, v.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.3, R() - 0.5)).normalize())).translate((x + v.x * s) * r, (y + v.y * s) * r, (z + v.z * s) * r)); }
   }
-  add(on(mergeGeometries(parts), k0 + 0.03), lam({ vertexColors: true }), 0); add(on(mergeGeometries(hair), k0 + 0.03), lam({ color: 0xe0761c }), 0);
+  return [mergeGeometries(parts), mergeGeometries(hair)];
+}
+// A brass cone packed with it, heaped over the rim. on: puts a piece on the end of the stem, so far along it.
+function packCone(add, on, k0, r) {
+  const brass = new THREE.MeshPhongMaterial({ color: 0xc99a3c, specular: 0xfff0c0, shininess: 70, side: THREE.DoubleSide });
+  add(on(new THREE.CylinderGeometry(r * 0.36, r * 0.36, 0.012, 14), k0), brass, 0); add(on(new THREE.CylinderGeometry(r, r * 0.36, 0.028, 24, 1, true), k0 + 0.018), brass, 0); add(on(new THREE.TorusGeometry(r, 0.0018, 6, 26).rotateX(Math.PI / 2), k0 + 0.032), brass, 0);
+  const [bud, hairs] = nugs([[0, 0.3, 0, 0.72], [0.5, 0.12, 0.1, 0.5], [-0.46, 0.14, 0.2, 0.52], [0.08, 0.12, -0.52, 0.5], [-0.1, 0.14, 0.54, 0.48], [0.3, 0.62, -0.12, 0.42], [-0.22, 0.7, 0.1, 0.44], [0.04, 1.02, 0.02, 0.34]], r);
+  add(on(bud, k0 + 0.03), lam({ vertexColors: true }), 0); add(on(hairs, k0 + 0.03), lam({ color: 0xe0761c }), 0);
 }
 // The Billy: a beaker bong in green glass. A straight tube with an ice pinch, a wide foot with the water in it, and the stem and cone out of one side.
 const WATER = 0.7; // how far down the water starts
@@ -252,7 +258,7 @@ function gatorTex() { // on the plastic: smoke hanging inside, bubbles and a dir
   }
   for (const m of [W / 4, W * 0.75]) { g.save(); g.translate(m, m0); g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = '800 30px system-ui,sans-serif'; g.fillText('BLUE BOLT', 0, -40, 200); g.fillText('600 ML', 0, 0, 200); g.fillStyle = '#f47b20'; g.font = '900 34px system-ui,sans-serif'; g.fillText('HARTLEY\u2019S', 0, 50, 220); g.restore(); }
   for (const m of [0, W / 2, W]) { // signed in white marker, front and back
-    g.save(); g.translate(m, Y(0.845)); g.rotate(-0.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 700 104px "Segoe Script","Brush Script MT","Dancing Script",cursive'; g.lineJoin = g.lineCap = 'round'; for (const [k, w] of [['rgba(6,40,96,.55)', 9], ['#ffffff', 2]]) { g.strokeStyle = k; g.lineWidth = w; g.strokeText('Hartley', 0, 0, 330); } g.fillStyle = '#ffffff'; g.fillText('Hartley', 0, 0, 330);
+    g.save(); g.translate(m, Y(0.782)); g.rotate(-0.07); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 700 104px "Segoe Script","Brush Script MT","Dancing Script",cursive'; g.lineJoin = g.lineCap = 'round'; for (const [k, w] of [['rgba(6,40,96,.55)', 9], ['#ffffff', 2]]) { g.strokeStyle = k; g.lineWidth = w; g.strokeText('Hartley', 0, 0, 330); } g.fillStyle = '#ffffff'; g.fillText('Hartley', 0, 0, 330);
     for (const [k, w] of [['rgba(6,40,96,.55)', 13], ['#ffffff', 7]]) { g.strokeStyle = k; g.lineWidth = w; g.beginPath(); g.moveTo(-150, 66); g.bezierCurveTo(-40, 40, 70, 44, 166, 50); g.bezierCurveTo(90, 56, 10, 66, -36, 84); g.stroke(); } g.restore();
   }
   for (let i = 0; i < 26; i++) { const x = R() * W, y = y0 + R() * h, l = 20 + R() * 60; g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1 + R() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * (R() - 0.5), Math.min(y1, y + l)); g.stroke(); } // scuffed
@@ -272,6 +278,10 @@ function gatorMesh(b) {
   const t0 = 0.79, s = gatorShape(b, t0), at = (x, y) => new THREE.Vector3(x, s.y + y, SIT), path = new THREE.CatmullRomCurve3([at(s.half - 0.055, -0.05), at(s.half - 0.004, 0), at(s.half + 0.036, 0.042), at(s.half + 0.058, 0.082)]), hose = new THREE.TubeGeometry(path, 26, 0.0088, 14), end = path.getPoint(1), d = path.getTangent(1), aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), on = (g, k) => g.applyQuaternion(aim).translate(end.x + d.x * k, end.y + d.y * k, end.z);
   const [hc, hg] = canvas(16, 64); hg.fillStyle = '#1f8a3c'; hg.fillRect(0, 0, 16, 64); hg.fillStyle = '#f0d43a'; hg.fillRect(0, 6, 16, 7); hg.fillRect(0, 38, 16, 7); const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; add(hose, new THREE.MeshPhongMaterial({ map: ht, specular: 0x555555, shininess: 30 }));
   const putty = new THREE.IcosahedronGeometry(0.0185, 3), w = putty.attributes.position; for (let i = 0; i < w.count; i++) { const k = 0.82 + 0.4 * lumps(w.getX(i) * 170, w.getY(i) * 170, w.getZ(i) * 170); w.setXYZ(i, w.getX(i) * k, w.getY(i) * k, w.getZ(i) * k); } putty.computeVertexNormals(); add(putty.scale(0.62, 1, 1).rotateZ(0.8).translate(s.half + 0.001, s.y + 0.004, SIT), lam({ color: 0x3f7fd0 }));
+  // more of it sunk to the bottom of the drink, piled against the plastic, with crumbs drifting about above it
+  const H = HALF * b.w, floor = TOP - L * 0.972, pile = [], bits = []; for (let i = 0; i < 26; i++) { const a = i * 2.4, ring = i < 15 ? (i % 2 ? 0.7 : 0.75) : i < 22 ? 0.42 : 0.1, up = i < 15 ? (i % 2 ? -0.1 : 1.3) : i < 22 ? 1.4 : 2.2; pile.push([Math.cos(a) * ring * H / 0.012, up + Math.random() * 0.5, Math.sin(a) * ring * H * DEEP / 0.012, 0.95 + Math.random() * 0.35]); }
+  for (let i = 0; i < 34; i++) { const a = Math.random() * 6.3, q = 0.6 + Math.random() * 0.26, y = 0.05 + Math.pow(Math.random(), 1.6) * 0.075; bits.push(new THREE.IcosahedronGeometry(0.0011 + Math.random() * 0.0022, 0).scale(1, 0.6, 1).rotateZ(a).translate(Math.cos(a) * q * H, y, Math.sin(a) * q * H * DEEP)); }
+  const [buds, hairs] = nugs(pile, 0.012), sunk = o => lam({ transparent: true, ...o }), drop = g => g.translate(0, floor, SIT); add(drop(buds), sunk({ vertexColors: true, color: 0xdcefff }), 1.4); add(drop(hairs), sunk({ color: 0xe0761c }), 1.4); add(drop(mergeGeometries(bits)), sunk({ color: 0x5f9a35 }), 1.4);
   packCone(add, on, 0.002, 0.0195); return o;
 }
 // A puff of powder where the ball hit, left hanging in the air as the bat swings on.
