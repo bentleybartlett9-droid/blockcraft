@@ -19,7 +19,7 @@ export function addUser(name) {
   all.list.push({ id, name }); write(keyOf(id), { name }); write(LIST, all); return id;
 }
 export function dropUser(id) { // never the last one, and never the one playing
-  if (all.list.length < 2 || id === all.now) return false; all.list = all.list.filter(u => u.id !== id); write(LIST, all); try { localStorage.removeItem(keyOf(id)); } catch { /* nothing to remove */ } return true;
+  if (all.list.length < 2 || id === all.now) return false; all.list = all.list.filter(u => u.id !== id); write(LIST, all); try { localStorage.removeItem(keyOf(id)); localStorage.removeItem('headPin:' + id); } catch { /* nothing to remove */ } return true;
 }
 // Ask the browser not to clear the saves when it runs short of space.
 export const keepSafe = () => { try { navigator.storage?.persist?.().catch(() => {}); } catch { /* not offered */ } };

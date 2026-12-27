@@ -13,6 +13,8 @@ export const BATS = {
   long: { name: 'Longbow', blurb: 'Long blade. Digs out yorkers and full balls.', w: 0.96, len: 1.16, power: 1.05, sweet: 0.95, weight: 1.05, edge: 0.04, spine: 0.067, wood: ['#e6c78e', '#bd8f55'], ink: '#4b2394', ink2: '#7ee0ff', word: 'LONGBOW', grip: 0x3aa6d8 },
   nichols: { name: 'Gay Nichols', blurb: 'Loud, proud and big in the middle.', w: 1.03, len: 1, power: 1.06, sweet: 1.15, weight: 1.1, edge: 0.044, spine: 0.073, wood: ['#f1dcb0', '#d2a868'], ink: '#7b2fbe', ink2: '#ffffff', bands: ['#e5262b', '#ff8a1c', '#ffd91f', '#1fa64a', '#2459d6', '#8a2fc4'], word: 'GAY NICHOLS', grip: 0xffffff },
   tarrant: { name: 'Tarrant', blurb: 'The brother of all bats.', w: 1.05, len: 1.02, power: 1.1, sweet: 1.1, weight: 1.15, edge: 0.046, spine: 0.076, wood: ['#eed6a4', '#c99a5a'], ink: '#0b5c3a', ink2: '#ffcf33', word: 'TARRANT', grip: 0x12804f },
+  saturday: { name: 'Saturday Night', blurb: 'A bag of coke on a cricket bat handle.', w: 1.5, len: 0.78, power: 1.04, sweet: 1.2, weight: 1.2, edge: 0.04, grip: 0xe23b4a, bag: true, puff: [0xffffff, 0.8] },
+  scott: { name: 'Scott', blurb: 'A longneck of Coopers Pale Ale. Give it a roll first.', w: 1.16, len: 0.96, power: 1.1, sweet: 1.05, weight: 1.3, edge: 0.05, grip: 0x1f8a4c, ale: true, glass: true },
   vintage: { name: 'Grandad', blurb: 'Dark, thin and old. For showing off.', w: 0.9, len: 0.97, power: 0.88, sweet: 0.7, weight: 0.9, edge: 0.022, spine: 0.044, wood: ['#a9773f', '#6b4322'], ink: '#2c1a0c', ink2: '#e7cf9a', word: 'EST. 1921', grip: 0x5a3a22 },
 };
 
@@ -20,14 +22,21 @@ const TOP = -0.115, LEN = 0.575, HALF = 0.054, R0 = 0.0178; // blade: top, lengt
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n)), mix = (a, b, t) => a + (b - a) * t, ease = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 // The shape of a bat a fraction t of the way down the blade: half width, how thick the edges are, how thick the spine is, and where the face sits.
 function shape(b, t) {
-  const H = HALF * b.w, L = LEN * b.len, y = t * L, sh = 0.05 + 0.02 * b.w, up = clamp(y / sh, 0, 1), toe = L - y, rad = 0.024;
+  if (b.bag) return bagShape(b, t); if (b.ale) return aleShape(b, t); const H = HALF * b.w, L = LEN * b.len, y = t * L, sh = 0.05 + 0.02 * b.w, up = clamp(y / sh, 0, 1), toe = L - y, rad = 0.024;
   let half = mix(R0 + 0.001, H, Math.pow(Math.sin(up * Math.PI / 2), 0.85)); if (toe < rad) half -= rad * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(1 - toe / rad, 2))));
   const edge = mix(0.03, b.edge, ease(t / 0.4)) * mix(1, 0.8, ease((t - 0.8) / 0.2)), spine = Math.max(edge + 0.002, mix(R0 * 2, b.spine, ease(t / 0.66)) * mix(1, 0.62, ease((t - 0.76) / 0.24)));
   return { half, edge, spine, y: TOP - y, face: mix(R0, 0.02, up) - 0.0025 * Math.sin(t * Math.PI) };
 }
+// A zip bag: flat and square at the top, where the handle pokes in, and fat with powder lower down.
+function bagShape(b, t) {
+  const H = HALF * b.w, h = H * (1 + 0.012 * Math.sin(t * 29) + 0.009 * Math.sin(t * 67 + 2)) - 0.007 * (1 - ease(t / 0.02)) - 0.01 * ease((t - 0.97) / 0.03), edge = 0.004;
+  const tent = (R0 + 0.0015) * (1 - ease((t - 0.2) / 0.2)), fat = 0.029 * ease((t - 0.14) / 0.34) * (1 - 0.93 * ease((t - 0.86) / 0.14)) * (1 + 0.05 * Math.sin(t * 21 + 1));
+  const z = (x, k) => edge / 2 + Math.max(tent * Math.exp(-Math.pow(x / 0.024, 2)), fat * k * (1 - Math.pow(Math.min(1, Math.abs(x) / h), 2.5)) * (1 + 0.06 * Math.sin(x * 75 + t * 9)));
+  return { half: h, edge, y: TOP - t * LEN * b.len, face: edge / 2, front: x => z(x, 1), back: x => -z(x, 0.92) };
+}
 const crown = 0.0028; // the face is very slightly rounded across
-const faceZ = (s, x) => s.face - crown * Math.pow(x / s.half, 2);
-const backZ = (s, x) => { const a = Math.min(1, Math.hypot(x / s.half, 0.09) - 0.02); return s.face - s.edge - (s.spine - s.edge) * Math.pow(Math.max(0, 1 - a), 1.45); }; // hollowed out either side of a rounded spine
+const faceZ = (s, x) => s.front ? s.front(x) : s.face - crown * Math.pow(x / s.half, 2);
+const backZ = (s, x) => { if (s.back) return s.back(x); const a = Math.min(1, Math.hypot(x / s.half, 0.09) - 0.02); return s.face - s.edge - (s.spine - s.edge) * Math.pow(Math.max(0, 1 - a), 1.45); }; // hollowed out either side of a rounded spine
 function bladeGeometry(b) { // loft: a section at each step from shoulder to toe
   const H = HALF * b.w, rings = [], T = []; for (let i = 0; i <= 12; i++) T.push(0.13 * Math.pow(i / 12, 1.5)); for (let i = 1; i <= 22; i++) T.push(0.13 + 0.82 * i / 22); for (let i = 1; i <= 9; i++) T.push(0.95 + 0.05 * Math.sin(i / 9 * Math.PI / 2));
   const pos = [], uv = [], idx = [], U = { face: [0, 0.42], back: [0.42, 0.42], edge: [0.84, 0.16] };
@@ -74,6 +83,117 @@ function skin(b) { // three strips side by side: the face, the back and an edge
   // the rubber on the toe
   g.fillStyle = '#23201d'; g.fillRect(0, H * 0.984, W, H); g.fillStyle = 'rgba(60,36,14,.3)'; g.fillRect(0, H * 0.978, W, H * 0.006);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// The Saturday Night: a clear zip bag with loose white powder slumped in the bottom of it.
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+function lumps(x, y, z) { // smooth noise, 0 to 1
+  const h = (a, b, c) => { const n = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return n - Math.floor(n); }, i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = ease(x - i), v = ease(y - j), w = ease(z - k);
+  const f = q => mix(mix(h(i, j, q), h(i + 1, j, q), u), mix(h(i, j + 1, q), h(i + 1, j + 1, q), u), v); return mix(f(k), f(k + 1), w);
+}
+const heap = (b, x) => { const u = x / (HALF * b.w); return 0.3 + 0.055 * u + 0.02 * Math.sin(u * 5 + 1) + 0.012 * Math.sin(u * 17) - 0.045 * Math.exp(-u * u * 9); }; // how far down the bag the powder starts, higher where it banks up round the handle
+function powderGeometry(b) {
+  const L = LEN * b.len, NU = 46, NV = 52, parts = [];
+  for (const side of [1, -1]) {
+    const pos = [], uv = [], idx = [];
+    for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+      const u = -1 + 2 * i / NU, v = Math.pow(j / NV, 1.25), x0 = u * HALF * b.w * 0.97, top = heap(b, x0), t = top + (0.982 - top) * v, s = bagShape(b, t), x = u * (s.half - 0.0022), d = (t - top) * L;
+      const round = Math.sqrt(1 - Math.pow(1 - Math.min(1, d / 0.034), 2)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 9))) * Math.sqrt(Math.max(0, 1 - Math.pow(clamp((v - 0.9) / 0.1, 0, 1), 4))), n = 0.6 * lumps(x * 95, s.y * 95, side * 3) + 0.4 * lumps(x * 260, s.y * 260, side * 7);
+      const deep = side > 0 ? s.front(x) : -s.back(x); pos.push(x, s.y + (1 - Math.min(1, d / 0.02)) * (n - 0.5) * 0.012, side * round * Math.max(0.0004, deep * 0.95 - n * 0.0052)); uv.push(u * 0.25 + (side > 0 ? 0.25 : 0.75), 1 - t);
+    }
+    for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, c = a + NU + 1; idx.push(...(side > 0 ? [a, c, a + 1, a + 1, c, c + 1] : [a, a + 1, c, a + 1, c + 1, c])); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); parts.push(g.toNonIndexed());
+  }
+  for (let i = 0; i < 46; i++) { // rocks that never got crushed, along the top and against the plastic
+    const loose = i < 26, x = (Math.random() * 2 - 1) * HALF * b.w * 0.84, t = heap(b, x) + (loose ? Math.random() * 0.02 - 0.004 : 0.05 + Math.random() * 0.55), s = bagShape(b, t), r = loose ? 0.0025 + Math.random() * 0.006 : 0.004 + Math.random() * 0.006, k = Math.random() < 0.6 ? 1 : -1;
+    const g = new THREE.IcosahedronGeometry(r, 1), q = g.attributes.position, sq = 0.7 + Math.random() * 0.5; for (let a = 0; a < q.count; a++) { const w = 0.72 + 0.5 * lumps(q.getX(a) / r * 1.6 + i * 9, q.getY(a) / r * 1.6, q.getZ(a) / r * 1.6); q.setXYZ(a, q.getX(a) * w, q.getY(a) * w * sq, q.getZ(a) * w * (loose ? 1 : 0.6)); }
+    const deep = k > 0 ? s.front(x) : -s.back(x); g.rotateZ(Math.random() * 6); g.translate(x, s.y, loose ? (Math.random() * 2 - 1) * Math.max(0, deep * 0.8 - r) : k * Math.max(0, deep * 0.95 - r * 0.6)); g.computeVertexNormals(); parts.push(g);
+  }
+  return mergeGeometries(parts);
+}
+function powderTex() { // chalky: thousands of crumbs, each with a lit side and a shaded one
+  const [c, g] = canvas(1024, 1024), R = Math.random; g.fillStyle = '#f4f2ec'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 420; i++) { const x = R() * 1024, y = R() * 1024, r = 20 + R() * 70, q = g.createRadialGradient(x, y, 0, x, y, r), k = R() < 0.5; q.addColorStop(0, k ? 'rgba(255,255,255,.35)' : 'rgba(196,192,180,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 9000; i++) { const x = R() * 1024, y = R() * 1024, r = 0.8 + Math.pow(R(), 5) * 9; g.fillStyle = `rgba(140,136,126,${0.16 + R() * 0.2})`; g.beginPath(); g.ellipse(x + r * 0.35, y + r * 0.45, r, r * (0.6 + R() * 0.4), R() * 3, 0, 7); g.fill(); g.fillStyle = R() < 0.8 ? '#fdfcf9' : '#eceae2'; g.beginPath(); g.ellipse(x, y, r, r * (0.6 + R() * 0.4), R() * 3, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+const STRIPS = [[0, 430], [430, 430], [860, 164]]; // front, back and side of the bag on its pictures, 1024 across
+function filmTex() { // the plastic itself: nearly clear, cloudy at the seams, dusty inside, with the zip across the top
+  const W = 1024, H = 1024, [c, g] = canvas(W, H), R = Math.random; g.fillStyle = 'rgba(226,236,250,.12)'; g.fillRect(0, 0, W, H);
+  for (const [x0, w] of STRIPS) {
+    g.save(); g.beginPath(); g.rect(x0, 0, w, H); g.clip();
+    for (let i = 0; i < 700; i++) { const y = H * (0.1 + R() * 0.3), x = x0 + R() * w, a = Math.pow(R(), 2) * (y / H) * 1.1; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(x, y, 1 + R() * 7, 1 + R() * 5, R() * 3, 0, 7); g.fill(); } // powder stuck to the inside
+    for (let i = 0; i < 9; i++) { const y = H * (0.2 + R() * 0.16), x = x0 + R() * w, r = 26 + R() * 60, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.3)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    if (w > 200) for (const [x, d] of [[x0, 1], [x0 + w, -1]]) { const q = g.createLinearGradient(x, 0, x + d * 20, 0); q.addColorStop(0, 'rgba(240,246,255,.62)'); q.addColorStop(0.5, 'rgba(240,246,255,.22)'); q.addColorStop(1, 'rgba(240,246,255,0)'); g.fillStyle = q; g.fillRect(Math.min(x, x + d * 20), 0, 20, H); }
+    g.fillStyle = 'rgba(240,246,255,.5)'; g.fillRect(x0, 0, w, 5); g.fillRect(x0, H - 16, w, 16);
+    for (const [y, h, k] of [[58, 34, 'rgba(236,243,255,.34)'], [60, 7, 'rgba(255,255,255,.75)'], [69, 4, 'rgba(110,130,160,.4)'], [82, 7, 'rgba(255,255,255,.75)'], [90, 4, 'rgba(110,130,160,.4)'], [98, 9, 'rgba(214,32,44,.92)']]) { g.fillStyle = k; g.fillRect(x0, y, w, h); } // two ridges and the red line
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+function creaseTex() { // wrinkles, as a map of which way the plastic leans
+  const W = 512, H = 512, [c, g] = canvas(W, H), R = Math.random; g.fillStyle = '#808080'; g.fillRect(0, 0, W, H); g.lineCap = 'round';
+  const crease = (x, y, a, l, w) => { const bend = (R() - 0.5) * l * 0.5, ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l, mx = (x + ex) / 2 - Math.sin(a) * bend, my = (y + ey) / 2 + Math.cos(a) * bend; for (const [o, k] of [[0, 'rgba(255,255,255,.2)'], [w * 0.8, 'rgba(0,0,0,.2)']]) for (let q = 3; q > 0; q--) { g.strokeStyle = k; g.lineWidth = w * q / 3; g.beginPath(); g.moveTo(x + o, y + o); g.quadraticCurveTo(mx + o, my + o, ex + o, ey + o); g.stroke(); } };
+  for (const [a, b] of STRIPS) {
+    const x0 = a / 2, w = b / 2, m = x0 + w / 2; g.save(); g.beginPath(); g.rect(x0, 0, w, H); g.clip();
+    for (let i = 0; i < 26; i++) crease(m + (R() - 0.5) * 50, 60 + R() * 40, Math.PI / 2 + (R() - 0.5) * 2.2, 50 + R() * 130, 4 + R() * 9); // pulled out from the handle
+    for (let i = 0; i < 46; i++) { const l = R() < 0.5; crease(l ? x0 : x0 + w, 70 + R() * 430, l ? (R() - 0.5) * 1.2 : Math.PI + (R() - 0.5) * 1.2, 18 + R() * 60, 3 + R() * 7); } // puckers along the seams
+    for (let i = 0; i < 44; i++) crease(x0 + R() * w, 130 + R() * 380, R() * 6.3, 20 + R() * 70, 2 + R() * 6); g.restore();
+  }
+  const d = g.getImageData(0, 0, W, H), h = new Float32Array(W * H); for (let i = 0; i < h.length; i++) h[i] = d.data[i * 4] / 255; const at = (x, y) => h[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (at(x - 1, y) - at(x + 1, y)) * 3.2, dy = (at(x, y + 1) - at(x, y - 1)) * 3.2, l = 1 / Math.hypot(dx, dy, 1), i = (y * W + x) * 4; d.data[i] = 127.5 + 127.5 * dx * l; d.data[i + 1] = 127.5 + 127.5 * dy * l; d.data[i + 2] = 127.5 + 127.5 * l; }
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
+}
+function shineTex() { // what the plastic reflects: dark, with a big bright light up to one side and smaller ones round it
+  const [c, g] = canvas(256, 256); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.filter = 'blur(5px)';
+  for (const [x, y, w, h, a, k] of [[78, 62, 34, 13, -0.7, 1], [186, 88, 9, 34, 0.45, 0.75], [128, 214, 46, 7, 0, 0.35], [48, 142, 6, 30, 0.1, 0.45], [160, 40, 14, 6, 0.5, 0.6]]) { g.fillStyle = `rgba(255,255,255,${k})`; g.beginPath(); g.ellipse(x, y, w, h, a, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function bagMesh(b) {
+  const o = new THREE.Group(), film = bladeGeometry(b), L = LEN * b.len, add = (g, m, order) => { const q = new THREE.Mesh(g, m); q.renderOrder = order; o.add(q); };
+  add(powderGeometry(b), new THREE.MeshLambertMaterial({ map: powderTex(), emissive: 0x23221f }), 0);
+  add(new THREE.CylinderGeometry(R0 - 0.001, R0 * 0.8, L * 0.36, 16).translate(0, TOP - L * 0.18, 0), new THREE.MeshLambertMaterial({ color: 0xc99d61 }), 0); // the bare cane, going down into the powder
+  add(film, new THREE.MeshLambertMaterial({ map: filmTex(), transparent: true, depthWrite: false }), 1);
+  add(film, new THREE.MeshMatcapMaterial({ matcap: shineTex(), normalMap: creaseTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }), 1); return o;
+}
+// The Scott: a longneck of Coopers Pale Ale, with a label drawn for the game, a little flatter than a real one so the ball meets the front of it.
+const FLAT = 0.7, MID = -0.011; // how deep the bottle is against its width, and where its middle sits
+function aleShape(b, t) {
+  const H = HALF * b.w, half = mix(0.0255, H, ease((t - 0.1) / 0.3)) + 0.0016 * Math.exp(-Math.pow((t - 0.03) / 0.018, 2)) - 0.012 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(clamp((t - 0.975) / 0.025, 0, 1), 2)))), z = x => half * FLAT * Math.sqrt(Math.max(0, 1 - Math.pow(x / half, 2)));
+  const m = MID * ease((t - 0.1) / 0.3); return { half, edge: 0, y: TOP - t * LEN * b.len, face: m, front: x => m + z(x), back: x => m - z(x) };
+}
+function aleTex() { // everything on and in the glass: the head, bubbles, cold drops, and the label, once on the front and once on the back
+  const W = 1024, H = 1664, [c, g] = canvas(W, H), R = Math.random, Y = t => t * H;
+  const foam = g.createLinearGradient(0, Y(0.2), 0, Y(0.31)); foam.addColorStop(0, 'rgba(255,248,226,0)'); foam.addColorStop(0.2, 'rgba(255,248,226,.9)'); foam.addColorStop(0.75, 'rgba(255,240,205,.85)'); foam.addColorStop(1, 'rgba(255,236,190,0)'); g.fillStyle = foam; g.fillRect(0, Y(0.2), W, Y(0.11));
+  for (let i = 0; i < 1500; i++) { const y = Y(0.21 + R() * 0.09); g.fillStyle = `rgba(${R() < 0.5 ? '255,255,250' : '214,178,110'},${0.2 + R() * 0.4})`; g.beginPath(); g.arc(R() * W, y, 1 + R() * 6, 0, 7); g.fill(); }
+  for (let i = 0; i < 900; i++) { const y = Y(0.3 + R() * 0.68), r = 1 + R() * 3; g.strokeStyle = `rgba(255,238,180,${0.25 + R() * 0.5})`; g.lineWidth = 1.2; g.beginPath(); g.arc(R() * W, y, r, 0, 7); g.stroke(); }
+  for (let i = 0; i < 420; i++) { const x = R() * W, y = Y(0.05 + R() * 0.93), r = 1.5 + Math.pow(R(), 3) * 7; g.fillStyle = 'rgba(40,16,2,.3)'; g.beginPath(); g.ellipse(x + 1, y + 1.5, r, r * 1.25, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(x, y, r * 0.85, r * 1.1, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.4, r * 0.28, 0, 7); g.fill(); } // cold drops on the outside
+  const y0 = Y(0.5), y1 = Y(0.9), h = y1 - y0; g.fillStyle = '#f6ecd2'; g.fillRect(0, y0, W, h); g.fillStyle = '#c8922b'; g.fillRect(0, y0 + 8, W, 7); g.fillRect(0, y1 - 15, W, 7); g.fillStyle = '#0c6b3a'; g.fillRect(0, y0 + 24, W, h - 48);
+  for (const m of [0, W / 2, W]) {
+    g.save(); g.translate(m, (y0 + y1) / 2); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.beginPath(); g.rect(-256, -h / 2 + 24, 512, h - 48); g.clip(); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; g.fillStyle = i % 2 ? 'rgba(244,196,84,.24)' : 'rgba(244,196,84,.05)'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 460, a, a + Math.PI / 20); g.fill(); }
+    for (const [hx, hy] of [[-34, 206], [34, 206], [0, 218]]) for (let q = 0; q < 5; q++) for (let n = 0, N = [1, 3, 3, 2, 1][q]; n < N; n++) { g.fillStyle = (q + n) % 2 ? '#8cc152' : '#639a38'; g.beginPath(); g.ellipse(hx + (n - (N - 1) / 2) * 17, hy - 34 + q * 17, 12, 16, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(20,50,10,.45)'; g.lineWidth = 1.5; g.stroke(); } // hops
+    g.fillStyle = '#f6ecd2'; g.beginPath(); g.ellipse(0, -46, 182, 200, 0, 0, 7); g.fill(); g.lineWidth = 8; g.strokeStyle = '#c8922b'; g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.ellipse(0, -46, 168, 186, 0, 0, 7); g.stroke();
+    g.fillStyle = '#b3241c'; g.font = 'italic 900 92px Georgia,serif'; g.fillText('Coopers', 0, -66, 318); g.fillStyle = '#c8922b'; g.fillRect(-120, -8, 240, 4); g.fillStyle = '#0c6b3a'; g.font = '800 54px Georgia,serif'; g.fillText('PALE ALE', 0, 34, 280); g.font = '700 21px system-ui,sans-serif'; g.fillStyle = '#8a6420'; g.fillText('THE SCOTT', 0, -152, 200); g.fillText('750 ML', 0, 92, 200); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+function amberTex() { // how light comes through brown glass and ale: honey in the middle, nearly black round the rim
+  const [c, g] = canvas(256, 256), q = g.createRadialGradient(118, 138, 6, 128, 128, 128); q.addColorStop(0, '#e09a2a'); q.addColorStop(0.45, '#b76a14'); q.addColorStop(0.75, '#733608'); q.addColorStop(0.93, '#3d1a05'); q.addColorStop(1, '#241003'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function aleMesh(b) {
+  const o = new THREE.Group(), L = LEN * b.len, pts = []; for (let i = 0; i <= 60; i++) { const t = i < 44 ? i / 44 * 0.96 : 0.96 + 0.04 * (i - 44) / 16; pts.push(new THREE.Vector2(aleShape(b, t).half, -t * L)); } pts.push(new THREE.Vector2(0, -L + 0.006)); pts.reverse();
+  const glass = new THREE.LatheGeometry(pts, 48), uv = glass.attributes.uv, q = glass.attributes.position; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 + q.getY(i) / L); glass.scale(1, 1, FLAT).translate(0, TOP, 0); for (let i = 0; i < q.count; i++) q.setZ(i, q.getZ(i) + MID * ease(((TOP - q.getY(i)) / L - 0.1) / 0.3));
+  const add = (m, order, g = glass) => { const k = new THREE.Mesh(g, m); k.renderOrder = order; o.add(k); }; add(new THREE.MeshMatcapMaterial({ matcap: amberTex() }), 0); add(new THREE.MeshLambertMaterial({ map: aleTex(), transparent: true, depthWrite: false }), 1); add(new THREE.MeshMatcapMaterial({ matcap: shineTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }), 1);
+  const cap = new THREE.CylinderGeometry(0.0225, 0.0265, 0.013, 84, 1), v = cap.attributes.position; for (let i = 0; i < v.count; i++) if (v.getY(i) < 0) { const a = Math.atan2(v.getZ(i), v.getX(i)), k = 1 + 0.05 * Math.cos(a * 21); v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } cap.computeVertexNormals();
+  add(new THREE.MeshPhongMaterial({ color: 0xd9a531, specular: 0xfff0c0, shininess: 60 }), 0, cap.translate(0, TOP - 0.002, 0)); return o;
+}
+// A puff of powder where the ball hit, left hanging in the air as the bat swings on.
+function puffer() {
+  const N = 70, c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,.75)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+  const G = new THREE.BufferGeometry(), P = new Float32Array(N * 3), V = new Float32Array(N * 3); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); const o = new THREE.Points(G, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.09, transparent: true, depthWrite: false, opacity: 0 })); o.frustumCulled = false; o.visible = false; let t = 9;
+  let strong = 0.8;
+  return { o, go(at, out, k, [col, a]) { t = 0; strong = a; o.material.color.set(col); o.visible = true; for (let i = 0; i < N; i++) { const s = (0.3 + Math.random() * 1.7) * k; for (let j = 0; j < 3; j++) { P[i * 3 + j] = at.getComponent(j) + (Math.random() - 0.5) * 0.04; V[i * 3 + j] = out.getComponent(j) * s + (Math.random() - 0.5) * 1.5 * k; } } G.attributes.position.needsUpdate = true; },
+    update(dt) { if (!o.visible) return; t += dt; const d = Math.exp(-dt * 3.4); for (let i = 0; i < N * 3; i++) { V[i] = V[i] * d - (i % 3 === 1 ? 0.25 * dt : 0); P[i] += V[i] * dt; } G.attributes.position.needsUpdate = true; o.material.opacity = strong * Math.max(0, 1 - t / 1.5); o.material.size = 0.07 + t * 0.12; o.visible = t < 1.5; } };
 }
 const gripTexs = {}; const grip = bands => { // moulded chevrons, to be tinted by the grip's colour, or striped with colours of its own
   const key = String(bands || ''); if (gripTexs[key]) return gripTexs[key]; let gripTex, c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 64);
@@ -140,12 +260,12 @@ export function buildBat(onShow = false) { // onShow: a floating display bat, wh
   const bat = new THREE.Group(), blade = new THREE.Group(), stem = new THREE.Mesh(handle(), new THREE.MeshPhongMaterial({ color: 0xe23b4a, map: grip(), specular: 0x222222, shininess: 14 })); bat.add(blade, stem, new THREE.Mesh(collar(), lam({ color: 0x17181c })));
   const gloves = new THREE.Group(); bat.add(gloves);
   hand().then(parts => parts.forEach(([g, m]) => { const o = new THREE.Mesh(g, m); o.castShadow = !onShow; o.frustumCulled = false; gloves.add(o); })).catch(e => console.warn('No hand', e));
-  const made = {}; let now = '', prints = null, ring = null, hits = [], glow = 0;
+  const made = {}; let now = '', prints = null, ring = null, hits = [], glow = 0, puff = null;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), p = new THREE.Vector3(), n = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), S = new THREE.Vector3(), tint = new THREE.Color(), roll = new THREE.Quaternion();
   const draw = () => { if (!prints) return; hits.forEach((h, i) => { spot(BATS[now], h, p, n); Q.setFromUnitVectors(z, n).multiply(roll.setFromAxisAngle(z, h.roll)); const d = h.size, old = 1 - (hits.length - 1 - i) / MARKS * 0.55; S.set(h.side === 'edge' ? Math.min(d, BATS[now].edge * 0.8) : d, d, 1); prints.setMatrixAt(i, M.compose(p, Q, S)); prints.setColorAt(i, tint.set(h.red ? 0xa3161c : 0x5a5f78).lerp(new THREE.Color(h.red ? 0xb5835a : 0xb49a6e), 1 - old)); }); prints.count = hits.length; prints.instanceMatrix.needsUpdate = true; if (prints.instanceColor) prints.instanceColor.needsUpdate = true; };
   bat.userData = { blade, gloves, get hits() { return hits; }, set(id) {
     if (!BATS[id]) id = 'classic'; if (now === id) return; now = id; const b = BATS[id];
-    made[id] ??= new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
+    made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
     bat.traverse(o => { if (o !== prints && o !== ring) { o.castShadow = !onShow; o.frustumCulled = false; } }); draw();
   },
   // Leave the ball's print where it struck, with a ring round the newest one for a few seconds.
@@ -154,10 +274,11 @@ export function buildBat(onShow = false) { // onShow: a floating display bat, wh
       prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: smudge(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS); prints.frustumCulled = false; prints.renderOrder = 2;
       ring = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); ring.renderOrder = 3; ring.frustumCulled = false; bat.add(prints, ring);
     }
+    if (BATS[now].puff) { let top = bat; while (top.parent) top = top.parent; puff ??= puffer(); if (puff.o.parent !== top) top.add(puff.o); spot(BATS[now], h, p, n); bat.updateWorldMatrix(true, false); const a = bat.localToWorld(p.clone()); puff.go(a, bat.localToWorld(p.clone().add(n)).sub(a), 0.6 + clamp((h.speed || 10) / 30, 0, 1), BATS[now].puff); }
     hits.push({ roll: Math.random() * 3.1, size: 0.034 + 0.018 * clamp((h.speed || 10) / 30, 0, 1), ...h }); if (hits.length > MARKS) hits.shift(); draw();
     spot(BATS[now], h, p, n); ring.position.copy(p).addScaledVector(n, 0.0012); ring.quaternion.setFromUnitVectors(z, n); ring.material.color.set(h.quality > 0.82 ? 0x4dff9a : h.quality > 0.55 ? 0xffd23c : 0xff6a4d); glow = 6;
   },
   clean() { hits = []; glow = 0; if (prints) prints.count = 0; if (ring) ring.visible = false; },
-  update(dt) { if (!ring) return; glow = Math.max(0, glow - dt); ring.visible = glow > 0; ring.material.opacity = Math.min(1, glow); const k = 0.062 + 0.03 * Math.exp(-(6 - glow) * 7); ring.scale.set(k, k, 1); } };
+  update(dt) { puff?.update(dt); if (!ring) return; glow = Math.max(0, glow - dt); ring.visible = glow > 0; ring.material.opacity = Math.min(1, glow); const k = 0.062 + 0.03 * Math.exp(-(6 - glow) * 7); ring.scale.set(k, k, 1); } };
   bat.userData.set('classic'); return bat;
 }

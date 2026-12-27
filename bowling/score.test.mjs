@@ -1,0 +1,11 @@
+import { Card, isSplit } from './score.js';
+let bad = 0; const is = (n, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { bad++; console.log('WRONG', n, a, 'should be', b); } }, card = (r, n) => { const c = new Card('', n); r.forEach(p => c.add(p)); return c; }, rep = (a, n) => Array.from({ length: n }, () => a).flat();
+is('perfect', card(rep([10], 12)).total, 300); is('all nines and misses', card(rep([9, 0], 10)).total, 90); is('all fives', card(rep([5], 21)).total, 150); is('gutters', card(rep([0], 20)).total, 0);
+is('known game', card([10, 7, 3, 9, 0, 10, 0, 8, 8, 2, 0, 6, 10, 10, 10, 8, 1]).totals, [20, 39, 48, 66, 74, 84, 90, 120, 148, 167]);
+{ const c = card([10]); is('waits for bonus', [c.totals, c.frame, c.ball, c.up], [[null], 1, 0, 10]); c.add(4); is('second frame', [c.frame, c.ball, c.up], [1, 1, 6]); c.add(9); is('cannot knock down more than stand', c.rolls, [10, 4, 6]); is('spare mark', c.marks(1), ['4', '/']); }
+{ const c = card(rep([0], 18)); c.add(10); is('tenth: fresh rack', [c.up, c.ball, c.done], [10, 1, false]); c.add(3); is('tenth: after 3', [c.up, c.done], [7, false]); c.add(7); is('tenth marks', [c.marks(9), c.done, c.total], [['X', '3', '/'], true, 20]); }
+{ const c = card([...rep([0], 18), 3, 4]); is('open tenth ends', [c.done, c.total], [true, 7]); const d = card([...rep([0], 18), 3, 7]); is('spare tenth gets one more', [d.done, d.up], [false, 10]); }
+{ const c = card(rep([10], 5), 3); is('three-frame game', [c.done, c.total], [true, 90]); is('best left', card([10, 10]).best, 300); is('best after open', card([9, 0]).best, 279); is('streak', [card([10, 10, 10]).streak, card([10, 3, 7]).streak, card([3, 7, 10]).streak], [3, 0, 1]); is('strikes and spares', [card(rep([10], 12)).strikes, card(rep([5], 21)).spares], [12, 10]); }
+is('splits', [isSplit([7, 10]), isSplit([1, 7, 10]), isSplit([4, 7]), isSplit([5, 7]), isSplit([2, 4, 5, 8]), isSplit([10]), isSplit([6, 7, 10])], [true, false, false, true, false, false, true]);
+{ const c = Card.load(JSON.parse(JSON.stringify(card([10, 3, 7, 4]).save()))); is('save and load', [c.total, c.frame, c.ball, c.up], [34, 2, 1, 6]); }
+console.log(bad ? `score ${bad} WRONG` : 'score ALL OK'); process.exit(bad ? 1 : 0);

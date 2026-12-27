@@ -114,10 +114,10 @@ export class Player {
     for (const m of this.meshes) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);
   }
   print(name, number) { // surname and number across the back, sponsor on the front
-    const ink = this.wears.ink, key = [name, number, ink].join(); this.tag = [name, number]; if (!ink || key === this.printed) return; this.printed = key;
+    const ink = this.wears.ink, key = [name, number, ink, !!this.flip].join(), side = this.flip ? -1 : 1; this.tag = [name, number]; if (!ink || key === this.printed) return; this.printed = key;
     const c = this.paper.image, g = c.getContext('2d'), F = '"Arial Narrow", Arial, sans-serif', at = (u, v) => [(u - PRINT[0]) / PRINT[2] * 256, (v - PRINT[1]) / PRINT[3] * 512]; g.clearRect(0, 0, 256, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
-    g.save(); g.translate(...at(0.5, 0.345)); g.rotate(Math.PI); g.font = `700 24px ${F}`; g.fillText(name.toUpperCase(), 0, 4, 98); g.font = `900 84px ${F}`; g.fillText(String(number), 0, 62); g.restore();
-    if (this.wears.sponsor) { g.save(); g.translate(...at(0.5, 0.595)); g.font = `italic 900 25px ${F}`; g.fillText(this.wears.sponsor, 0, 0, 120); g.restore(); }
+    g.save(); g.translate(...at(0.5, 0.345)); g.rotate(Math.PI); g.scale(side, 1); g.font = `700 24px ${F}`; g.fillText(name.toUpperCase(), 0, 4, 98); g.font = `900 84px ${F}`; g.fillText(String(number), 0, 62); g.restore();
+    if (this.wears.sponsor) { g.save(); g.translate(...at(0.5, 0.595)); g.scale(side, 1); g.font = `italic 900 25px ${F}`; g.fillText(this.wears.sponsor, 0, 0, 120); g.restore(); }
     this.paper.needsUpdate = true;
   }
   play(name, fade = 0.18, rate = 1) {
@@ -147,11 +147,14 @@ export class Player {
   bowl(t, style) { // t: seconds from release, negative before it
     if (this.mode !== 'bowl') { this.mode = 'bowl'; this.play(style.clip, 0.12, 0); this.dive = this.coast = null; } this.bt = t; this.style = style; this.target = null;
   }
+  mirror(on) { // a left-armer is the same person the other way round, with the writing on the shirt put right
+    on = !!on; if (on === !!this.flip) return; this.flip = on; this.root.scale.x = Math.abs(this.root.scale.x) * (on ? -1 : 1); if (this.tag) this.print(...this.tag);
+  }
   bowlPos(t, st) {
     const T = st.time, v = st.v; let z;
     if (t < 0) { const s = Math.max(0, t + T), a = 0.9; z = st.zRel - v * T + v * a / 2 + (s < a ? v * s * s / (2 * a) : v * (s - a / 2)); }
     else z = st.zRel + v * 0.36 * (1 - Math.exp(-t / 0.36));
-    return { x: st.x + (t > 0.15 ? smooth((t - 0.15) / 0.8) * 1.3 : 0), z };
+    return { x: st.x + (t > 0.15 ? smooth((t - 0.15) / 0.8) * 1.3 * (st.left ? -1 : 1) : 0), z };
   }
   hand(side = 'r') { const h = side === 'r' ? this.rHand : this.lHand; h.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(h.matrixWorld); }
   show(on) { this.hidden = !on; this.root.visible = on; }
@@ -176,7 +179,7 @@ export class Player {
       } else {
         const t = q.t, e = q.T - q.b, s = t < q.a ? q.v0 * t + (q.v - q.v0) * t * t / (2 * q.a) : t < e ? (q.v0 + q.v) * q.a / 2 + q.v * (t - q.a) : q.d - q.v * (q.T - t) ** 2 / (2 * q.b);
         this.vel = t < q.a ? q.v0 + (q.v - q.v0) * t / q.a : t < e ? q.v : q.v * (q.T - t) / q.b; const k = Math.min(1, Math.max(0, s / q.d)); this.pos.x = q.x0 + dx * k; this.pos.z = q.z0 + dz * k;
-        const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.x)); if (!this.target.slide) turn = Math.atan2(dx, dz);
+        const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.y)); if (!this.target.slide) turn = Math.atan2(dx, dz);
       }
     } else if (this.dive) { // along the grass on his front, then back up on to his feet
       const d = this.dive, t = this.modeT, u = smooth((t - 0.5) / 0.6), v = t < 0.5 ? d.v * 0.55 * Math.exp(-t / 0.16) : 1.5 * Math.sin(Math.PI * Math.min(1, (t - 0.5) / 0.6));
@@ -209,7 +212,7 @@ export class Player {
     const k = Math.min(1, dt * 7); e.yaw += (yaw - e.yaw) * k; e.pitch += (pitch - e.pitch) * k; e.bend += ((this.target ? Math.max(0, Math.min(0.2, (this.vel - 2.5) * 0.055)) : 0) - e.bend) * k;
     const turnBy = (j, y, p) => { // turn a joint by world angles: left or right, then up or down along the way it faces
       if (!j || Math.abs(y) + Math.abs(p) < 0.004) return; W.identity(); for (let n = j.b.parent; n; n = n.parent) W.premultiply(n.quaternion);
-      const h = this.heading + e.yaw * 0.6; R1.setFromAxisAngle(AX.set(-Math.cos(h), 0, Math.sin(h)), p); R2.setFromAxisAngle(AX.set(0, 1, 0), y); R1.multiply(R2); j.b.quaternion.premultiply(W).premultiply(R1).premultiply(W.invert());
+      const f = this.flip ? -1 : 1, h = this.heading + e.yaw * 0.6 * f; y *= f; R1.setFromAxisAngle(AX.set(-Math.cos(h), 0, Math.sin(h)), p); R2.setFromAxisAngle(AX.set(0, 1, 0), y); R1.multiply(R2); j.b.quaternion.premultiply(W).premultiply(R1).premultiply(W.invert());
     };
     turnBy(J.Spine, 0, -e.bend); turnBy(J.Spine2, e.yaw * 0.22, -e.bend * 0.3); turnBy(J.Neck, e.yaw * 0.3, e.pitch * 0.35 + e.bend * 0.6); turnBy(J.Head, e.yaw * 0.4, e.pitch * 0.5 + e.bend * 0.7 + Math.max(0, this.tilt));
   }
