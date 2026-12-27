@@ -289,10 +289,12 @@ function place() { // things that depend on which end you are at, and which side
   else { hud.position.set(-o * 2.7, 0.8, -7.5); hud.rotation.set(-0.15, o * 0.42, 0); menu.position.set(-o * 0.4, 1.5, -3.5); menu.rotation.y = 0; }
   popup.position.set(0, b ? 3.5 : 3.25, b ? -11 : -12); setField('pace'); if (renderer.xr.isPresenting && rigEnd !== b) recentre();
 }
+let setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
 function setField(kind) {
   const m = match, rate = m && m.balls > 5 ? m.runs / m.balls : 0, tests = game?.f.test || /survival|rearguard|spinweb/.test(game?.mode);
-  const style = bowling() ? S.field : tests ? (rate > 1.1 ? 'balanced' : 'attack') : rate > 1.7 ? 'defend' : 'balanced'; let deep = game && !tests && !game.solo ? (game.powerplay ? 2 : 5) : 9;
-  FIELDS[style][kind].forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }; });
+  if (!m || m !== setFor || m.balls === 0 || m.atBreak) { const back = m === setFor && setStyle === 'defend'; setFor = m; setStyle = tests ? (rate > 1.1 ? 'balanced' : 'attack') : rate > (back ? 1.2 : 1.7) ? 'defend' : 'balanced'; }
+  const style = bowling() ? S.field : setStyle; let deep = game && !tests && !game.solo ? (game.powerplay ? 2 : 5) : 9;
+  FIELDS[style][bowling() ? kind : 'pace'].forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }; });
   keeper.home = { x: off() * 0.25, z: kind === 'pace' ? 4 + 7 * (bowling() ? 0.75 : P.LEVELS[lvl()].pace) : 1.7 };
 }
 const goHome = (p, speed = 5) => { if (Math.hypot(p.pos.x - p.home.x, p.pos.z - p.home.z) > 0.15) p.runTo(p.home.x, p.home.z, speed, 'idle'); else { p.target = null; p.setMode('idle'); } };
@@ -421,7 +423,7 @@ function throughGate(pts) {
 }
 let missed = null;
 // How far a ball that beat the bat missed the stumps by, when it was close enough to show again.
-function nearMiss() { const m = delivery && Math.abs(D.arrive.x + (delivery.p.x - D.arrive.x) * 0.15) - P.STUMP_HALF_W; if (m === null || m > 0.22 || D.arrive.y > 1.1) return null; sfx.ooh(); return Math.max(0.01, m); }
+function nearMiss() { const m = delivery && Math.abs(D.arrive.x + (delivery.p.x - D.arrive.x) * 0.15) - P.STUMP_HALF_W; if (m === null || m > 0.22 || D.arrive.y > 1.1) return null; return Math.max(0.01, m); }
 function bowled(text) {
   if (net && !net.owner) return;
   world.stumps[0].smash(delivery && !path ? delivery.v : { z: 6 }); sfx.stumps(); state = 'done';
