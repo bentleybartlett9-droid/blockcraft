@@ -60,7 +60,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
   }
   // ---- the scorecard: who has faced and bowled what ----
   deal(order, attack, me = -1) { // names in batting order, and the bowlers, who take an over each in turn
-    this.order = order; this.field = attack; this.meAt = me; const b = attack.bowlers.map((n, i) => { const st = attack.me === i ? attack.style : ATTACK[i % 5]; return { n, st, k: STYLES[st].kind, b: 0, r: 0, w: 0, ...(attack.me === i ? { me: true, cap: attack.cap } : {}) }; });
+    this.order = order; this.field = attack; this.meAt = me; const b = attack.bowlers.map((n, i) => { const st = ATTACK[i % 5]; return { n, st, k: STYLES[st].kind, b: 0, r: 0, w: 0 }; });
     this.bats = []; this.on = [0, 1]; this.in(); this.in(); this.bowl = b; this.cur = 0; return this;
   }
   in() { this.bats.push({ n: this.order[this.bats.length % this.order.length], r: 0, b: 0, f: 0, s: 0, out: '', ...(this.bats.length === this.meAt ? { me: true } : {}) }); return this.bats.length - 1; }
@@ -74,14 +74,14 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
       if (this.maxWickets === Infinity && this.who === 'you') s.outs = (s.outs || 0) + 1; // practice: the same batter carries on
       else { s.out = text; if (this.wickets < this.maxWickets) this.on[0] = this.in(); }
     } else if (runs % 2) this.on.reverse();
-    if (this.balls % this.set === 0) { this.on.reverse(); const next = () => { this.cur = (this.cur + 1) % this.bowl.length; }; next(); if (this.bowler.cap && this.bowler.b >= this.bowler.cap * this.set) next(); }
+    if (this.balls % this.set === 0) { this.on.reverse(); this.cur = (this.cur + 1) % this.bowl.length; }
   }
   sim(x) { // one played-out ball
     if (this.balls % this.set === 0 && this.over.some(q => q !== 'Wd')) this.over = []; this.over.push(x < 0 ? 'W' : String(x));
     this.balls++; if (x < 0) this.wickets++; else { this.runs += x; if (x === 4) this.fours++; if (x === 6) this.sixes++; }
     const u = Math.random(); this.tally(Math.max(0, x), x < 0, false, x < 0 ? (u < 0.6 ? 'c' : u < 0.82 ? 'b' : u < 0.95 ? 'lbw' : 'run out') : '', Math.floor(Math.random() * 11));
   }
-  get mine() { return !!(this.who === 'you' ? this.striker : this.bowler)?.me; }
+  get mine() { return this.who === 'you' && !!this.striker?.me; } // career: you are on strike
   get striker() { return this.bats?.[this.on[0]]; }
   get partner() { return this.bats?.[this.on[1]]; }
   get bowler() { return this.bowl?.[this.cur]; }
@@ -117,11 +117,7 @@ export class Game {
     if (who === 'foe') return l(SQUAD[this.foe] ? this.foe : 'away'); const s = l('you'); if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
-    if (this.part) { // career: you are one of the eleven, and share the bowling
-      const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'); if (n.who === 'you') return n.deal(s, { names: a, bowlers: [a[9], a[10], a[7], a[8], a[6]] }, this.part.pos);
-      const o = a.filter((_, i) => i !== this.part.pos).slice(-5).reverse(); return n.deal(s, { names: a, bowlers: [o[0], a[this.part.pos], ...o.slice(1)], me: 1, style: this.part.style, cap: { t10: 2, t20: 4, odi: 5, test: 6 }[this.mode] || 2 });
-    }
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.f.duel; return n.deal(s, { names: a, bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] });
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return who === 'you' ? this.me : this.foe; }
@@ -156,7 +152,7 @@ export class Game {
       const brief = n.target !== null ? `${verb} ${n.target} to win${this.f.test ? `, with ${Math.floor(this.ballsLeft / 6)} overs left` : ` from ${n.maxBalls} balls`}.`
         : this.f.test && k ? `${bat ? 'You' : 'They'} ${lead === 0 ? 'start level' : lead > 0 ? `lead by ${lead}` : `trail by ${-lead}`}. Day ${this.day}.` : `${this.f.duel || bat ? 'Set a target.' : 'Bowl them out.'}${this.f.test ? '' : ` ${n.maxBalls} balls.`}`;
       const nth = this.f.test && k > 1 ? ` ${NUMBER[1]} innings` : this.f.test ? ` ${NUMBER[0]} innings` : '';
-      return { title: this.f.duel ? `${this.name(who)} to bat` : bat ? `You bat${nth ? ',' + nth : ''}` : `You bowl${nth ? ',' + nth : ''}`, sub: k ? brief : sub, lines: k ? this.sum() : [brief, ...(this.goals || []).map(g => `Goal: ${goalText(g)} (${g.coins} coins)`)], go: this.part ? (bat ? 'Play your innings' : 'Bowl your overs') : this.f.duel || bat ? 'Start batting' : 'Start bowling' };
+      return { title: this.f.duel ? `${this.name(who)} to bat` : bat ? `You bat${nth ? ',' + nth : ''}` : `You bowl${nth ? ',' + nth : ''}`, sub: k ? brief : sub, lines: [...(k ? this.sum() : [brief]), ...(this.card.some(c => c.who === 'you') ? [] : this.goals || []).map(g => `Goal: ${goalText(g)} (${g.coins} coins)`)], go: this.f.duel || bat ? 'Start batting' : 'Start bowling' };
     }
   }
   playOut(who, runs, wkts, balls, max, target, form = 1) { // one ball between players nobody is controlling
@@ -165,7 +161,7 @@ export class Game {
     else if (!f.test) r *= 0.82 + 0.4 * balls / max;
     return simBall(r, Math.min(0.3, f.pw * (1 + Math.max(0, wkts - 5) * 0.16) / str * Math.pow(r / f.rpb, 1.25)));
   }
-  // Career: play the match on until you are on strike or have the ball. Returns what happened, or null if it is your turn already.
+  // Career: play the match on until you are on strike. Returns what happened, or null if it is your turn already.
   wait() {
     const n = this.innings; if (!this.part || n.done || n.mine) return null; const from = [n.runs, n.wickets, n.balls];
     while (!n.done && !n.mine) {
@@ -227,10 +223,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (this.part) return this.advance('', [this.mineLine(n)]);
     return this.advance('', [n.who === 'you' || this.f.duel ? `Fours ${n.fours}, sixes ${n.sixes}${n.best ? `, longest ${Math.round(n.best)} m` : ''}.` : `You bowled ${n.faced} balls for ${n.made} runs and ${n.lost - (n.runouts || 0)} wickets.`]);
   }
-  mineLine(n) {
-    if (n.who === 'you') { const b = n.bats.find(x => x.me); return b && (b.b || b.out) ? `You made ${b.r}${b.out ? '' : ' not out'} from ${b.b} balls.` : 'You did not get to bat.'; }
-    const b = n.bowl.find(x => x.me); return b.b ? `You took ${b.w} for ${b.r} from ${Math.floor(b.b / 6)}${b.b % 6 ? '.' + b.b % 6 : ''} overs.` : 'You did not get to bowl.';
-  }
+  mineLine(n) { const b = n.bats.find(x => x.me); return b && (b.b || b.out) ? `You made ${b.r}${b.out ? '' : ' not out'} from ${b.b} balls.` : 'You did not get to bat.'; }
   // Is it over? k innings are complete.
   result(extra) {
     const f = this.f, k = this.card.length, a = this.total('you'), b = this.total('foe'), c = this.card.at(-1); if (!k) return null; const maxW = f.wickets ?? 10, res = a > b ? 1 : a < b ? -1 : 0;
@@ -267,43 +260,47 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
   }
 }
 
-// ---------- career: one player's life in cricket ----------
+// ---------- career: one batter's life in cricket ----------
 export const TIERS = ['Village club', 'State side', 'National team'];
 const SEASON = [['t10', 't20', 't10', 't20', 'odi'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']], VENUES = [['village', 'arena', 'village', 'adelaide', 'arena'], ['gabba', 'adelaide', 'scg', 'arena', 'mcg'], ['mcg', 'adelaide', 'scg', 'gabba', 'mcg']];
-const PAR = { t10: [16, 1], t20: [24, 1.4], odi: [34, 1.6], test: [60, 3] }, ORDER = [1.15, 1.15, 1.1, 1, 0.85, 0.7, 0.55, 0.45]; // a fair match: runs (batting high up), wickets
-export const FIRST_POS = 3;
-export function newCareer(style = 'medium') {
-  const c = { v: 2, style, tier: 0, season: 1, match: 0, pos: FIRST_POS, form: 50, coins: 0, dropped: false, played: 0, won: 0, inns: 0, outs: 0, runs: 0, balls: 0, fours: 0, sixes: 0, high: 0, highNo: false, fifties: 0, hundreds: 0, wkts: 0, given: 0, bowled: 0, bestW: 0, bestR: 0, goalsMet: 0, log: [], goals: [] };
+const PAR = { t10: 16, t20: 24, odi: 36, test: 62 }, ORDER = [1.15, 1.15, 1.05, 0.9, 0.75]; // a fair match in runs, and less is asked further down
+export const FIRST_POS = 2, LAST_POS = ORDER.length - 1;
+export function newCareer() {
+  const c = { v: 3, tier: 0, season: 1, match: 0, pos: FIRST_POS, form: 50, coins: 0, dropped: false, played: 0, won: 0, inns: 0, outs: 0, runs: 0, balls: 0, fours: 0, sixes: 0, high: 0, highNo: false, fifties: 0, hundreds: 0, goalsMet: 0, log: [], goals: [] };
   c.goals = newGoals(c); return c;
 }
-export function fixture(c, level) { const L = Object.keys(LEVELS); return { mode: SEASON[c.tier][c.match], ground: VENUES[c.tier][c.match], foe: TEAMS[(c.season * 2 + c.match + c.tier * 3) % TEAMS.length], level: L[Math.min(L.length - 1, L.indexOf(level) + c.tier)] }; }
-export const formWord = f => f >= 80 ? 'On fire' : f >= 65 ? 'In great form' : f >= 45 ? 'Steady' : f >= 28 ? 'Struggling' : 'Out of form';
-export const ordinal = i => ['Opening', 'Opening', 'Number 3', 'Number 4', 'Number 5', 'Number 6', 'Number 7', 'Number 8'][i];
-// Two goals a match, one with the bat and one with the ball.
-export function newGoals(c) {
-  const [R, W] = PAR[SEASON[c.tier][c.match]], x = ORDER[c.pos], n = Math.max(8, Math.round(R * x * rnd(0.75, 1.15) / 5) * 5);
-  const bat = pick([{ k: 'runs', n, coins: 60 }, { k: 'runs', n, coins: 60 }, { k: 'fours', n: Math.max(2, Math.round(n / 10)), coins: 50 }, { k: 'sixes', n: Math.max(1, Math.round(n / 22)), coins: 60 }]);
-  const w = Math.max(1, Math.round(W * rnd(0.8, 1.2))); return [bat, { k: 'wkts', n: w, coins: 40 + w * 15 }];
+export function upgradeCareer(c) { // the first version had you bowling as well: keep the batting
+  if (c?.v === 3) return c; if (c?.v !== 2) return null; const n = newCareer(); for (const k of Object.keys(n)) if (k in c) n[k] = c[k];
+  n.v = 3; n.pos = Math.min(LAST_POS, n.pos); n.log = n.log.map(l => l.replace(/, \d+-\d+$/, '')); n.goals = newGoals(n); return n;
 }
-export const goalText = g => ({ runs: `score ${g.n} runs`, fours: `hit ${g.n} fours`, sixes: `hit ${g.n} six${g.n === 1 ? '' : 'es'}`, wkts: `take ${g.n} wicket${g.n === 1 ? '' : 's'}` })[g.k];
+export function fixture(c, level) { const L = Object.keys(LEVELS); return { mode: SEASON[c.tier][c.match], ground: VENUES[c.tier][c.match], foe: TEAMS[(c.season * 2 + c.match + c.tier * 3) % TEAMS.length], level: L[Math.min(L.length - 1, L.indexOf(level) + c.tier)] }; }
+export const formWord = f => f >= 80 ? 'On fire' : f >= 60 ? 'In great form' : f >= 45 ? 'Steady' : f >= 28 ? 'Struggling' : 'Out of form';
+export const ordinal = i => ['Opening', 'Opening', 'Number 3', 'Number 4', 'Number 5'][i];
+// Two goals a match: one for runs, and one for how you make them.
+export function newGoals(c) {
+  const mode = SEASON[c.tier][c.match], n = Math.max(10, Math.round(PAR[mode] * ORDER[c.pos] * rnd(0.75, 1.15) / 5) * 5);
+  return [{ k: 'runs', n, coins: 60 }, pick([{ k: 'fours', n: Math.max(2, Math.round(n / 10)), coins: 50 }, { k: 'sixes', n: Math.max(1, Math.round(n / 22)), coins: 60 },
+    mode === 'test' ? { k: 'balls', n: pick([40, 50, 60]), coins: 60 } : { k: 'rate', n: pick(mode === 'odi' ? [90, 100, 110] : [120, 130, 140]), coins: 50 }])];
+}
+export const goalText = g => ({ runs: `score ${g.n} runs`, fours: `hit ${g.n} fours`, sixes: `hit ${g.n} six${g.n === 1 ? '' : 'es'}`, balls: `bat for ${g.n} balls`, rate: `strike rate of ${g.n}, from 10 balls or more` })[g.k];
 // What you yourself have done in a match, finished innings and the one being played.
 export function myMatch(game) {
-  const o = { inns: [], runs: 0, balls: 0, fours: 0, sixes: 0, wkts: 0, given: 0, bowled: 0 };
+  const o = { inns: [], runs: 0, balls: 0, fours: 0, sixes: 0 };
   for (const c of [...game.card, ...(game.innings && !game.innings.done ? [game.innings] : [])]) {
-    const b = c.who === 'you' && c.bats?.find(x => x.me), q = c.who === 'foe' && c.bowl?.find(x => x.me);
-    if (b && (b.b || b.out)) { o.inns.push({ r: b.r, b: b.b, out: !!b.out }); o.runs += b.r; o.balls += b.b; o.fours += b.f; o.sixes += b.s; } if (q) { o.wkts += q.w; o.given += q.r; o.bowled += q.b; }
+    const b = c.who === 'you' && c.bats?.find(x => x.me); if (!b || !(b.b || b.out)) continue;
+    o.inns.push({ r: b.r, b: b.b, out: !!b.out }); o.runs += b.r; o.balls += b.b; o.fours += b.f; o.sixes += b.s;
   }
   return o;
 }
-export const goalDone = (g, m) => ({ runs: m.runs, fours: m.fours, sixes: m.sixes, wkts: m.wkts })[g.k];
-export function rating(c, mode, m, won) { // out of ten
-  const [R, W] = PAR[mode], bat = m.inns.length ? Math.min(2, m.runs / (R * ORDER[c.pos])) : 0.6, ball = m.bowled ? Math.min(2, m.wkts / W) : 0.5;
-  return Math.round(Math.min(10, Math.max(1, 2 + 2.6 * bat + 1.7 * ball + (won ? 1 : 0))) * 10) / 10;
+export const goalDone = (g, m) => g.k === 'rate' ? (m.balls >= 10 ? Math.round(m.runs / m.balls * 100) : 0) : m[g.k];
+export function rating(c, mode, m, won) { // out of ten: your runs against a fair match for where you bat
+  const x = m.inns.length ? 2.2 + 3.8 * Math.min(2, m.runs / (PAR[mode] * ORDER[c.pos])) + (m.inns.some(i => !i.out && i.r >= 10) ? 0.5 : 0) : 5;
+  return Math.round(Math.min(10, x + (won ? 0.5 : 0)) * 10) / 10;
 }
 function turnPage(c, out) { // on to the next match, or the end of the season
   c.match++;
   if (c.match >= 5) {
-    if (c.form >= 62 && c.tier < 2) { c.tier++; c.pos = FIRST_POS; c.form = 50; out.push(`You are picked for the ${TIERS[c.tier].toLowerCase()}!`); }
+    if (c.form >= 60 && c.tier < 2) { c.tier++; c.pos = FIRST_POS; c.form = 50; out.push(`You are picked for the ${TIERS[c.tier].toLowerCase()}!`); }
     else if (c.form < 28 && c.tier > 0) { c.tier--; c.form = 45; out.push(`You lose your place and go back to the ${TIERS[c.tier].toLowerCase()}.`); }
     else out.push(c.tier === 2 ? 'Season over. You keep your place in the national team.' : `Season over. Finish one in great form to join the ${TIERS[c.tier + 1].toLowerCase()}.`);
     c.season++; c.match = 0; c.dropped = false;
@@ -311,18 +308,17 @@ function turnPage(c, out) { // on to the next match, or the end of the season
   c.goals = newGoals(c);
 }
 export function careerResult(c, game) { // returns lines to add to the result screen
-  const m = myMatch(game), won = game.res > 0, out = []; let coins = m.runs + m.wkts * 15 + (won ? 25 : 0);
+  const m = myMatch(game), won = game.res > 0, out = []; let coins = m.runs + (won ? 25 : 0);
   c.played++; if (won) c.won++;
   for (const i of m.inns) { c.inns++; if (i.out) c.outs++; if (i.r > c.high || (i.r === c.high && !i.out)) { c.high = i.r; c.highNo = !i.out; } if (i.r >= 100) c.hundreds++; else if (i.r >= 50) c.fifties++; }
-  c.runs += m.runs; c.balls += m.balls; c.fours += m.fours; c.sixes += m.sixes; c.wkts += m.wkts; c.given += m.given; c.bowled += m.bowled;
-  for (const q of game.card.filter(x => x.who === 'foe').map(x => x.bowl.find(b => b.me))) if (q.w > c.bestW || (q.w && q.w === c.bestW && q.r < c.bestR)) { c.bestW = q.w; c.bestR = q.r; }
+  c.runs += m.runs; c.balls += m.balls; c.fours += m.fours; c.sixes += m.sixes;
   const mark = rating(c, game.mode, m, won); c.form = Math.round(Math.min(100, Math.max(0, c.form * 0.6 + mark * 10 * 0.4)));
-  out.push(`You: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'} (${i.b})`).join(' and ') : 'did not bat'}${m.bowled ? `, and ${m.wkts} for ${m.given}` : ''}. Rated ${mark} out of 10.`);
+  out.push(`You: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'} (${i.b})`).join(' and ') : 'did not bat'}. Rated ${mark} out of 10.`);
   for (const g of c.goals) { const ok = goalDone(g, m) >= g.n; if (ok) { coins += g.coins; c.goalsMet++; } out.push(`${ok ? '\u2713' : '\u2717'} Goal: ${goalText(g)}${ok ? `, ${g.coins} coins` : ''}`); }
   c.coins += coins; out.push(`${coins} coins earned. Form: ${formWord(c.form).toLowerCase()}.`);
-  c.log = [`${won ? 'Beat' : game.res < 0 ? 'Lost to' : 'Drew with'} ${game.foe}, ${game.f.name}: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'}`).join(' and ') : 'did not bat'}, ${m.wkts}-${m.given}`, ...c.log].slice(0, 4);
-  const was = c.pos; if (c.form >= 65) c.pos = Math.max(0, c.pos - 1); else if (c.form < 32) c.pos = Math.min(5, c.pos + 1); // a run of matches moves you up or down the order
-  if (c.pos !== was) out.push(c.pos < was ? `You move up the order: ${ordinal(c.pos).toLowerCase()} next.` : `You drop down the order: ${ordinal(c.pos).toLowerCase()} next.`);
+  c.log = [`${won ? 'Beat' : game.res < 0 ? 'Lost to' : 'Drew with'} ${game.foe}, ${game.f.name}: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'}`).join(' and ') : 'did not bat'}`, ...c.log].slice(0, 4);
+  const was = c.pos; if (c.form >= 60) c.pos = Math.max(1, c.pos - 1); else if (c.form < 32) c.pos = Math.min(LAST_POS, c.pos + 1); // a run of matches moves you up or down the order
+  if (c.pos !== was) out.push(c.pos < was ? c.pos === 1 ? 'You move up to open the batting.' : `You move up the order: ${ordinal(c.pos).toLowerCase()} next.` : `You drop down the order: ${ordinal(c.pos).toLowerCase()} next.`);
   if (c.tier > 0 && c.form < 25 && c.match < 4) { c.dropped = true; out.push('You are dropped for the next match.'); }
   turnPage(c, out); return out;
 }
