@@ -85,7 +85,7 @@ const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
   const f = MODES[mode], bw = bowling(), key = [!!f.day, !!f.white, bw, S.weather].join(); if (key === look) return; look = key;
   world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
-  striker.show(bw && !net); ball.material.color.set(f.white ? 0xb3161f : 0xffffff); ball.material.emissive.set(f.white ? 0x3a0408 : 0x555555); trail.material.color.set(f.white ? 0xff8a8a : 0xffffff);
+  striker.show(bw && !net); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); trail.material.color.set(0xff8a8a); // red in every match, brighter under the lights
 }
 // Rain: streaks that fall for ever round the player.
 const rain = (() => {
@@ -470,7 +470,7 @@ function comment(r, big) {
 }
 // ---------- the hit ----------
 let prints = []; // this innings' hits, for the little bat on the scoreboard
-function printBat(c) { const h = { ...c.at, quality: c.edge ? 0.1 : c.quality, speed: Math.hypot(c.v.x, c.v.y, c.v.z), red: !!game.f.white }; prints.push(h); if (prints.length > MARKS) prints.shift(); bat.userData.mark(h); drawScore(); }
+function printBat(c) { const h = { ...c.at, quality: c.edge ? 0.1 : c.quality, speed: Math.hypot(c.v.x, c.v.y, c.v.z), red: true }; prints.push(h); if (prints.length > MARKS) prints.shift(); bat.userData.mark(h); drawScore(); }
 function wipeBat() { prints = []; met = ''; bat.userData.clean(); }
 const kick = { t: 9, back: 0, twist: 0 }; // the bat gives a little in your hands, and turns when you miss the middle
 const middle = () => bowling() || !hitInfo ? '' : hitInfo.edge ? '' : hitInfo.quality > 0.82 ? 'Right out of the middle. ' : hitInfo.quality > 0.55 ? '' : (hitInfo.up || 0) < -0.09 ? 'Off the toe. ' : (hitInfo.up || 0) > 0.12 ? 'High on the bat. ' : 'Off-centre. ';
