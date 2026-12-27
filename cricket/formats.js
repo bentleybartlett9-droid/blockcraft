@@ -44,7 +44,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
     return this.done;
   }
   get overs() { return this.set === 5 ? `${this.balls}` : `${Math.floor(this.balls / 6)}.${this.balls % 6}`; }
-  get atBreak() { return this.balls > 0 && this.balls % this.set === 0; }
+  get atBreak() { return this.balls > 0 && this.balls % this.set === 0 && this.over.at(-1) !== 'Wd'; } // a wide to start an over is not the end of one
 }
 
 // One simulated ball. r: runs wanted per ball, pw: chance of a wicket.
@@ -160,11 +160,11 @@ export class Game {
     const f = this.f, k = this.card.length, a = this.total('you'), b = this.total('foe'), c = this.card.at(-1); if (!k) return null; const maxW = f.wickets ?? 10, res = a > b ? 1 : a < b ? -1 : 0;
     const beat = w => `${this.name(w)} won`;
     if (!f.test) { if (k < 2) return null; const winner = res > 0 ? 'you' : 'foe'; return this.finish(res, res === 0 ? 'Scores level.' : c.who === winner ? `${beat(winner)} by ${maxW - c.wkts} wicket${maxW - c.wkts === 1 ? '' : 's'}.` : `${beat(winner)} by ${Math.abs(a - b)} run${Math.abs(a - b) === 1 ? '' : 's'}.`, extra); }
-    if (k === 3) { const twice = c.who, one = twice === 'you' ? 'foe' : 'you'; if ((c.wkts >= 10 || c.dec) && this.total(twice) < this.total(one)) return this.finish(one === 'you' ? 1 : -1, `${beat(one)} by an innings and ${Math.abs(a - b)} runs.`, extra); }
+    if (k === 3) { const twice = c.who, one = twice === 'you' ? 'foe' : 'you'; if ((c.wkts >= 10 || c.dec) && this.total(twice) < this.total(one)) return this.finish(one === 'you' ? 1 : -1, `${beat(one)} by an innings and ${Math.abs(a - b)} run${Math.abs(a - b) === 1 ? '' : 's'}.`, extra); }
     if (k === 4) {
       const mine = this.total(c.who), theirs = this.total(c.who === 'you' ? 'foe' : 'you');
       if (mine > theirs) return this.finish(res, `${beat(c.who)} by ${10 - c.wkts} wicket${c.wkts === 9 ? '' : 's'}.`, extra);
-      if (c.wkts >= 10) return mine === theirs ? this.finish(0, 'Scores level. A tied Test!', extra) : this.finish(res, `${beat(c.who === 'you' ? 'foe' : 'you')} by ${theirs - mine} runs.`, extra);
+      if (c.wkts >= 10) return mine === theirs ? this.finish(0, 'Scores level. A tied Test!', extra) : this.finish(res, `${beat(c.who === 'you' ? 'foe' : 'you')} by ${theirs - mine} run${theirs - mine === 1 ? '' : 's'}.`, extra);
       return this.finish(null, 'Time ran out.', extra);
     }
     return this.ballsLeft <= 0 ? this.finish(null, 'Time ran out.', extra) : null;
