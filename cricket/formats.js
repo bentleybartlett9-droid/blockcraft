@@ -182,7 +182,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (f.test) this.ballsLeft -= c.balls;
     this.card.push(Object.assign(c, this.sheet(card))); return c;
   }
-  sheet(n) { return { bats: n.bats, bowl: n.bowl, on: n.on, extras: n.extras, set: n.set }; }
+  sheet(n) { return { bats: n.bats, bowl: n.bowl, on: n.on, extras: n.extras, set: n.set, ...(n.shots?.length ? { shots: n.shots } : {}) }; }
   wouldDeclare(who, other, runs, wkts, balls, target) {
     if (!this.f.test || target !== null) return false; const lead = this.total(who) + runs - this.total(other);
     return (this.card.length < 2 && runs > 480 && wkts > 5) || (this.card.length === 2 && lead > 320 && this.ballsLeft - balls < 800);
