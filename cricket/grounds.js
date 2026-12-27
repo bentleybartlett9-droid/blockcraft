@@ -28,7 +28,7 @@ export const GROUNDS = {
   arena: { name: 'Grand Arena', city: 'Anywhere', crowd: 0.9, shade: 1, seats: [0x24478f], lights: [[43, 52], [137, 52], [223, 52], [318, 52]], screens: [[180, 81, 19.5, 24, 9.84]],
     stands: [{ from: 0, to: 360, tiers: [low(14), low(13, 85.6, 14.9, 0.667)], roof: { r0: 79.6, y0: 35, r1: 104, y1: 29, color: 0xe6eaf0 }, wall: 0x8a8f97 }] },
   village: { name: 'Village Green', city: 'The country', crowd: 0.6, shade: 0, seats: [0x7a5a3a], lights: [], screens: [], fence: true, stands: [], pavilions: [{ at: 232, w: 24, clock: true, small: true }], trees: [[0, 360, 92, 60, 1.05], [0, 360, 108, 60, 1.35], [0, 360, 128, 60, 1.6]], church: 158, board: 204 },
-  orroroo: { name: 'Orroroo Oval', city: 'Orroroo, South Australia', crowd: 0.55, shade: 0, mow: [0.12, 0], dry: 0.5, clear: 0.12, seats: [0x5b4a3c], lights: [[208.7, 15, 71], [195, 15, 71], [240, 15, 71], [150, 15, 71], [330, 15, 71], [60, 15, 71]], pole: 0x4a4038, screens: [], fence: 'rail', stands: [], board: 252.5, club: 'ORROROO CRICKET CLUB' },
+  orroroo: { name: 'Orroroo Oval', city: 'Orroroo, South Australia', crowd: 0.55, shade: 0, mow: [0.12, 0], dry: 0.5, clear: 0.12, seats: [0x5b4a3c], lights: [[70.5, 15, 71], [50, 15, 71], [120, 15, 71], [207, 15, 71], [252, 15, 71], [325, 15, 71]], pole: 0x4a4038, screens: [], fence: 'rail', stands: [], board: 246, club: 'ORROROO CRICKET CLUB' },
   brokenhill: { name: 'Memorial Oval', city: 'Broken Hill, New South Wales', crowd: 0.55, shade: 0, mow: [0.15, 0], dry: 0.85, clear: 0.17, seats: [0x6d7f8c], lights: [[196, 24, 82], [232, 24, 82], [150, 24, 82], [108, 24, 82], [270, 24, 82], [312, 24, 82], [60, 24, 82], [10, 24, 82]], pole: 0xb9bdbd, screens: [], fence: 'rail', stands: [], board: 247, club: 'MEMORIAL OVAL' },
 };
 
