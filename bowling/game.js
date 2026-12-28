@@ -290,7 +290,7 @@ const fit = () => { camera.aspect = innerWidth / innerHeight; camera.fov = camer
 A.glow(S.glow); sheet();
 
 // ---------- the front page ----------
-const field = $('name'), first = me(); field.value = /^Player \d$/.test(first.name) ? '' : first.name; const enter = () => { const n = field.value.trim(); if (n && n !== me().name) rename(n); startAudio(); Users.keepSafe(); };
+const field = $('name'), first = me(); field.value = /^Player \d$/.test(first.name) ? '' : first.name; const enter = () => { const n = field.value.trim(); if (n && n !== me().name) { if (/^Player \d$/.test(me().name)) rename(n); else { const was = Users.users().find(u => u.name.toLowerCase() === n.toLowerCase()), id = was ? was.id : Users.addUser(n); if (id !== null && Users.pickUser(id)) { S = O = read(id); for (const k in others) delete others[k]; } } } /* a different name is a different person, with their own save */ startAudio(); Users.keepSafe(); };
 $('pc').disabled = false; $('pc').onclick = () => { enter(); $('start').hidden = true; state = 'menu'; openMenu('home'); };
 const ready = async () => { let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch { /* not allowed here */ } $('vr').disabled = !ok; $('vr').hidden = !ok; $('msg').textContent = ok ? 'Hold the trigger to hold your ball, swing your arm, and let go.' : 'Open this page in a headset to bowl for real, or play right here.'; }; ready(); navigator.xr?.addEventListener?.('devicechange', ready);
 navigator.xr?.addEventListener?.('sessiongranted', async () => { await ready(); $('vr').click(); }); // came here from the cricket without taking the headset off

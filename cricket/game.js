@@ -268,7 +268,7 @@ function drawMenu() {
     text('MIDDLE STUMP', 44, 58, 50, '#fff', 400, 900); text('VR', 460, 58, 50, '#ffc93c', 100, 900); [['play', 'Play'], ['campaign', 'Campaign'], ['career', 'Career'], ['friends', 'Online'], ['settings', 'Settings']].forEach(([k, l], i) => btn(566 + i * 168, 22, 158, 70, l, page === k || (k === 'play' && /setup|daily|tour|tname|world/.test(page)) || (k === 'settings' && /user|realbat/.test(page)) || (k === 'career' && page === 'create'), () => { page = k; sureCareer = false; if (k === 'campaign') rung = Math.min(S.campaign.open, CAMPAIGN.length) - 1; }, 0, 29));
     const m = MODES[S.mode], both = !m.solo && !m.duel, own = S.mode === 'own', K = Object.keys, L = P.LEVELS, B = BATS[S.bat], G = GROUNDS[S.ground], sv = S.saved, n = sv?.innings;
     if (page === 'play') { // pick a game
-      const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 341, 134, 329, 70, k, k === group, () => { group = k; }, 0, 36));
+      const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 262, 134, 252, 70, k, k === group, () => { group = k; }, 0, 33)); btn(1096, 134, 300, 70, `Player: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 1, 31);
       GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 220 + Math.floor(i / 3) * 184, 440, 172, k));
       const bits = [L[S.level].name, B.name, G.name]; text(bits.join('  \u00b7  '), 44, 790, 28, '#9fb0e2', 900, 600);
       const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Go bowling', () => { location.href = '../bowling/'; }, 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
@@ -311,12 +311,12 @@ function drawMenu() {
       text(page === 'tname' && naming !== 9 ? 'Name' : 'Your name', 44, 160, 34, '#9fb0e2', 300, 700); plate(250, 126, 1146, 70, '#101d4c', '#0c163b', 12); text(draft ? draft + '|' : 'Point at the letters, or type', 276, 162, 42, draft ? '#fff' : '#6f80b8', 1090, 800);
       ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((l, q) => [...l].forEach((k, i) => btn(44 + q * 50 + i * 135, 212 + q * 84, 126, 76, k, 0, () => typeName(k), 0, 40))); btn(1089, 380, 150, 76, 'Space', 0, () => typeName(' ')); btn(1248, 380, 148, 76, 'Delete', 0, () => typeName(''));
       if (page === 'newuser') { text('They get their own career, settings and best scores.', 44, 560, 36); btn(44, 816, 400, 100, 'Back', 0, () => { page = 'users'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Save player', 0, () => { const id = draft.trim() && addUser(draft.trim()); if (id) { switchUser(id); page = 'settings'; } }, 1); }
-      else if (page === 'tname') { text(naming < 0 ? 'What is the tournament called?' : naming === 9 ? named === 'world' ? 'Everyone in the world sees this name. A nickname is a good idea.' : 'The others in a tournament see this name.' : 'Who is playing?', 44, 560, 36); btn(44, 816, 400, 100, 'Back', 0, () => { page = named; }, 0, 38); btn(468, 816, MW - 512, 100, 'Done', 0, () => { const n = cleanName(draft); if (naming === 9) { S.name = n; $('name').value = n; } else if (naming < 0) S.tset.title = n; else S.tset.names[naming] = n; save(); page = named; }, 1); }
+      else if (page === 'tname') { text(naming < 0 ? 'What is the tournament called?' : naming === 9 ? named === 'world' ? 'Everyone in the world sees this name. A nickname is a good idea.' : 'The others in a tournament see this name.' : 'Who is playing?', 44, 560, 36); btn(44, 816, 400, 100, 'Back', 0, () => { page = named; }, 0, 38); btn(468, 816, MW - 512, 100, 'Done', 0, () => { const n = cleanName(draft); if (naming === 9) { S.name = n; } else if (naming < 0) S.tset.title = n; else S.tset.names[naming] = n; save(); page = named; }, 1); }
       else {
       text('You bat', 44, 542, 34, '#9fb0e2', 200, 700); [['right', 'Right-handed'], ['left', 'Left-handed']].forEach(([v, l], i) => btn(250 + i * 577, 500, 565, 84, l, S.hand === v, () => setSide(v, S.ctrl)));
       text('Bat held in', 44, 638, 34, '#9fb0e2', 200, 700); [['left', 'Left controller'], ['right', 'Right controller']].forEach(([v, l], i) => btn(250 + i * 577, 596, 565, 84, l, holder() === v, () => setSide(S.hand, v)));
       text(S.career ? 'This replaces the player you have now.' : 'You start at the village club, batting at number three.', 44, 746, 32, S.career ? '#ffc93c' : '#c9d4f4');
-      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { S.name = draft.trim(); $('name').value = S.name; S.savedCareer = null; S.career = newCareer(); careerNote = ''; save(); page = 'career'; }, 1);
+      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { S.name = draft.trim(); S.savedCareer = null; S.career = newCareer(); careerNote = ''; save(); page = 'career'; }, 1);
       }
     } else if (page === 'friends') friendsPage(text, btn, row);
     else if (page === 'tour') tourPage(g, text, btn, row, plate);
@@ -447,7 +447,7 @@ function shotMap(g, c, text, btn) {
 }
 let sureUser = null;
 function switchUser(id) {
-  guestBats(false); save(); leaveNet(); closeHub(); if (!pickUser(id)) return; openSave(); save(); careerNote = ''; sureCareer = false; bat.userData.set(S.bat); toGround(S.ground); $('name').value = S.name; home(); if (renderer.xr.isPresenting) recentre(false);
+  guestBats(false); save(); leaveNet(); closeHub(); if (!pickUser(id)) return; openSave(); save(); careerNote = ''; sureCareer = false; bat.userData.set(S.bat); toGround(S.ground); home(); if (renderer.xr.isPresenting) recentre(false);
 }
 function usersPage(text, btn) { // everyone who plays on this browser
   text('Who is playing?', 44, 160, 56, '#fff', 900, 900); const list = users();
@@ -457,7 +457,8 @@ function usersPage(text, btn) { // everyone who plays on this browser
     if (!u.on) btn(1176, y, 220, 84, sure ? 'Really?' : 'Delete', 0, () => { if (sure) { sureUser = null; dropUser(u.id); } else sureUser = u.id; }, 0, 30);
   });
   if (!canSave) text('This browser is not letting the game save. Is it a private window?', 44, 796, 30, '#ffc93c');
-  btn(44, 816, 400, 100, 'Back', 0, () => { page = 'settings'; }, 0, 38); if (list.length < MAX_USERS) btn(468, 816, MW - 512, 100, 'Add a player', 0, () => { draft = ''; page = 'newuser'; }, 1);
+  if (list.length < MAX_USERS) text('Everyone has their own saves, career, settings and best scores.', 44, 236 + list.length * 94, 30, '#9fb0e2', 1100);
+  btn(44, 816, 400, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); if (list.length < MAX_USERS) btn(468, 816, MW - 512, 100, 'Add a player', 0, () => { draft = ''; page = 'newuser'; }, 1);
 }
 let sureCareer = false, draft = '';
 function typeName(k) { // '' takes one off
@@ -1277,7 +1278,7 @@ function simulate(dt) {
 // ---------- start ----------
 crew(); setField(S.ball); dress(S.mode); place(); [...fielders, umpire].forEach(p => { p.pos.x = p.home.x; p.pos.z = p.home.z; }); drawScore(); drawMenu(); menu.visible = false;
 renderer.setAnimationLoop(frame);
-$('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; page = users().length > 1 ? 'users' : 'play'; toMenu(); };
+$('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; if (adding === true) addNamed(); adding = false; page = users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); };
 let vrReady = false, starting = false;
 async function setupVR() {
   const ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
@@ -1287,20 +1288,27 @@ async function setupVR() {
 }
 setupVR(); navigator.xr?.addEventListener?.('devicechange', setupVR);
 navigator.xr?.addEventListener?.('sessiongranted', async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
-$('name').value = S.name; $('name').oninput = e => { S.name = e.target.value.replace(/[,<>]/g, '').trim(); save(); };
+// Who is playing: tap your own name, or add one. Everybody has their own save, and typing a new name never writes over somebody else's.
+let adding = false, picked = false; const nameless = () => users().length === 1 && (!S.name || adding === 'first');
+function whoShows() {
+  const first = nameless(), box = $('chips'), L = users(); box.replaceChildren(...(first ? [] : L.map(u => Object.assign(document.createElement('button'), { type: 'button', textContent: u.name, ariaPressed: String(u.on), onclick: () => { adding = false; picked = true; if (!u.on) switchUser(u.id); whoShows(); } }))), ...(first || L.length >= MAX_USERS ? [] : [Object.assign(document.createElement('button'), { type: 'button', className: 'new', textContent: '+ Add a player', onclick: () => { adding = true; whoShows(); $('name').value = ''; $('name').focus(); } })]));
+  $('named').hidden = !first && !adding; $('add').hidden = !adding || first; $('whose').hidden = first; $('own').hidden = first; if (first) $('name').value = S.name;
+}
+function addNamed() { const n = cleanName($('name').value); if (nameless() || !adding) return; if (n) { const was = users().find(u => u.name.toLowerCase() === n.toLowerCase()), id = was ? was.id : addUser(n); if (id !== null) { if (!was?.on) switchUser(id); picked = true; } } adding = false; whoShows(); }
+$('name').oninput = e => { if (!nameless()) return; adding = 'first'; S.name = cleanName(e.target.value); save(); }; $('name').onkeydown = e => { if (e.key === 'Enter') { if (adding === 'first') adding = false; else addNamed(); whoShows(); } }; $('add').onclick = addNamed; whoShows();
 $('talk').onclick = () => { startAudio(); setTalk(!S.talk); }; talkButton();
 // Browsers only allow VR to start from a press, so on a headset the whole page is the button.
 $('start').onclick = async e => {
-  if (starting || e.target.closest('label,nav,#talk') || (e.target !== $('vr') && !$('start').classList.contains('headset'))) return;
+  if (starting || e.target.closest('label,nav,#talk,#who') || (e.target !== $('vr') && !$('start').classList.contains('headset'))) return;
   if (!vrReady) await setupVR(); if (!vrReady) return;
   starting = true; startAudio();
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
     renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
-    $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (users().length > 1) page = 'users'; toMenu(); batFresh = false;
+    $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
     let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button
-    s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; });
+    s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; whoShows(); });
   } catch (e) { $('msg').textContent = `VR could not start: ${e.message}`; }
   starting = false;
 };
