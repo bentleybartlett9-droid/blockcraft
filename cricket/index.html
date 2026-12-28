@@ -16,6 +16,7 @@ canvas{display:block}
 #start input{font:600 18px system-ui;padding:10px 14px;margin-left:8px;border:0;border-radius:8px;width:11em}
 #sport{display:flex;gap:6px;padding:6px;border-radius:14px;background:#1b2a5c}#sport a{font:700 20px system-ui;padding:12px 28px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#ffc93c;color:#14204a}
 #start.headset #sport a{font-size:30px;padding:22px 48px}
+#start #talk{font-size:18px;padding:12px 24px;background:transparent;border:2px solid #5b70b8}#start #talk[aria-pressed=true]{background:#1f8f5f;border-color:#1f8f5f}#start.headset #talk{font-size:28px;padding:20px 44px}#talknote{font-size:16px;min-height:1.5em}
 #start[hidden],#start button[hidden]{display:none}
 #start.headset{cursor:pointer}
 #start.headset #vr{font-size:40px;padding:34px 80px}
@@ -39,6 +40,8 @@ canvas{display:block}
   <label>Your name <input id="name" maxlength="16" autocomplete="off" placeholder="On the scoreboard"></label>
   <button id="vr" disabled>Play in VR</button>
   <button id="pc" class="alt" disabled>Play with a mouse</button>
+  <button id="talk" class="alt" hidden>Voice chat with friends: off</button>
+  <p id="talknote" role="status"></p>
 </div>
 <div id="help" hidden>Batting: mouse aims, left click hits, right click lofts. Bowling: hold and let go, right click swaps pace and spin, 1 2 3 for movement. Esc: menu</div>
 <div id="meter" hidden><i></i><b></b></div>

@@ -7,6 +7,7 @@ import { buildReplay, Body } from './replay.js';
 import { buildBat, BATS, MARKS } from './bats.js';
 import { GROUNDS } from './grounds.js';
 import { faceBall, releaseFrom } from './duel.js';
+import { openVoice, askMic, micAllowed, canTalk } from './voice.js';
 import { openLink, findMatch, openHub, newCode, newTourCode, isTourCode } from './net.js';
 import { newTour, report, simGame, settle, table, waiting, readTour, roundName, isFinal, canTie, lastRound, cleanName, cleanTitle } from './tour.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
@@ -20,7 +21,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '' }), S = {};
+const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1 }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 function openSave() { // the save of whoever is playing now
@@ -242,7 +243,7 @@ function drawMenu() {
     c.bowl.filter(b => b.b || b.r).forEach((b, i) => { const y = 190 + i * 56; text(b.n, 950, y, 28, '#fff', 230, 600); col(oversOf(b.b, set), 1250, y, 27, '#c9d4f4'); col(b.r, 1322, y, 27, '#c9d4f4'); col(b.w, 1394, y, 32, '#ffc93c', 900); });
   } else if (paused) {
     if (sheets.length) btn(1010, 20, 386, 74, 'Scorecard', 0, () => { card = 99; }, 0, 36);
-    text('Paused', 44, 60, 62, '#fff', 940, 900); text(need(), 44, 154, 36, '#ffc93c', 940, 700); let y = 200; const idle = ['ready', 'guard', 'aim'].includes(state), add = (l, fn, big) => { btn(44, y, MW - 88, 88, l, 0, () => { paused = false; fn(); }, big); y += 102; }, bw = bowling();
+    text('Paused', 44, 60, 62, '#fff', 940, 900); if (net?.voice) { btn(330, 20, 300, 74, net.voice.mine ? 'Mic on' : S.talk && talkNote ? 'Mic not allowed' : 'Mic off', net.voice.mine, () => setTalk(!net.voice.mine), 0, 34); btn(642, 20, 356, 74, `${mate()}: ${hearing()[1]}`, 0, () => { S.hear = HEAR[(HEAR.indexOf(hearing()) + 1) % 3][0]; net.voice.volume(S.hear); save(); }, 0, 32); } text(need(), 44, 154, 36, '#ffc93c', 940, 700); let y = 200; const idle = ['ready', 'guard', 'aim'].includes(state), add = (l, fn, big) => { btn(44, y, MW - 88, 88, l, 0, () => { paused = false; fn(); }, big); y += 102; }, bw = bowling();
     add('Resume', () => {}, 1); add(bw ? 'Reset my position' : 'Take guard again', toGuard);
     if (!game.solo && !game.part && !game.f.whole && !net) add(idle ? 'Simulate the next over' : 'Simulate an over (after this ball)', () => { if (idle) simulateOver(); else simNext = true; });
     if (bw && game.mode !== 'zones') { add(`Field: ${FIELD_NAMES[S.field]}. Tap to change`, () => { const k = Object.keys(FIELD_NAMES); S.field = k[(k.indexOf(S.field) + 1) % k.length]; save(); refield(); paused = true; }); add('Move my fielders', () => { moving = -1; paused = true; }); }
@@ -988,7 +989,7 @@ const ghost = new THREE.Group(), ghostBat = buildBat(); { // your friend: head, 
   ghost.body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.42, 6, 16).scale(1.15, 1, 0.72), shirt); ghost.hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), skin); ghost.add(ghost.head, ghost.body, ghost.hand); ghost.traverse(m => { m.castShadow = true; m.frustumCulled = false; }); ghost.visible = ghostBat.visible = false; scene.add(ghost, ghostBat);
 }
 const pals = { bat: new Body(squad, K.foe), ball: new Body(squad, K.foe, 'fielder1') }, hidePals = () => { pals.bat.p.show(false); pals.ball.p.show(false); };
-function leaveNet() { if (!net && !room.link) return; const l = (net || room).link; net = null; room = { code: '', typed: '', note: '' }; l?.close(); ghost.visible = ghostBat.visible = false; hidePals(); if (/versus|team/.test(game?.mode)) { game = null; match = null; look = ''; dress(); } }
+function leaveNet() { if (!net && !room.link) return; const l = (net || room).link; net?.voice?.close(); net = null; room = { code: '', typed: '', note: '' }; l?.close(); ghost.visible = ghostBat.visible = false; hidePals(); if (/versus|team/.test(game?.mode)) { game = null; match = null; look = ''; dress(); } }
 const mate = () => net?.pal || room.pal || (room.quick ? 'Your opponent' : 'Your friend'), mateIn = () => mate().replace(/^Your/, 'your'); // what to call them
 const backTo = () => (game?.career ? 'career' : /campaign|daily/.test(game?.mode) ? game.mode : game?.tour !== undefined ? 'tour' : net || room.link ? 'friends' : 'play'); // the page a match was started from
 // o: { quick } looks for anybody, { tour, pal } is a tournament match both of you know about
@@ -996,15 +997,25 @@ function connect(host, code, o = {}) {
   room = { code, typed: '', note: o.quick ? 'Looking for a player' : host ? `Waiting for ${o.pal || 'your friend'}` : 'Connecting', host, ...o }; const me = room; let begun = false; const go = () => { if (net?.link === me.link && host && !begun) { begun = true; netStart(); } };
   const on = {
     wait: () => { me.note = o.quick ? 'Nobody is waiting yet. You are first in line.' : me.note; if (menuOpen()) drawMenu(); },
-    open: h => { if (o.quick) me.host = host = h; net = { host, link: me.link, send: m => me.link.send(m), owner: false, peer: null, ready: false, since: 0, pal: o.pal || '' }; me.note = 'Connected'; if (host) setTimeout(go, 1500); else { net.send({ k: 'hi', n: o.quick ? '' : cleanName(S.name) }); if (menuOpen()) drawMenu(); } if (o.quick) sfx.cheer(0.5, 1); },
-    message: m => { try { if (net && m.k === 'hi') { net.pal ||= cleanName(m.n); go(); } else if (net) netMessage(m); } catch (e) { console.error(e); } },
+    open: h => { if (o.quick) me.host = host = h; net = { host, link: me.link, send: m => me.link.send(m), owner: false, peer: null, ready: false, since: 0, pal: o.pal || '' }; me.note = 'Connected'; if (!o.quick && canTalk()) { net.voice = openVoice(net.send, host, { change: relook }); net.voice.volume(S.hear); talkOn(); } if (host) setTimeout(go, 1500); else { net.send({ k: 'hi', n: o.quick ? '' : cleanName(S.name) }); if (menuOpen()) drawMenu(); } if (o.quick) sfx.cheer(0.5, 1); },
+    message: m => { try { if (net && m.k === 'hi') { net.pal ||= cleanName(m.n); go(); } else if (m.k === 'vc') net?.voice?.hear(m); else if (net) netMessage(m); } catch (e) { console.error(e); } },
     closed: me.drop = why => {
-      if (room !== me) return; const was = net, ended = was && game?.over && result?.end && state === 'menu'; if (why === 'left') why = `${mate()} left.`; net = null; me.link.close(); room = { code: '', typed: '', note: why }; ghost.visible = ghostBat.visible = false; hidePals(); if (o.tour !== undefined) tourNote = why;
+      if (room !== me) return; const was = net, ended = was && game?.over && result?.end && state === 'menu'; if (why === 'left') why = `${mate()} left.`; net?.voice?.close(); net = null; me.link.close(); room = { code: '', typed: '', note: why }; ghost.visible = ghostBat.visible = false; hidePals(); if (o.tour !== undefined) tourNote = why;
       if (was && !ended) { paused = false; result = null; popup.visible = false; timers = []; game = match = null; look = ''; dress(S.mode); page = o.tour !== undefined ? 'tour' : 'friends'; toMenu(); } else if (menuOpen()) drawMenu(); // if the match was already over, leave the result up
     },
   };
   me.link = o.quick ? findMatch(S.together ? 'team' : 'versus', on) : openLink(host, code, on, o.tour !== undefined);
 }
+// Voice chat, with friends only: never with a stranger from Find a player. Off until you turn it on.
+let talkNote = ''; const relook = () => { if (menuOpen()) drawMenu(); }; const HEAR = [[1, 'loud'], [0.4, 'quiet'], [0, 'off']], hearing = () => HEAR.find(h => h[0] === S.hear) || HEAR[0];
+async function talkOn() { const v = net?.voice; if (!v || !S.talk) return; if (await micAllowed() !== 'granted' && renderer.xr.isPresenting) { talkNote = 'Microphone not allowed yet'; relook(); return; } await v.speak(true); } // asking from inside VR can throw you out of it
+async function setTalk(yes) {
+  talkNote = ''; if (yes && !S.talk) { const ok = await micAllowed(); if (ok !== 'granted' && renderer.xr.isPresenting) { talkNote = ok === 'denied' ? 'The microphone is blocked. Allow it in the browser\'s site settings.' : 'Turn it on from the web page first, before you go into VR.'; relook(); return; } talkNote = await askMic(); if (talkNote) { relook(); talkButton(); return; } }
+  S.talk = yes; save(); if (net?.voice) { if (yes) await net.voice.speak(true); else net.voice.speak(false); } talkButton(); relook();
+}
+const talkButton = () => { $('talk').hidden = !canTalk(); $('talk').textContent = `Voice chat with friends: ${S.talk ? 'on' : 'off'}`; $('talk').setAttribute('aria-pressed', S.talk); $('talknote').textContent = talkNote || (S.talk ? 'Only in rooms and tournaments with friends. Never with strangers.' : ''); };
+const lips = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(128, 128, g => { g.fillStyle = 'rgba(11,20,48,.85)'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = '#7df0ae'; g.beginPath(); g.roundRect(26, 50, 18, 28, 4); g.moveTo(40, 50); g.lineTo(64, 30); g.lineTo(64, 98); g.lineTo(40, 78); g.fill(); g.strokeStyle = '#7df0ae'; g.lineWidth = 9; g.lineCap = 'round'; for (const q of [20, 38]) { g.beginPath(); g.arc(66, 64, q, -0.8, 0.8); g.stroke(); } }), transparent: true, depthWrite: false })); lips.scale.setScalar(0.2); lips.renderOrder = 7; lips.visible = false; scene.add(lips);
+function talkTick(dt, seen) { const on = !!net?.voice?.talking(dt); sfx.duck(on); lips.visible = on && seen && state !== 'replay'; if (lips.visible) lips.position.copy(ghost.head.position).setY(ghost.head.position.y + 0.36 + Math.sin(time * 9) * 0.008); }
 // Batting together: you each own one end. The one on strike plays the ball and the other headset follows, standing a few steps away on the leg side.
 let stood = null; const ballNo = () => match.balls + match.extras + 1;
 function stand() { const k = `${watching()},${off()}`; if (k === stood) return; stood = k; if (renderer.xr.isPresenting) recentre(false); boards(); if (match.balls || !watching()) show(watching() ? `${mate()} is on strike` : 'You are on strike', '', '#ffc93c', 1.6); }
@@ -1050,22 +1061,22 @@ function netMessage(m) {
 }
 let poseT = 0; const gp = new THREE.Vector3(), gq = new THREE.Quaternion();
 function netTick(dt) {
-  hubTick(dt); if (!net) return; const gap = net.since; net.since += dt; if (gap <= 5 && net.since > 5) show(`Waiting for ${mateIn()}`, 'They may have taken the headset off', '#ffc93c', 20); if (net.since > 45) { room.drop('left'); return; }
+  hubTick(dt); if (!net) { if (lips.visible) lips.visible = false; sfx.duck(false); return; } const gap = net.since; net.since += dt; if (gap <= 5 && net.since > 5) show(`Waiting for ${mateIn()}`, 'They may have taken the headset off', '#ffc93c', 20); if (net.since > 45) { room.drop('left'); return; }
   const xr = renderer.xr.isPresenting, playing = /versus|team/.test(game?.mode) && state !== 'menu', w = watching();
   if ((poseT += dt) > 0.05) { poseT = 0; camera.matrixWorld.decompose(gp, gq, v1); const b = bowling(), h = xr ? gp.toArray() : b ? [bowlX(), 1.72, -19.6] : w ? [-off() * 2.3, 1.68, 1.6] : [-0.35 * off(), 1.68, -0.9], hq = xr ? gq.toArray() : b ? [0, 1, 0, 0] : [0, 0, 0, 1], t = trackLog.at(-1); net.send({ k: 'p', h, hq, a: b ? (xr && t ? t.p.toArray() : [0.85, 1.1, -19.4]) : pose.p.toArray(), aq: b ? [0, 0, 0, 1] : pose.q.toArray(), bat: b ? '' : S.bat, side: S.hand === 'right' ? 1 : -1 }); }
-  const q = net.peer; const seen = playing && !!q && (team() || bowling() || !bowler.root.visible); ghostBat.visible = seen && !!q.bat; ghost.visible = false; pals.bat.p.show(ghostBat.visible); pals.ball.p.show(seen && !q.bat); if (!q) return; const k = 1 - Math.exp(-dt * 18);
+  const q = net.peer; const seen = playing && !!q && (team() || bowling() || !bowler.root.visible); ghostBat.visible = seen && !!q.bat; ghost.visible = false; pals.bat.p.show(ghostBat.visible); pals.ball.p.show(seen && !q.bat); talkTick(dt, seen); if (!q) return; const k = 1 - Math.exp(-dt * 18);
   ghost.head.position.lerp(gp.fromArray(q.h), k); ghost.head.quaternion.slerp(gq.fromArray(q.hq), k); ghost.body.position.copy(ghost.head.position); ghost.body.position.y -= 0.56; ghost.hand.position.lerp(gp.fromArray(q.a), k); ghost.hand.visible = !q.bat; if (q.bat) { ghostBat.userData.set(q.bat); ghostBat.position.copy(ghost.hand.position); ghostBat.quaternion.slerp(gq.fromArray(q.aq), k); }
   if (!seen) return; const kit = game.f.white ? KITS.white : K; if (q.bat) { ghostBat.userData.gloves.visible = false; if (pals.bat.p.wears !== (team() ? kit.you : kit.foe)) pals.bat.p.kit(team() ? kit.you : kit.foe); pals.bat.pose(ghost.head.position, ghostBat, net.hand < 0, ball.visible ? ball.position : null); } else { v1.set(0, 0, 1).applyQuaternion(ghost.head.quaternion); pals.ball.reachFor(ghost.head.position, ghost.hand.position, Math.atan2(-v1.x, -v1.z)); }
 }
 function friendsPage(text, btn, row) {
   if (room.link && room.tour === undefined) {
     text(room.quick ? 'Finding a player' : 'Play a friend', 44, 170, 60, '#fff', 900, 900); if (room.quick) ['Stay here, or have a hit in the nets. The match starts by itself', 'as soon as somebody turns up. They never see your name.'].forEach((l, i) => text(l, 44, 300 + i * 52, 38)); else { text(room.host ? 'Tell your friend this code' : 'Joining room', 44, 250, 38); text(room.code, 44, 390, 180, '#ffc93c', 900, 900); }
-    text(room.note, 44, 530, 40, '#fff'); btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); if (room.host || room.quick) btn(568, 800, MW - 612, 104, 'Bat in the nets while you wait', 0, () => launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground), 1, 44); return;
+    text(room.note, 44, 530, 40, '#fff'); if (!room.quick && canTalk()) { btn(44, 600, 500, 84, `Voice chat: ${S.talk ? 'on' : 'off'}`, S.talk, () => setTalk(!S.talk), 0, 36); text(talkNote, 568, 642, 28, '#ffc93c', 820); } btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); if (room.host || room.quick) btn(568, 800, MW - 612, 104, 'Bat in the nets while you wait', 0, () => launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground), 1, 44); return;
   }
   row(134, 'Game', [[false, 'Against each other'], [true, 'Bat together']], S.together, v => { S.together = v; }); row(210, 'Overs', OVERS.map(n => [n, String(n)]), S.overs, v => { S.overs = v; }); if (!S.together) row(286, 'Wickets', [[false, `${LENGTHS[isOver(S.overs) ? S.overs : 2][0]} each`], [true, 'Golden wicket, 1 each']], S.gold, v => { S.gold = v; }); else text('You chase a total as a pair. Whoever is on strike bats, and the other watches from the side.', 44, 321, 32);
   btn(44, 384, 640, 112, 'Find a player', 0, () => { connect(false, '', { quick: true }); }, 1, 50); text('Anybody else who is looking right now.', 44, 524, 28, undefined, 640);
-  btn(44, 560, 640, 92, 'Play a friend: make a room', 0, () => connect(true, newCode()), 0, 38); btn(44, 668, 640, 92, S.tour ? 'Back to your tournament' : 'Online tournament', 0, () => { tset().online = true; page = 'tour'; }, 0, 38);
-  text(`${P.LEVELS[S.level].name}, ${GROUNDS[S.ground].name}. Change them on the Play page.`, 44, 800, 28, '#9fb0e2', 640); text(room.note, 44, 860, 34, '#ffc93c', 640);
+  btn(44, 568, 640, 84, 'Play a friend: make a room', 0, () => connect(true, newCode()), 0, 38); btn(44, 662, 640, 84, S.tour ? 'Back to your tournament' : 'Online tournament', 0, () => { tset().online = true; page = 'tour'; }, 0, 38);
+  text(`${P.LEVELS[S.level].name}, ${GROUNDS[S.ground].name}. Change them on the Play page.`, 44, 866, 26, '#9fb0e2', 640); if (canTalk()) btn(44, 756, 640, 76, `Voice chat with friends: ${S.talk ? 'on' : 'off'}`, S.talk, () => setTalk(!S.talk), 0, 32); text(room.note || talkNote, 44, 904, 28, '#ffc93c', 640);
   text('Got a code? Type it', 760, 428, 34, undefined, 330); text(room.typed.padEnd(5, '\u2013').split('').join(' '), 1396, 428, 72, '#fff', 290, 900, 'right');
   ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Join'].forEach((k, i) => btn(760 + (i % 3) * 214, 484 + Math.floor(i / 3) * 104, 202, 92, k, 0, () => { if (k === 'Clear') room.typed = ''; else if (k === 'Join') { if (isTourCode(room.typed)) { const c = room.typed; room.typed = ''; joinTour(c); } else if (room.typed.length === 5) connect(false, room.typed); } else if (room.typed.length < 5) room.typed += k; }, k === 'Join' && room.typed.length === 5));
 }
@@ -1243,16 +1254,17 @@ async function setupVR() {
 setupVR(); navigator.xr?.addEventListener?.('devicechange', setupVR);
 navigator.xr?.addEventListener?.('sessiongranted', async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
 $('name').value = S.name; $('name').oninput = e => { S.name = e.target.value.replace(/[,<>]/g, '').trim(); save(); };
+$('talk').onclick = () => { startAudio(); setTalk(!S.talk); }; talkButton();
 // Browsers only allow VR to start from a press, so on a headset the whole page is the button.
 $('start').onclick = async e => {
-  if (starting || e.target.closest('label,nav') || (e.target !== $('vr') && !$('start').classList.contains('headset'))) return;
+  if (starting || e.target.closest('label,nav,#talk') || (e.target !== $('vr') && !$('start').classList.contains('headset'))) return;
   if (!vrReady) await setupVR(); if (!vrReady) return;
   starting = true; startAudio();
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
     renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
     $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (users().length > 1) page = 'users'; toMenu(); batFresh = false;
-    let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { away = true; if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
+    let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button
     s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; });
   } catch (e) { $('msg').textContent = `VR could not start: ${e.message}`; }

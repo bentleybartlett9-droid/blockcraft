@@ -1,6 +1,6 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}; let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed;
-let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus;
+let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus, under, ducked = false;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -30,7 +30,7 @@ export function startAudio() {
   const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.connect(ctx.destination);
   master = ctx.createGain(); master.gain.value = 0.9; master.connect(squash); bus = master;
   // The bat has its own way out, so the crowd never squashes it, and the crowd dips for a moment under each strike.
-  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; lid.connect(ctx.destination); middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); stands = ctx.createGain(); stands.connect(master);
+  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; lid.connect(ctx.destination); middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); stands = ctx.createGain(); under = ctx.createGain(); stands.connect(under).connect(master);
   const sr = ctx.sampleRate; noise = ctx.createBuffer(1, sr * 4, sr);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // The ring of the stands: a couple of slaps off the far side, then a soft tail.
@@ -89,6 +89,7 @@ export const sfx = {
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
   },
   size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
+  duck(on) { if (!ctx || on === ducked) return; ducked = on; under.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.06 : 0.5); }, // the crowd drops back while your friend is talking
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
