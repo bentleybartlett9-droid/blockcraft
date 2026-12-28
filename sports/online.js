@@ -19,7 +19,7 @@ export function online(K, o) {
   let link = null, room = null, note = '', typed = '', talkNote = '', box = [], poseT = 0, pingT = 0, since = 0, wasAway = false, mine = false, theirs = false;
   const N = K.net = { live: false, up: false, over: false, host: false, name: '', look: null, seen: null, lag: 0.04, game: 0, voice: null }, look = () => { if (K.menuOpen()) K.draw(); }, set = () => Users.load(), keep = f => { const s = Users.load(), n = Users.users().find(u => u.on).name; s.name = /^Player \d$/.test(n) ? '' : n; f(s); Users.store(s); };
   const raw = m => link?.send(m), who = () => N.name || (room?.quick ? 'Your opponent' : 'Your friend'); N.send = m => { if (N.live) raw({ ...m, g: N.game }); };
-  const shut = () => { const l = link; N.voice?.close(); N.voice = null; sfx.duck(false); link = null; room = null; N.up = N.live = N.over = false; N.seen = N.look = null; box = []; tag.visible = false; try { l?.close(); } catch { /* already gone */ } };
+  const shut = () => { const l = link; N.voice?.close(); N.voice = null; sfx.duck(false); K.duck?.(false); link = null; room = null; N.up = N.live = N.over = false; N.seen = N.look = null; box = []; tag.visible = false; try { l?.close(); } catch { /* already gone */ } };
   N.left = () => { if (N.live || N.up) shut(); note = ''; }; // you went back to the menu
   // ---------- joining up ----------
   function join(host, code, quick) {
@@ -43,7 +43,7 @@ export function online(K, o) {
     if (!N.up) return; const gap = since; since += dt; if (gap <= 5 && since > 5 && N.live && !N.over) K.say(`Waiting for ${who().replace(/^Your/, 'your')}`, 'They may have taken the headset off', '#ffc93c', 20); if (gap > 5 && since < 1) K.hush(); if (since > 45) { link.close(); const was = N.live && !N.over, w = `${who()} left.`; shut(); if (was) o.home(); note = w; if (was) K.go('online'); else look(); return; }
     if ((poseT += dt) > 0.04) { poseT = 0; const p = N.live ? o.pose() : null; raw({ k: 'p', z: K.paused ? 1 : 0, ...(p || {}) }); } if ((pingT += dt) > 1) { pingT = 0; raw({ k: 't', t: performance.now() }); }
     const away = !!N.seen?.z; if (N.live && !N.over && away !== wasAway) { wasAway = away; if (away) K.say('Paused', `${who()} has stopped for a moment`, '#ffc93c', 600); else K.hush(); }
-    if (!K.paused && N.live) for (const m of box.splice(0)) try { o.message(m); } catch (e) { console.error(e); } sfx.duck(!!N.voice?.talking(dt));
+    if (!K.paused && N.live) for (const m of box.splice(0)) try { o.message(m); } catch (e) { console.error(e); } { const t = !!N.voice?.talking(dt); sfx.duck(t); K.duck?.(t); }
   };
   N.away = () => N.live && !N.over && (wasAway || since > 5);
   // Their name over their head, with a mark while they are talking.
@@ -62,5 +62,7 @@ export function online(K, o) {
   };
   // The buttons under a finished match.
   N.finish = (ui, y, home) => { if (N.up) { ui.btn(mine ? `Waiting for ${who().replace(/^Your/, 'your')}` : theirs ? `${who()} wants to play again` : 'Play again', 44, y, 1352, 116, () => { if (mine) return; mine = true; raw({ k: 'again' }); if (theirs) startUp(); }, { main: !mine, size: 44 }); ui.btn('Leave', 44, y + 132, 1352, 96, home, { size: 40 }); } else { ui.text(note, 44, y - 30, 32, '#ffc93c'); ui.btn('Find another player', 44, y, 1352, 116, () => { home(); join(false, '', true); K.go('online'); }, { main: true, size: 44 }); ui.btn('Menu', 44, y + 132, 1352, 96, home, { size: 40 }); } };
+  // For a game that draws its own menus (bowling): the same buttons, without the drawing.
+  N.own = { room: () => room, cancel: () => { shut(); note = ''; }, again: () => { if (mine || !N.up) return; mine = true; raw({ k: 'again' }); if (theirs) startUp(); }, mine: () => mine, theirs: () => theirs, canTalk, talking: () => !!set().talk, talk: () => talk(!set().talk), talkNote: () => talkNote, mic: () => N.voice && { on: N.voice.mine, flip: () => talk(!N.voice.mine), hear: HEAR[Math.max(0, HEAR.findIndex(q => q[0] === (set().hear ?? 1)))][1], louder: () => { const h = Math.max(0, HEAR.findIndex(q => q[0] === (set().hear ?? 1))), v = HEAR[(h + 1) % 3][0]; keep(s => { s.hear = v; }); N.voice.volume(v); } } };
   K.also('leave', () => { shut(); note = ''; }); Object.defineProperty(N, 'waiting', { get: () => !!room && !N.up }); N.join = join; N.note = () => note; N.code = () => room?.code; return N;
 }

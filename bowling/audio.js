@@ -32,6 +32,7 @@ const TOON = toonSounds(() => ({ ctx, noise, out: speaker() }));
 export const TOON_SOUNDS = Object.keys(TOON);
 let lastKnock = 0;
 export const sfx = {
+  duck(on) { if (ctx && out && on !== last.duck) { last.duck = on; out.gain.setTargetAtTime(on ? 0.4 : 0.9, ctx.currentTime, on ? 0.07 : 0.4); } }, // quieter while your friend is talking
   roll(speed, x, z, gutter) { if (!rolling) return; const t = ctx.currentTime; rolling.g.gain.setTargetAtTime(speed < 0.2 ? 0 : Math.min(1, 0.25 + speed * 0.1) * (gutter ? 1.25 : 1), t, 0.05); rolling.s.playbackRate.setTargetAtTime(0.55 + speed * 0.07, t, 0.05); rolling.f.frequency.setTargetAtTime(gutter ? 900 : 2200 + speed * 260, t, 0.05); set(rolling.p, x, 0.1, z); },
   drop(v, x, z) { clip('drop', Math.min(1.1, 0.3 + v * 0.28), x, 0.05, z, 0.9); },
   gutter(x, z) { clip('drop', 0.8, x, 0, z, 0.66, 1500); },

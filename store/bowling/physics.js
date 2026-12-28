@@ -56,7 +56,7 @@ export class Lane {
   blocked(wait, { x, vx, vz }) { return this.posts.some(o => { const t = o.z / vz; return Math.abs(x + vx * t - Math.sin((this.time + wait + t) * o.w + o.p) * o.reach) < BALL_R + POST_R + 0.03; }); }
   slide(dt) { const b = this.ball?.body.translation(); for (const o of this.posts) { const x = Math.sin(this.time * o.w + o.p) * o.reach, p = o.body.translation(); if (b && !o.down && Math.hypot(b.x - p.x, b.z - p.z) < BALL_R + POST_R + 0.012) { o.down = 0.001; this.hits.push({ J: 3, ball: true, pins: false, post: true, x: p.x, z: p.z }); } if (o.down) o.down += dt; o.body.setNextKinematicTranslation({ x: o.down ? p.x : x, y: 0.2 - 0.62 * smooth((o.down - 0.03) / 0.16), z: o.z }); } }
   setBumpers(on) { this.bumpers.forEach(b => b.setEnabled(!!on)); this.bumpersUp = !!on; }
-  clear() { for (const p of this.pins) this.world.removeRigidBody(p.body); this.pins = []; this.names.clear(); }
+  clear() { this.told = null; for (const p of this.pins) this.world.removeRigidBody(p.body); this.pins = []; this.names.clear(); }
   // Stand pins up. which: pin numbers 1 to 10, or [number, x, z] for one that has slid off its spot.
   rack(which = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) { this.clear(); for (const w of which) { const [n, x, z] = Array.isArray(w) ? w : [w, ...SPOTS[w - 1]]; this.stand(n, x, z); } }
   stand(n, x, z) {
@@ -70,11 +70,17 @@ export class Lane {
     const I = 0.4 * kg * BALL_R ** 2 * 0.92, c = W.createCollider(RAPIER.ColliderDesc.ball(BALL_R).setDensity(0).setFriction(0.14).setRestitution(0.6).setCollisionGroups(group(BALLS, WOOD | PINS | SLICK)), b); b.setAdditionalMassProperties(kg, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 }, true); this.names.set(c.handle, 'ball');
     this.ball = { body: b, kg, t: 0, gutter: 0, reached: 0, hit: 0, collider: c }; this.first = 0; return this.ball;
   }
-  dropBall() { if (this.ball) { this.names.delete(this.ball.collider.handle); this.world.removeRigidBody(this.ball.body); this.ball = null; } }
+  // Somebody else's throw, on the other headset: nothing is worked out here, the ball and the pins are put where they say (see online.js).
+  ghost({ x = 0, y = BALL_R, z = 0, vx = 0, vz = -6, kg = 6.35 }) {
+    this.dropBall(); const s = { p: { x, y, z }, q: { x: 0, y: 0, z: 0, w: 1 }, v: { x: vx, y: 0, z: vz } }; this.ball = { ghost: s, body: { translation: () => s.p, rotation: () => s.q, linvel: () => s.v }, kg, t: 0, gutter: 0, reached: 0, hit: 0 };
+    for (const p of this.pins) { p.still = true; p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); } this.told = null; return this.ball;
+  }
+  tell(up) { this.told = new Set(up); return this.standing(); } // which pins they say are left. Everything stays put until the pin machine comes down
+  dropBall() { if (this.ball?.ghost) this.ball = null; if (this.ball) { this.names.delete(this.ball.collider.handle); this.world.removeRigidBody(this.ball.body); this.ball = null; } }
   // Oil makes the front of the lane slippery, more so in the middle. Beyond it the ball bites and the hook begins.
   grip(x, z) { const o = OILS[this.oil] || OILS.house, d = -z - o.to + this.worn + 0.9, edge = smooth((Math.abs(x) - 0.3) / 0.2), k = smooth(d / 1.8); return (o.mid + o.side * edge) * (1 - k) + o.dry * k; }
   step(dt) {
-    if (this.posts.length) this.slide(dt); const b = this.ball; if (b) {
+    if (this.posts.length) this.slide(dt); const b = this.ball; if (b?.ghost) { const p = b.ghost.p; b.t += dt; if (!b.gutter && p.y < BALL_R - 0.03 && p.z > -TAIL && Math.abs(p.x) > LANE_W / 2 - 0.02) b.gutter = b.t; if (!b.reached && p.z < -HEAD + 0.25) b.reached = b.t; } else if (b) {
       const p = b.body.translation(), v = b.body.linvel(), w = b.body.angvel(); b.t += dt;
       if (p.y < BALL_R + 0.006 && p.y > BALL_R - 0.02 && Math.abs(p.x) < LANE_W / 2 && p.z > -TAIL) { // sliding and rolling on the lane
         const sx = v.x + w.z * BALL_R, sz = v.z - w.x * BALL_R, s = Math.hypot(sx, sz); // how fast the bottom of the ball skids
@@ -93,7 +99,7 @@ export class Lane {
   // The pin machine. 'again' lifts what is standing, sweeps and puts it back. 'new' sweeps everything and sets ten. which: a different set to put down.
   cycle(kind, which) {
     const up = kind === 'again' ? this.standing() : [], keep = new Set(up); this.job = { kind, t: 0, which, up: up.map(p => ({ p, x: p.body.translation().x, z: p.body.translation().z })), set: false, deck: 1 };
-    for (const p of this.pins) p.down = !keep.has(p); this.dropBall(); return kind === 'again' ? AGAIN : NEW;
+    for (const p of this.pins) { p.down = !keep.has(p); if (p.still) { p.still = false; p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true); } } this.told = null; this.dropBall(); return kind === 'again' ? AGAIN : NEW;
   }
   run(dt) {
     const j = this.job, was = j.t, t = j.t += dt, again = j.kind === 'again', at = s => was < s && t >= s, F = -HEAD + 0.42 + this.front, B = -TAIL - 0.12, S = again ? 1.75 : 0.45, k = smooth((t - S) / 0.75) - smooth((t - S - 0.85) / 0.6), end = again ? AGAIN : NEW;
@@ -113,7 +119,7 @@ export class Lane {
   tidy(keep) { this.pins = this.pins.filter(p => keep(p) || (p.body.collider(0) && this.world.removeRigidBody(p.body), false)); }
   lean(p) { const q = p.body.rotation(); return 1 - 2 * (q.x * q.x + q.z * q.z); } // how upright: 1 is straight up
   isUp(p) { const t = p.body.translation(); return this.lean(p) > 0.94 && t.y > -0.02 && t.y < 0.06 && Math.abs(t.x) < LANE_W / 2 && t.z > -TAIL; }
-  standing() { return this.pins.filter(p => this.isUp(p)); }
+  standing() { return this.pins.filter(p => this.told ? this.told.has(p.n) : this.isUp(p)); }
   // True once nothing that matters is still moving.
   settled() {
     for (const p of this.pins) { if (p.held || p.body.isSleeping()) continue; const v = p.body.linvel(), w = p.body.angvel(), y = p.body.translation().y, up = this.lean(p) > 0.8; if (y < -0.1) continue; if (up ? Math.hypot(w.x, w.z) > 0.12 || Math.hypot(v.x, v.z) > 0.03 : Math.hypot(v.x, v.y, v.z) > 0.25) return false; } return true;
