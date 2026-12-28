@@ -60,6 +60,8 @@ L = {
  'hundred': (3, ['That is a hundred! Take a bow! What a knock!', 'A century! The whole ground is on its feet!']),
  'more': (2, ['One hundred and fifty! This is extraordinary batting!', 'Another milestone! They just cannot get this batter out!']),
  'x.fifty': (0, ['> Great concentration. Now go on and make it a big one.', '> That has been a pleasure to watch.']),
+ 'double': (3, ['Two hundred! A double century! I have never seen anything like it!']),
+ 'x.bag': (0, ['> Security! Can somebody please grab him?', '> I have got no words for this one.', '> The umpire has given up and sat down.']),
  'dog.1': (2, ['Hang on, there is a dog on the ground! It is Rico time!', 'Here he comes! Rico is loose! It is Rico time!', 'Stop the game! It is Rico time!']),
  'dog.2': (3, ['It is Rover and Rico time! Two dogs on the field!']),
  'dog.3': (3, ['Rover, Rico and Gloria time! All three of them! You will not see this at Lords!']),

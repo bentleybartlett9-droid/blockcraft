@@ -20,6 +20,7 @@ import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
 import { buildDogs, reached, RUNS } from './dogs.js';
+import { buildBagTime } from './bagtime.js';
 import { STARS } from './stars.js';
 import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
 import { buildYou, nameOf } from './you.js';
@@ -104,7 +105,8 @@ const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defens
 const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
-function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); if (id === 'orroroo') dogs.ready(); }
+const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { box.hush(0.1); sfx.yell(w ? 'bagwho' : 'bagtime', vol); }, load: () => assets.models.tarrant || fetchHim() }); // for two hundred, at any ground
+function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); bagTime.stop(); if (id === 'orroroo') dogs.ready(); }
 function crew() { const men = yard().men; fielders.forEach((f, i) => { if (f.role === 'field') { const on = !men || men.includes(i); if (!!f.hidden === on) f.show(on); } }); sfx.size(yard().r ? 0.2 : 1); for (const f of fielders) { const q = P.radius(f.pos), m = P.FIELD.r - 3; if (q > m) { f.pos.x *= m / q; f.pos.z = P.FIELD.cz + (f.pos.z - P.FIELD.cz) * m / q; } } } // only five turn up in the backyard
 for (let i = 0; i < 9; i++) fielders.push(squad.add({ kind: `fielder${i % 6 + 1}`, role: 'field', x: 0, z: -30, kit: K.foe }));
 const keeper = squad.add({ kind: 'keeper', role: 'keeper', x: 0, z: 9, kit: K.foe }); fielders.push(keeper);
@@ -568,15 +570,15 @@ function begin(screen) { match = game.innings; bossUp(); whoseBat(); drawScore()
 function resume(from = S.saved) { wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
 function keep() { if (game && !net && kept(game)) S[slot(game)] = !game.over && match ? game.save() : null; save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
 // Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
-function letOn() { if (!romp) return; const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${RUNS[n].length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${RUNS[n].length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
   if (declareNext && !match.done) game.declare(); declareNext = false;
   if (!match.done && match.who === 'you' && !milestone.said) { // fifties and hundreds
-    const m = milestone; m.said = true; if (m.at) { fireworks(); sfx.cheer(1, 3); world.excite.value = 1; show(`${m.at} up!`, `${m.n}, from ${m.b} balls`, '#ffc93c', 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(m.at === 50 ? 3.4 : 4, afterBall); return; }
+    const m = milestone; m.said = true; if (m.at) { fireworks(); sfx.cheer(1, 3); world.excite.value = 1; show(`${m.at} up!`, `${m.n}, from ${m.b} balls`, '#ffc93c', 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(m.at === 50 ? 3.4 : 4, afterBall); return; }
   }
-  if (romp) { letOn(); after(7.5, afterBall); return; }
+  if (romp) { const long = romp === 200 ? 9.5 : 7.5; letOn(); after(long, afterBall); return; }
   if (match.done || (match.atBreak && game.foeDeclares())) { endInnings(); return; }
   if (S.weather === 'rain' && match.atBreak && Math.random() < 0.3) { const lost = game.rain(); if (lost) { drawScore(); show('Rain stops play', lost, '#8fd0ff', 3.4); tell(['rain'], { rank: 2 }); after(3.2, () => { if (match.done) endInnings(); else { keep(); nextBall(); } }); return; } }
   const j = simNext ? 1 : game.jump(); simNext = false; if (j) simulateOver(j); else { keep(); nextBall(); }
@@ -754,7 +756,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (bw && !net && game.mode !== 'zones' && !r.wide) { if (quickest) small = `Your fastest yet: ${last.speed}!`; else if (hitInfo) small = `Your ball ${last.speed}. ${small}`; match.hat = wicket ? (match.hat || 0) + 1 : 0; if (wicket) { buzz(1, 280); after(0.35, () => buzz(0.7, 160)); } }
   const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r, b0 = bt?.r; noteShot(r, bt); if (game.mode === 'round') { const n = scorePart(r); if (n) { if (r.runs < 4) big = `${n.name}!`; small = n.left ? `${r.runs < 4 ? '' : n.name + '. '}${n.left} part${n.left === 1 ? '' : 's'} to go` : 'That is all the way round!'; color = '#7df0ae'; } } if (r.wide) match.add({ wide: true }); else match.add(r);
   if (match.lit?.length === 8) match.done = match.won = true;
-  if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (net && romp) { after(1.2, letOn); }
+  if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (!gate && bt && b0 < 200 && bt.r >= 200) romp = 200; else if (!gate && bt && bt.r >= 150 && bt.r < 200) bagTime.ready(); if (net && romp) { after(1.2, letOn); }
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
   if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
@@ -1414,6 +1416,7 @@ function onAir(dt) {
   if (menuing) { const a = time * 0.05; tv.aim('ground', real, shotP.set(Math.sin(a) * 50, 15, Math.cos(a) * 50), shotL.set(0, 2, -8), 46); }
   else if (['play', 'field', 'done'].includes(state) && hitInfo && (state === 'play' ? T > 0.25 : ball.visible && T < (result ? 9 : 2.2))) { // after the ball, from high up behind where it was hit
     const c = hitInfo, f = Math.hypot(c.v.x, c.v.z) || 1, x = c.v.x / f, z = c.v.z / f; shotP.set(c.p.x - x * 26 - z * 6, 11, c.p.z - z * 26 + x * 6); shotL.copy(ball.position); shotL.y = Math.max(0.6, shotL.y * 0.8); tv.aim('ball' + hitAt, real, shotP, shotL, clamp(2 * Math.atan(6.5 / shotP.distanceTo(ball.position)) * 180 / Math.PI, 15, 46)); }
+  else if (bagTime.on && state !== 'ball' && state !== 'runup' && (bagTime.t < 10 || state === 'done')) { const d = bagTime.at; tv.aim('bag', real, shotP.set(d.x * 0.7 + 4, 1.9, d.z + 6), shotL.set(d.x, 1.25, d.z), 24); }
   else if (dogs.on && dogs.lead && state !== 'ball' && state !== 'runup' && (dogs.t < 8 || state === 'done')) { const d = dogs.lead; tv.aim('dogs', real, shotP.set(d.x * 0.6 + 9, 2.6, d.z + 11), shotL.set(d.x, 0.35, d.z), 20); }
   else if ((state === 'ready' || state === 'aim' || state === 'done' || state === 'wait' || state === 'guard') && !(bw && state === 'aim' && T > 2.5)) tv.aim('man', real, shotP.set(man.x + s * 2.3, 1.55, man.z - 6.4), man, 23); // a close look at the batter
   else tv.aim('arm', real, shotP.set(s * 0.9, 8.4, -52), shotL.set(0, 1.2, -4.2), 11.5);
@@ -1482,7 +1485,7 @@ function simulate(dt) {
   else if (delivery && (state === 'ball' || state === 'done') && !carry) { if (state === 'done') P.stepDelivery(delivery, dt); ball.position.copy(delivery.p); }
 
   world.excite.value = THREE.MathUtils.damp(world.excite.value, 0.05, 0.45, dt); if (world.excite.value < 0.12 && world.call.value) { world.call.value = 0; drawScore(); }
-  squad.update(dt, time, ball.visible ? ball.position : null); dogs.step(dt, time, ['runup', 'ball', 'play', 'field'].includes(state));
+  squad.update(dt, time, ball.visible ? ball.position : null); { const busy = ['runup', 'ball', 'play', 'field'].includes(state); dogs.step(dt, time, busy); bagTime.step(dt, time, busy); }
   if (state === 'runup') ball.position.copy(bowler.hand()); else if (carry) ball.position.lerp(carry.hand(), Math.min(1, dt * 25));
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
@@ -1531,4 +1534,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-box.load(); window.__cricket = { box, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+box.load(); window.__cricket = { box, bagTime, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
