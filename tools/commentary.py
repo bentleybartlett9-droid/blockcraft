@@ -89,7 +89,7 @@ L = {
  'innings': (0, ['And that is the end of the innings.']),
  'allout': (1, ['And that is all out!']),
  'chase': (1, ['The chase is on.']),
- 'catch': (2, ['Taken!', 'Great hands!', 'Got it! What a grab!', 'Safe as a bank.']), 'drop': (1, ['Oh no, that is a drop!', 'They have dropped it!', 'It has gone through the hands.']),
+ 'catch': (2, ['That is taken!', 'Great hands!', 'Got it! What a grab!', 'Safe as a bank.']), 'drop': (1, ['Oh no, that is a drop!', 'They have dropped it!', 'It has gone through the hands.']),
  'spot': (1, ['Right on the spot!', 'You could not place it any better.']), 'gate': (2, ['Through the gate! Lovely placement.']),
  'again': (0, ['Let us have another look at that.', 'Watch this again.']),
  'fast.140': (1, ['That was up around one hundred and forty!', 'A hundred and forty, that one!']), 'fast.145': (1, ['That was rapid! Up around one hundred and forty five!']), 'fast.150': (2, ['Wow, one hundred and fifty! That is serious pace!']),
