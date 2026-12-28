@@ -1,6 +1,6 @@
 // Playing somebody on another headset. Two headsets talk straight to each other, over the same link the cricket uses.
 // o: { sport, v (goes up whenever the messages change), rows(ui, y) the choices, about(), start() → what the host sends to set a match up, begin(opts, host), message(m), pose() → how you are standing, home() → leave a match }
-// K.net: live (a match is on), up (joined), host, name, seen (how they are standing), lag (seconds one way), send(m), done() when a match is finished, left() when you leave it.
+// K.net: live (a match is on), up (joined), host, name, seen (how they are standing), lag (seconds one way), send(m) (it adds g, the number of the match, so do not use that name), done() when a match is finished, left() when you leave it.
 import * as THREE from 'three';
 import { openLink, findMatch, newCode } from '../cricket/net.js';
 import { openVoice, askMic, micAllowed, canTalk } from '../cricket/voice.js';
@@ -26,7 +26,7 @@ export function online(K, o) {
     shut(); typed = ''; note = quick ? 'Looking for a player' : host ? 'Waiting for your friend' : 'Connecting'; const me = room = { host, code, quick }; N.name = ''; mine = theirs = false; let met = false;
     const on = {
       wait: () => { if (room !== me) return; if (quick) note = 'Nobody is waiting yet. You are first in line.'; look(); },
-      open: h => { if (room !== me) return; if (quick) me.host = h; N.host = me.host; N.up = true; since = 0; N.seen = null; note = 'Connected'; raw({ k: 'hi', v: o.v, n: quick || K.me() === 'You' ? '' : K.me(), look: { ...K.hero.look(), left: K.S.hand === 'left' } }); if (!quick && canTalk()) { N.voice = openVoice(raw, N.host, { change: look }); N.voice.volume(set().hear ?? 1); talkOn(); } sfx.cheer(0.4, 1); look(); },
+      open: h => { if (room !== me) return; if (quick) me.host = h; N.host = me.host; N.up = true; since = 0; N.seen = null; note = 'Connected'; raw({ k: 'hi', v: o.v, n: quick || K.me() === 'You' ? '' : K.me(), look: { ...K.hero.look(), left: (K.S.bats || K.S.hand) === 'left' } }); if (!quick && canTalk()) { N.voice = openVoice(raw, N.host, { change: look }); N.voice.volume(set().hear ?? 1); talkOn(); } sfx.cheer(0.4, 1); look(); },
       message: m => { if (room !== me) return; try { since = 0;
         if (m.k === 'hi') { if (met) return; met = true; if (m.v !== o.v) { note = 'One of you has an older version of the game. Both close the page, open it again and have another go.'; const n = note; shut(); note = n; look(); return; } N.name = room.quick ? '' : cleanName(m.n); N.look = cleanLook(m.look); if (N.host) setTimeout(() => { if (room === me) startUp(); }, 900); look(); }
         else if (m.k === 'start') { if (!N.host && met) { N.game = m.g | 0; begin(m.o || {}); } } else if (m.k === 'again') { theirs = true; if (mine) startUp(); look(); }
