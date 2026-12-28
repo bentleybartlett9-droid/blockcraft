@@ -23,6 +23,8 @@ import { buildDogs, reached, RUNS } from './dogs.js';
 import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
+import { buildLouisTime, streak, STREAK } from './louistime.js';
+import { buildCovers } from './covers.js';
 import { STARS } from './stars.js';
 import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
 import { buildYou, nameOf } from './you.js';
@@ -113,7 +115,10 @@ const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf 
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
 const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim(), bat: () => (lent || S.bat === 'saturday') && bat.visible && !bowling() ? bat : null, sniff: T => { sfx.sniff(T); for (let i = 0; i < T * 8; i++) setTimeout(() => buzz(0.22, 50), i * 125); } }); // for two hundred, at any ground
-function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); bagTime.stop(); if (id === 'orroroo') dogs.ready(); }
+const louisTime = buildLouisTime({ scene, squad, load: () => assets.models.louis || fetchHim('louis'), bark: (k, vol) => sfx.bark(k, vol) }); // for three boundaries in a row, at any ground
+const covers = buildCovers({ scene, squad }); let dusk = 1, holdUp = null; // dusk: how much light is left. holdUp: rain or bad light has stopped the game
+const calm = () => { covers.stop(); holdUp = null; heavy(false); };
+function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); bagTime.stop(); louisTime.stop(); calm(); dusk = 1; if (id === 'orroroo') dogs.ready(); }
 function crew() { const men = yard().men; fielders.forEach((f, i) => { if (f.role === 'field') { const on = !men || men.includes(i); if (!!f.hidden === on) f.show(on); } }); sfx.size(yard().r ? 0.2 : 1); for (const f of fielders) { const q = P.radius(f.pos), m = P.FIELD.r - 3; if (q > m) { f.pos.x *= m / q; f.pos.z = P.FIELD.cz + (f.pos.z - P.FIELD.cz) * m / q; } } } // only five turn up in the backyard
 for (let i = 0; i < 9; i++) fielders.push(squad.add({ kind: `fielder${i % 6 + 1}`, role: 'field', x: 0, z: -30, kit: K.foe }));
 const keeper = squad.add({ kind: 'keeper', role: 'keeper', x: 0, z: 9, kit: K.foe }); fielders.push(keeper);
@@ -142,17 +147,18 @@ function names() { const put = (p, n) => n && p.print(surname(n), numberOf(n)); 
 let look = '';
 const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
-  const f = game?.mode === mode ? game.f : MODES[mode], bw = bowling() || (!!f.hands && !!game), key = [!!f.day, !!f.white, bw, S.weather, mode === 'zones'].join(); if (key === look) return; look = key;
-  world.setTheme(!!f.day, !!f.white, DULL[S.weather]); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
+  const f = game?.mode === mode ? game.f : MODES[mode], bw = bowling() || (!!f.hands && !!game), key = [!!f.day, !!f.white, bw, S.weather, mode === 'zones', dusk].join(); if (key === look) return; look = key;
+  world.setTheme(!!f.day, !!f.white, DULL[S.weather] * dusk); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = f.white ? KITS.white : KITS.colour; fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
   striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); // red in every match, brighter under the lights
 }
 // Rain: streaks that fall for ever round the player.
 const rain = (() => {
   const n = 1100, p = []; for (let i = 0; i < n; i++) { const x = rnd(-16, 16), y = rnd(0, 14), z = rnd(-16, 16); p.push(x, y, z, x, y + 0.55, z); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const id = new Float32Array(n * 2); for (let i = 0; i < n; i++) id[i * 2 + 1] = 1; g.setAttribute('top', new THREE.BufferAttribute(id, 1));
-  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: world.time, c: { value: new THREE.Vector3() } }, vertexShader: 'attribute float top;uniform float t;uniform vec3 c;varying float a;void main(){vec3 p=position;p.y-=top*.55;p.y=mod(p.y-t*13.,14.)+top*.55;a=.09+.13*top;p.xz+=floor(c.xz);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.8,.87,.95,a);}' }));
+  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: world.time, k: { value: 1 }, c: { value: new THREE.Vector3() } }, vertexShader: 'attribute float top;uniform float t;uniform vec3 c;varying float a;void main(){vec3 p=position;p.y-=top*.55;p.y=mod(p.y-t*13.,14.)+top*.55;a=.09+.13*top;p.xz+=floor(c.xz);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}', fragmentShader: 'varying float a;uniform float k;void main(){gl_FragColor=vec4(.8,.87,.95,min(.6,a*k));}' }));
   m.frustumCulled = false; m.visible = false; scene.add(m); return m;
 })();
+const heavy = on => { rain.material.uniforms.k.value = on ? 2.3 : 1; }; // it comes down harder while they are off
 
 const STYLE = {
   pace: { clip: 'pace', time: 3.1, v: 6.2, slow: 1, leap: 1, stride: 3.1, effort: 1, zRel: -19.45, x: 0.62 },
@@ -296,7 +302,7 @@ function drawMenu() {
   } else if (paused) {
     if (sheets.length) btn(1010, 20, 386, 74, 'Scorecard', 0, () => { card = 99; }, 0, 36);
     text('Paused', 44, 60, 62, '#fff', 940, 900); if (net?.voice) { btn(330, 20, 300, 74, net.voice.mine ? 'Mic on' : S.talk && talkNote ? 'Mic not allowed' : 'Mic off', net.voice.mine, () => setTalk(!net.voice.mine), 0, 34); btn(642, 20, 356, 74, `${mate()}: ${hearing()[1]}`, 0, () => { S.hear = HEAR[(HEAR.indexOf(hearing()) + 1) % 3][0]; net.voice.volume(S.hear); save(); }, 0, 32); } text(need(), 44, 154, 36, '#ffc93c', 940, 700); let y = 200; const idle = ['ready', 'guard', 'aim'].includes(state), add = (l, fn, big) => { btn(44, y, MW - 88, 88, l, 0, () => { paused = false; fn(); }, big); y += 102; }, bw = bowling();
-    add('Resume', () => {}, 1); if (game.mode === 'pick') add('Change the ball', () => { choosing = paused = true; }); if (game.mode === 'nets') add('Bag time', showOff); add(catching() ? 'Put me back in my place' : bw ? 'Reset my position' : 'Take guard again', toGuard);
+    add('Resume', () => {}, 1); if (game.mode === 'pick') add('Change the ball', () => { choosing = paused = true; }); if (game.mode === 'nets') { add('Bag time', () => showOff()); add('Louis time', () => showOff('louis')); } add(catching() ? 'Put me back in my place' : bw ? 'Reset my position' : 'Take guard again', toGuard);
     if (!game.solo && !game.part && !game.f.whole && !net) add(idle ? 'Simulate the next over' : 'Simulate an over (after this ball)', () => { if (idle) simulateOver(); else simNext = true; });
     if (bw && game.mode !== 'zones') { add(`Field: ${FIELD_NAMES[S.field]}. Tap to change`, () => { const k = Object.keys(FIELD_NAMES); S.field = k[(k.indexOf(S.field) + 1) % k.length]; save(); refield(); paused = true; }); add('Move my fielders', () => { moving = -1; paused = true; }); }
     if (bw) add(S.round ? 'You bowl round the wicket. Tap to change' : 'You bowl over the wicket. Tap to change', () => { S.round = !S.round; save(); if (renderer.xr.isPresenting) recentre(false); if (state === 'aim') nextBall(); paused = true; });
@@ -323,7 +329,7 @@ function drawMenu() {
     if (page === 'play') { // pick a game
       const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 121, 134, 114, 70, k, k === group, () => { group = k; if (k === 'Tarrant') fetchHim(); }, 0, 23)); btn(894, 134, 196, 70, `Name: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 0, 25); youUp.button(draws(), 1098, 124, 298, 88, () => pickYou('play'));
       GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 218 + Math.floor(i / 3) * 177, 440, 166, k)); if (group === 'Tarrant') { btn(498, 268, 898, 78, `You are ${nameOf(myLook().who)}. Change your player`, 0, () => pickYou('play'), 0, 34); if (bossPic.complete && bossPic.naturalWidth) { g.save(); g.beginPath(); g.roundRect(44, 398, 340, 340, 24); g.clip(); g.fillStyle = '#ee3fa0'; g.fillRect(44, 398, 340, 340); g.drawImage(bossPic, 44, 398, 340, 340); g.restore(); } [STARS.tarrant.ABOUT, 'He bowls every ball: fast, then spin, then very fast.', 'You have three wickets each. Get him out three times.', `Always a step harder than your own setting: ${P.LEVELS[bossLevel(S.level)].name}.`, S.boss ? `You have beaten him ${S.boss[0]} time${S.boss[0] === 1 ? '' : 's'}. He has won ${S.boss[1]}.` : 'Nobody has beaten him yet.'].forEach((l, i) => text(l, 420, 430 + i * 62, i ? 34 : 40, i === 4 ? '#ffc93c' : !i ? '#ff8fd0' : '#e4e9f2', 960, 600)); }
-      [...K(L)].forEach((k, i, a) => btn(214 + i * 158, 752, 150, 54, L[k].name, S.level === k, () => { S.level = k; save(); }, 0, 28)); text('Difficulty', 44, 781, 31, '#ffc93c', 160, 800); btn(1010, 752, 170, 54, 'Bag time', 0, showOff, 1, 30); [B.name, G.name].forEach((l, i) => text(l, 1396, 768 + i * 27, 23, '#9fb0e2', 200, 600, 'right'));
+      [...K(L)].forEach((k, i, a) => btn(214 + i * 158, 752, 150, 54, L[k].name, S.level === k, () => { S.level = k; save(); }, 0, 28)); text('Difficulty', 44, 781, 31, '#ffc93c', 160, 800); btn(1004, 752, 150, 54, 'Bag time', 0, () => showOff(), 1, 27); btn(1162, 752, 150, 54, 'Louis time', 0, () => showOff('louis'), 1, 27); [B.name, G.name].forEach((l, i) => text(l, 1396, 768 + i * 27, 23, '#9fb0e2', 200, 600, 'right'));
       const row = [...(sv ? [S.saves.length > 1 ? [`Saved (${S.saves.length})`, () => { page = 'saves'; full = null; sureSave = ''; }, 0, 38] : [`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], [sd.on ? 'Carry on Showdown' : 'Showdown', () => sd.show(), 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
     } else if (page === 'setup') { // and how to play it
       const [tag, col] = BADGE[S.mode], W = 440, at = [...Array(9)].map((_, i) => [44 + (i % 3) * 454, 262 + Math.floor(i / 3) * 172, W]); let i = 0; const next = (...a) => cycle(...at[i++], ...a), set = k => v => { S[k] = v; };
@@ -538,7 +544,7 @@ function typeName(k) { // '' takes one off
   draft = k === '' ? draft.slice(0, -1) : draft.length >= 16 || (k === ' ' && (!draft || draft.endsWith(' '))) ? draft : draft + (!draft || draft.endsWith(' ') ? k.toUpperCase() : k.toLowerCase());
 }
 addEventListener('keydown', e => { if (!/^(create|newuser|tname)$/.test(page) || state !== 'menu' || e.target === $('name') || e.ctrlKey || e.metaKey) return; if (/^[a-z '-]$/i.test(e.key)) typeName(e.key); else if (e.key === 'Backspace') typeName(''); else return; e.preventDefault(); drawMenu(); });
-function home() { giveBack(); bagTime.stop(); sd?.stop(); guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
+function home() { giveBack(); bagTime.stop(); louisTime.stop(); calm(); dusk = 1; sd?.stop(); guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
 function toMenu() { timers = []; arrival = null; simNext = declareNext = false; throwing = loose = null; state = 'menu'; hover = -1; ball.visible = false; aimRing.visible = gateMesh.visible = spotMesh.visible = partsMesh.visible = landing.visible = false; timing.clear(); intro = null; meter(0); place(); if (renderer.xr.isPresenting && !settleIn) recentre(false); drawMenu(); }
 const MENU_AWAY = 2.65; // how far the menu is from your eyes: near enough to read, far enough to see all of it
 function menuHere() { if (!renderer.xr.isPresenting) return; if (catching()) { const e = eyeP.setFromMatrixPosition(camera.matrixWorld), y = catchAt().yaw; menu.position.set(e.x - Math.sin(y) * MENU_AWAY, 1.5, e.z - Math.cos(y) * MENU_AWAY); menu.rotation.y = y; return; } const e = eyeP.setFromMatrixPosition(camera.matrixWorld), b = bowling(); menu.position.set(e.x, 1.5, e.z + (b ? MENU_AWAY : -MENU_AWAY)); menu.rotation.y = b ? Math.PI : 0; } // paused: in front of wherever you are standing now
@@ -596,12 +602,25 @@ function resume(from = S.saves[0]) { giveBack(); from = JSON.parse(JSON.stringif
 function keep() { if (game && !net && kept(game)) putBy(game, !game.over && match ? game.save() : null); save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
 // The Bag time button: straight out to the nets with a lend of the bag bat, and on he comes. Your own bat comes back afterwards.
 let lent = false, showing = 0; const giveBack = () => { showing++; if (lent) { lent = false; bat.userData.set(S.bat); } };
-function showOff() {
+function showOff(who = 'bag') {
+  if (who === 'louis') { launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; const mine = ++showing, go = () => { if (mine !== showing || !game) return; if (!louisTime.man) { after(0.5, go); return; } popup.visible = false; romp = LOUIS; letOn(); after(8, () => { if (mine === showing && game) { state = 'guard'; toGuard(); } }); }; show('Here he comes', '', '#ffc93c', 1e9); louisTime.ready(); after(1.2, go); return; }
   launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; lent = true; bat.userData.set('saturday'); const mine = showing, here = () => mine === showing && game; show('Here he comes', 'Hold the bat out flat in front of you', '#ffc93c', 1e9); bagTime.ready();
   const on = () => { if (!here()) return; if (!bagTime.man) { after(0.5, on); return; } popup.visible = false; romp = 200; letOn(); after(13, () => { if (!here()) return; giveBack(); state = 'guard'; toGuard(); }); }; after(1.6, on);
 }
 // Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
-function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${n.length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+const LOUIS = 1; let inRow = 0, rowOf = null, hadLouis = null; // boundaries in a row, whose innings it is, and the innings he has already been on in
+function letOn() { if (!romp) return; if (romp === LOUIS) { romp = 0; if (!louisTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell(['louis.time'], { rank: 3 }); tell(['x.louis'], { rank: 1, gap: 0.6, after: true }); return; } louisTime.stop(); if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${n.length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+// Rain or bad light: overs are lost and the target changes. The covers go on and come off again. The trigger skips it.
+function stopPlay(why) {
+  const lost = game.rain(); if (!lost) return false; const wet = why === 'rain', small = !!yard().r, side = -off() || 1, me = holdUp = {}, still = fn => () => { if (holdUp === me) fn(); }; state = 'done'; drawScore(); world.excite.value = 0.05; romp = 0;
+  if (!wet) { dusk = 0.86; dress(); after(1.2, still(() => { dusk = 0.72; dress(); })); } else heavy(true);
+  show(wet ? 'Rain stops play' : 'Bad light', renderer.xr.isPresenting ? 'Trigger to skip' : 'Click to skip', '#8fd0ff', 3); tell([wet ? 'rain' : 'light'], { rank: 2 });
+  if (wet && !small) covers.go(side, 60); const men = fielders.filter(f => !f.hidden && f !== keeper); men.forEach((f, i) => { const a = Math.atan2(f.pos.x, f.pos.z + 10), away = wet ? Math.min(52, P.radius(f.pos) + 16) : 0; if (wet) f.runTo(Math.sin(a) * away, -10 + Math.cos(a) * away, 4 + i % 3 * 0.4, 'idle'); else if (P.radius(f.pos) < 40) f.runTo(1.6 * Math.sin(i * 1.05) + side * -5, -14 + 1.6 * Math.cos(i * 1.05), 3.6, 'idle'); }); // off they go, or into a huddle while the umpires look at the light
+  after(3.4, still(() => show(lost.replace(/\. New.*/, ''), game.innings.target !== null ? `New target ${game.innings.target}` : 'A shorter match now', '#ffc93c', 3)));
+  after(wet ? 6.4 : 5.6, still(() => { covers.off(); heavy(false); if (wet && !small) tell(['covers.off'], { rank: 2 }); after(wet && !small ? 2.6 : 0.4, still(playAgain)); })); return true;
+}
+function playAgain() { if (!holdUp) return; holdUp = null; heavy(false); if (covers.on) covers.off(); popup.visible = false; timers = []; if (match.done) endInnings(); else { keep(); nextBall(); } }
+function skipWait() { if (!holdUp) return false; covers.stop(); playAgain(); return true; }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
@@ -611,7 +630,7 @@ function afterBall() {
   }
   if (romp) { const two = romp === 200; letOn(); const long = !two ? 7.5 : bagTime.line ? 12 : 9.5; after(long, afterBall); return; }
   if (match.done || (match.atBreak && game.foeDeclares())) { endInnings(); return; }
-  if (S.weather === 'rain' && match.atBreak && Math.random() < 0.3) { const lost = game.rain(); if (lost) { drawScore(); show('Rain stops play', lost, '#8fd0ff', 3.4); tell(['rain'], { rank: 2 }); after(3.2, () => { if (match.done) endInnings(); else { keep(); nextBall(); } }); return; } }
+  if (match.atBreak && S.weather !== 'sun' && Math.random() < (S.weather === 'rain' ? 0.3 : game.f.day ? 0.1 : 0) && stopPlay(S.weather === 'rain' ? 'rain' : 'light')) return;
   const j = simNext ? 1 : game.jump(); simNext = false; if (j) simulateOver(j); else { keep(); nextBall(); }
 }
 function simulateOver(j = 1) {
@@ -619,7 +638,7 @@ function simulateOver(j = 1) {
   show(`Skipped ${s.overs === 1 ? '1 over' : `${s.overs} overs`}`, `The computer played it: ${s.runs} run${s.runs === 1 ? '' : 's'}, ${s.wickets} out. ${bowling() ? 'They' : 'You'} are ${match.runs}/${match.wickets}`, '#8fd0ff', 3);
   after(2.6, () => { if (match.done) endInnings(); else { keep(); nextBall(); } });
 }
-function endInnings() {
+function endInnings() { dusk = 1;
   if (game.mode === 'show') { timers = []; const r = game.next(); sd.done(r.score); popup.visible = false; page = 'showdown'; state = 'menu'; home(); toMenu(); return; }
   timers = []; const n = match, key = `${game.mode}-${game.level}`; result = game.next();
   if (result.score !== undefined && !/nets|team|campaign|daily|own/.test(game.mode) && result.score > (S.bests[key] || 0)) { S.bests[key] = result.score; result.sub += ' New best!'; }
@@ -789,7 +808,8 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (bw && !net && game.mode !== 'zones' && !r.wide) { if (quickest) small = `Your fastest yet: ${last.speed}!`; else if (hitInfo) small = `Your ball ${last.speed}. ${small}`; match.hat = wicket ? (match.hat || 0) + 1 : 0; if (wicket) { buzz(1, 280); after(0.35, () => buzz(0.7, 160)); } }
   const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r, b0 = bt?.r; noteShot(r, bt); if (game.mode === 'round') { const n = scorePart(r); if (n) { if (r.runs < 4) big = `${n.name}!`; small = n.left ? `${r.runs < 4 ? '' : n.name + '. '}${n.left} part${n.left === 1 ? '' : 's'} to go` : 'That is all the way round!'; color = '#7df0ae'; } } if (r.wide) match.add({ wide: true }); else match.add(r);
   if (match.lit?.length === 8) match.done = match.won = true;
-  if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (!gate && bt && b0 < 200 && bt.r >= 200) romp = 200; else if (!gate && bt && bt.r >= 150 && bt.r < 200) bagTime.ready(); if (net && romp) { after(1.2, letOn); }
+  if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (!gate && bt && b0 < 200 && bt.r >= 200) romp = 200; else if (!gate && bt && bt.r >= 150 && bt.r < 200) bagTime.ready();
+  if (rowOf !== match) { rowOf = match; inRow = 0; } if (!gate && !bw && bt) { inRow = streak(inRow, r); if (inRow && hadLouis !== match) louisTime.ready(); if (inRow >= STREAK && !romp && hadLouis !== match && !louisTime.on && !match.done) { hadLouis = match; romp = LOUIS; } } if (net && romp) { after(1.2, letOn); }
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
   if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
@@ -1081,7 +1101,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('pointerdown', e => {
   if (renderer.xr.isPresenting) return; mouse.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
   if (menuOpen()) { ray.setFromCamera(mouse, camera); aimMenu(); clickMenu(); return; }
-  if (state === 'replay') { endReplay(); return; } if (catching()) return;
+  if (state === 'replay') { endReplay(); return; } if (skipWait()) return; if (catching()) return;
   if (bowling()) { pcBowlDown(e.button); return; }
   if (swing.t > 0.6) { swing.t = 0; sfx.whoosh(12); swing.aim = -clamp(mouse.x, -1, 1) * 1.5; swing.loft = e.button === 2 ? 0.5 : 0; }
 });
@@ -1098,7 +1118,7 @@ const hands = [0, 1].map(i => {
   const c = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), h = { c, grip, src: null, was: [] };
   h.line = new THREE.Line(lineG, new THREE.LineBasicMaterial({ color: 0xffe08a })); c.add(h.line); rig.add(c, grip);
   c.addEventListener('connected', e => h.src = e.data); c.addEventListener('disconnected', () => { h.src = null; });
-  c.addEventListener('selectstart', () => { if (menuOpen()) { aimFrom(h); clickMenu(); } else if (state === 'guard') takeGuard(h); else if (state === 'aim') { if (h === batHand()) h.hold = true; else nextMove(); } else if (state === 'ready') taps = 2; else if (state === 'replay') endReplay(); });
+  c.addEventListener('selectstart', () => { if (menuOpen()) { aimFrom(h); clickMenu(); } else if (state === 'guard') takeGuard(h); else if (state === 'aim') { if (h === batHand()) h.hold = true; else nextMove(); } else if (state === 'ready') taps = 2; else if (state === 'replay') endReplay(); else skipWait(); });
   c.addEventListener('selectend', () => { if (h.hold && state === 'aim') letGo(h); h.hold = false; });
   return h;
 });
@@ -1450,6 +1470,8 @@ function onAir(dt) {
   else if (['play', 'field', 'done'].includes(state) && hitInfo && (state === 'play' ? T > 0.25 : ball.visible && T < (result ? 9 : 2.2))) { // after the ball, from high up behind where it was hit
     const c = hitInfo, f = Math.hypot(c.v.x, c.v.z) || 1, x = c.v.x / f, z = c.v.z / f; shotP.set(c.p.x - x * 26 - z * 6, 11, c.p.z - z * 26 + x * 6); shotL.copy(ball.position); shotL.y = Math.max(0.6, shotL.y * 0.8); tv.aim('ball' + hitAt, real, shotP, shotL, clamp(2 * Math.atan(6.5 / shotP.distanceTo(ball.position)) * 180 / Math.PI, 15, 46)); }
   else if (bagTime.on && state !== 'ball' && state !== 'runup' && (bagTime.t < 10 || state === 'done')) { const d = bagTime.at; if (bagTime.close) tv.aim('line', real, shotP.set(d.x - 2.1, 1.45, d.z - 0.5), shotL.set(d.x, 0.95, d.z + 0.35), 34); else tv.aim('bag', real, shotP.set(d.x * 0.7 + 4, 1.9, d.z + 6), shotL.set(d.x, 1.25, d.z), 24); }
+  else if (louisTime.on && state !== 'ball' && state !== 'runup' && (louisTime.t < 9 || state === 'done')) { const d = louisTime.at; tv.aim('louis', real, shotP.set(d.x * 0.7 + 4, 1.4, d.z + 6), shotL.set(d.x, 0.8, d.z), 24); }
+  else if (covers.on) tv.aim('covers', real, shotP.set(covers.x * 0.5, 7, 16), shotL.set(covers.x * 0.7, 0.6, -9), 40);
   else if (dogs.on && dogs.lead && state !== 'ball' && state !== 'runup' && (dogs.t < 8 || state === 'done')) { const d = dogs.lead; tv.aim('dogs', real, shotP.set(d.x * 0.6 + 9, 2.6, d.z + 11), shotL.set(d.x, 0.35, d.z), 20); }
   else if ((state === 'ready' || state === 'aim' || state === 'done' || state === 'wait' || state === 'guard') && !(bw && state === 'aim' && T > 2.5)) tv.aim('man', real, shotP.set(man.x + s * 2.3, 1.55, man.z - 6.4), man, 23); // a close look at the batter
   else tv.aim('arm', real, shotP.set(s * 0.9, 8.4, -52), shotL.set(0, 1.2, -4.2), 11.5);
@@ -1518,7 +1540,7 @@ function simulate(dt) {
   else if (delivery && (state === 'ball' || state === 'done') && !carry) { if (state === 'done') P.stepDelivery(delivery, dt); ball.position.copy(delivery.p); }
 
   world.excite.value = THREE.MathUtils.damp(world.excite.value, 0.05, 0.45, dt); if (world.excite.value < 0.12 && world.call.value) { world.call.value = 0; drawScore(); }
-  squad.update(dt, time, ball.visible ? ball.position : null); { const busy = ['runup', 'ball', 'play', 'field'].includes(state); dogs.step(dt, time, busy); bagTime.step(dt, time, busy); }
+  squad.update(dt, time, ball.visible ? ball.position : null); { const busy = ['runup', 'ball', 'play', 'field'].includes(state); dogs.step(dt, time, busy); bagTime.step(dt, time, busy); if (louisTime.on) louisTime.step(dt, time, busy, state === 'done' ? fielders.filter(f => !f.hidden && f.role === 'field').slice(0, 2) : []); covers.step(dt, time); }
   if (state === 'runup') ball.position.copy(bowler.hand()); else if (carry) ball.position.lerp(carry.hand(), Math.min(1, dt * 25));
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
@@ -1567,4 +1589,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-box.load(); window.__cricket = { box, bagTime, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+box.load(); window.__cricket = { box, bagTime, louisTime, covers, stopPlay, showOff, get holdUp() { return holdUp; }, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };

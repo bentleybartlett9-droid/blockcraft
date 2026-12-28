@@ -78,6 +78,10 @@ L = {
  'round': (0, ['He is coming round the wicket.'.replace('He is', 'Now'),]),
  'idle': (0, ['> Not a cloud in the sky. What a place to watch cricket.', '> Somebody in the stand is on their third pie.', '> The pitch looks good. There are runs in it.', '> That grass looks magnificent.', '> Fielders on their toes now.', '> I had a bat once. My brother broke it.', '> You have to love this game.']),
  'rain': (0, ['Here comes the rain, and the covers are coming on.']),
+ 'light': (0, ['The umpires are having a look at the light. It is getting pretty dark out there.']),
+ 'covers.off': (0, ['The covers are coming off, and we are ready to go again.']),
+ 'louis.time': (2, ['It is Louis time! There is a French bulldog on the ground!', 'Louis is loose! Here he comes! It is Louis time!']),
+ 'x.louis': (0, ['> He has pinched a ball, and he is not giving it back.', '> Look at those ears go.']),
  'field': (0, ['There is a change in the field. They have worked out where the runs are coming from.', 'The captain is moving a fielder.', 'A little tweak to the field here.']),
  'x.learn': (0, ['> The bowler has worked this batter out.', '> They have done their homework.', '> Same trick again. Why would you stop?']),
  'x.close': (1, ['> This is getting very tight.', '> I can hardly watch.', '> One big hit changes everything here.']),
@@ -112,9 +116,9 @@ def easy(t):
 # The umpires and callers in the other sports. The key is what the game shows; the value is how it is said. (how excited, {shown: said})
 PT = ['Love', '15', '30', '40']; SP = ['love', 'fifteen', 'thirty', 'forty']
 U = {
- 'tennis': (0.5, {**{f'{PT[a]}, {PT[b].lower()}': f'{SP[a].capitalize()}, {SP[b]}.' for a in range(4) for b in range(4) if a != b}, '15 all': 'Fifteen all.', '30 all': 'Thirty all.', 'Deuce': 'Deuce.', 'Advantage': 'Advantage.', 'Game': 'Game!', 'Game and set': 'Game, and set!', 'Game, set and match': 'Game, set, and match!', 'Out': 'Out!', 'Fault': 'Fault!', 'Double fault': 'Double fault.', 'Let': 'Let.'}),
+ 'tennis': (0.5, {**{f'{PT[a]}, {PT[b].lower()}': f'{SP[a].capitalize()}, {SP[b]}.' for a in range(4) for b in range(4) if a != b}, '30, 40': 'Thirty... forty.', '15 all': 'Fifteen all.', '30 all': 'Thirty all.', 'Deuce': 'Deuce.', 'Advantage': 'Advantage.', 'Game': 'Game!', 'Game and set': 'Game, and set!', 'Game, set and match': 'Game, set, and match!', 'Out': 'Out!', 'Fault': 'Fault!', 'Double fault': 'Double fault.', 'Let': 'Let.'}),
  'baseball': (2, {'Strike one': 'Strike one!', 'Strike two': 'Strike two!', 'Strike three': 'Strike three!', 'Out': "He's out!", 'Ball': 'Ball.', 'Ball four': 'Ball four. Take your base.', 'Foul': 'Foul ball!', 'Home run': 'Home run! That ball is gone!', 'Grand slam': 'Grand slam! Unbelievable!', 'Double play': 'Double play! Got them both!', 'Single': 'Base hit!', 'Double': "That's a double!", 'Triple': "All the way to third! That's a triple!", 'Ball game': "And that's the ball game.", 'You win': 'You win!'}),
- 'tabletennis': (0.5, {**{f'{"Love" if not a else a}, {b or "love"}': f'{(words(a) if a else "love").capitalize()}, {words(b) if b else "love"}.' for a in range(11) for b in range(11) if a != b}, **{f'{a} all': f'{words(a).capitalize()} all.' for a in range(1, 10)}, 'Deuce': 'Deuce.', 'Advantage': 'Advantage.', 'Game': 'Game!', 'Game and match': 'Game, and match!', 'Let': 'Let.'}),
+ 'tabletennis': (0.5, {**{f'{"Love" if not a else a}, {b or "love"}': f'{(words(a) if a else "love").capitalize()}, {words(b) if b else "love"}.' for a in range(11) for b in range(11) if a != b}, **{f'{a} all': f'{words(a).capitalize()} all.' for a in range(1, 10)}, '5, 2': 'Five. Two.', '5, 6': 'Five... six.', '10, 6': 'Ten... six.', '10, 7': 'Ten... seven.', 'Deuce': 'Deuce.', 'Advantage': 'Advantage.', 'Game': 'Game!', 'Game and match': 'Game, and match!', 'Let': 'Let.'}),
  'darts': (1, {**{str(n): f'{words(n).capitalize()}{"!" if n >= 100 else "."}' for n in range(1, 180)}, '0': 'No score.', 'One hundred and eighty': 'One hundred, and, eighty!', 'Bust': 'Bust!', 'Game shot': 'Game shot!', 'You win': 'You win!', "you're up": "You're up."}),
 }
 HOW = {'M C G': 'M.C.G.', 'S C G': 'S.C.G.', 'Orroroo': 'Orra-roo'} # how to spell it so the voice says it properly
