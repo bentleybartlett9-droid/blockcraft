@@ -1,6 +1,7 @@
 // Ten-pin scoring for one player.
 export class Card {
-  constructor(name = '', frames = 10) { this.name = name; this.n = frames; this.rolls = []; }
+  // rule: 'tap' nine on the first ball is a strike. 'low' the lowest score wins, and hitting nothing counts as everything.
+  constructor(name = '', frames = 10, rule = '') { this.name = name; this.n = frames; this.rule = rule; this.rolls = []; }
   // The rolls, sorted into frames. The last frame may hold three.
   get frames() {
     const out = [], R = this.rolls; let i = 0;
@@ -12,7 +13,7 @@ export class Card {
   get ball() { const f = this.frames[this.frame]; return f && !f.full ? f.rolls.length : 0; } // which ball of it, from 0
   // How many pins stand before the next ball: ten means a fresh rack.
   get up() { const f = this.frames[this.frame]; if (!f || f.full) return 10; const r = f.rolls; if (this.frame < this.n - 1) return 10 - (r[0] || 0); if (r.length === 1) return r[0] === 10 ? 10 : 10 - r[0]; if (r.length === 2) return r[0] === 10 ? (r[1] === 10 ? 10 : 10 - r[1]) : 10; return 10; }
-  add(pins) { if (this.done) return; pins = Math.max(0, Math.min(this.up, pins | 0)); this.rolls.push(pins); return pins; }
+  add(pins) { if (this.done) return; pins = Math.max(0, Math.min(this.up, pins | 0)); if (this.rule === 'tap' && this.up === 10 && pins >= 9) pins = 10; if (this.rule === 'low' && !pins) pins = this.up; this.rolls.push(pins); return pins; }
   // Running total after each frame, or null until the bonus balls are in.
   get totals() {
     const R = this.rolls, out = []; let t = 0;
@@ -30,8 +31,8 @@ export class Card {
   get strikes() { return this.frames.reduce((s, f, k) => s + this.marks(k).filter(m => m === 'X').length, 0); }
   get spares() { return this.frames.reduce((s, f, k) => s + this.marks(k).filter(m => m === '/').length, 0); }
   get streak() { let n = 0; for (let k = this.frames.length - 1; k >= 0; k--) { const m = this.marks(k); for (let i = m.length - 1; i >= 0; i--) { if (m[i] !== 'X') return n; n++; } } return n; } // strikes in a row, up to now
-  save() { return { name: this.name, n: this.n, rolls: [...this.rolls] }; }
-  static load(s) { const c = new Card(s.name, s.n); for (const p of s.rolls || []) c.add(p); return c; }
+  save() { return { name: this.name, n: this.n, rolls: [...this.rolls], ...(this.rule ? { rule: this.rule } : {}) }; }
+  static load(s) { const c = new Card(s.name, s.n, s.rule || ''); for (const p of s.rolls || []) c.add(p); return c; }
 }
 // Two pins or more left with a gap between them, and the head pin gone.
 const NEXT = { 1: [2, 3, 5], 2: [1, 3, 4, 5, 8], 3: [1, 2, 5, 6, 9], 4: [2, 5, 7, 8], 5: [1, 2, 3, 4, 6, 8, 9], 6: [3, 5, 9, 10], 7: [4, 8], 8: [2, 4, 5, 7, 9], 9: [3, 5, 6, 8, 10], 10: [6, 9] };

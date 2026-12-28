@@ -22,12 +22,17 @@ const hull = (a, b) => { const p = []; for (const [y, r] of PROFILE.slice(a, b))
 let ready = null;
 export const init = () => ready ??= RAPIER.init();
 const BALLS = 0x0001, PINS = 0x0002, WOOD = 0x0004, SLICK = 0x0008, group = (is, hits) => (is << 16) | hits;
+// Oil: how slippery the middle is, how much more the sides grip, how far down it goes (m), and how hard the dry boards bite. hook: how far a ball turns on it next to the house shot.
+export const OILS = { house: { name: 'House', mid: 0.035, side: 0.05, to: OIL, dry: 0.2, hook: 1, note: 'What most lanes have. A little help from the sides.' }, sport: { name: 'Sport', mid: 0.04, side: 0, to: OIL + 0.4, dry: 0.2, hook: 1.05, note: 'The same all the way across. Misses stay missed.' }, dry: { name: 'Dry', mid: 0.05, side: 0.05, to: 8.4, dry: 0.21, hook: 1.43, note: 'The ball hooks early, and a lot.' }, long: { name: 'Long oil', mid: 0.03, side: 0.03, to: 14.3, dry: 0.2, hook: 0.76, note: 'It slides for ages, then hooks late.' } };
+// The big rack: 24 pins, the usual ten with more behind one another in front of them. Then where the bollards slide to and fro.
+export const STEP = 10.392 * IN, BIG = (() => { const out = []; let n = 1; for (let r = 0; r < 8; r++) { const k = r < 4 ? r + 1 : r % 2 ? 4 : 3; for (let i = 0; i < k; i++) out.push([n++, (i - (k - 1) / 2) * 12 * IN, -HEAD + (4 - r) * STEP]); } return out; })();
+export const POST_R = 0.06, POSTS = [{ z: -7, reach: 0.38, w: 1.1, p: 0 }, { z: -13.8, reach: 0.4, w: 1.6, p: 2 }, { z: -10.6, reach: 0.4, w: 1.35, p: 4 }];
 export const AGAIN = 4.3, NEW = 3.25; // how long the pin machine takes, in seconds
 const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 export class Lane {
   constructor() {
-    const W = this.world = new RAPIER.World({ x: 0, y: -G, z: 0 }); this.events = new RAPIER.EventQueue(true); this.hits = []; this.names = new Map(); this.time = 0; this.pins = []; this.ball = null; this.bumpers = []; this.job = null;
+    const W = this.world = new RAPIER.World({ x: 0, y: -G, z: 0 }); this.events = new RAPIER.EventQueue(true); this.hits = []; this.names = new Map(); this.time = 0; this.pins = []; this.ball = null; this.bumpers = []; this.job = null; this.oil = 'house'; this.worn = 0; this.front = 0; this.rush = 1; this.posts = [];
     const box = (hx, hy, hz, x, y, z, mu, e, g, q) => { const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(mu).setRestitution(e).setCollisionGroups(g); if (q) d.setRotation(q); return W.createCollider(d); };
     const all = group(WOOD, BALLS | PINS), L = TAIL + 6, mid = 6 - L / 2;
     // The lane twice over: smooth for the ball, whose grip is worked out by hand from the oil, and ordinary wood for the pins.
@@ -45,6 +50,11 @@ export class Lane {
     // The bar that sweeps fallen pins away.
     this.sweep = W.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 1, -HEAD + 0.5)); W.createCollider(RAPIER.ColliderDesc.cuboid(LANE_W / 2 + GUT * 0.8, 0.09, 0.02).setFriction(0.2).setRestitution(0).setCollisionGroups(group(WOOD, PINS | BALLS)), this.sweep);
   }
+  // Bollards that slide across the lane. The ball knocks them down, and pays for it.
+  setPosts(on) { if ((on | 0) === this.posts.length) { for (const o of this.posts) o.down = 0; return; } for (const p of this.posts) this.world.removeRigidBody(p.body); this.posts = !on ? [] : POSTS.slice(0, on).map(o => { const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.sin(o.p) * o.reach, 0.2, o.z)); this.world.createCollider(RAPIER.ColliderDesc.cylinder(0.2, POST_R).setFriction(0.05).setRestitution(0.15).setCollisionGroups(group(WOOD, BALLS)), body); return { ...o, body, down: 0 }; }); }
+  // Would a ball thrown this many seconds from now run into one of them?
+  blocked(wait, { x, vx, vz }) { return this.posts.some(o => { const t = o.z / vz; return Math.abs(x + vx * t - Math.sin((this.time + wait + t) * o.w + o.p) * o.reach) < BALL_R + POST_R + 0.03; }); }
+  slide(dt) { const b = this.ball?.body.translation(); for (const o of this.posts) { const x = Math.sin(this.time * o.w + o.p) * o.reach, p = o.body.translation(); if (b && !o.down && Math.hypot(b.x - p.x, b.z - p.z) < BALL_R + POST_R + 0.012) { o.down = 0.001; this.hits.push({ J: 3, ball: true, pins: false, post: true, x: p.x, z: p.z }); } if (o.down) o.down += dt; o.body.setNextKinematicTranslation({ x: o.down ? p.x : x, y: 0.2 - 0.62 * smooth((o.down - 0.03) / 0.16), z: o.z }); } }
   setBumpers(on) { this.bumpers.forEach(b => b.setEnabled(!!on)); this.bumpersUp = !!on; }
   clear() { for (const p of this.pins) this.world.removeRigidBody(p.body); this.pins = []; this.names.clear(); }
   // Stand pins up. which: pin numbers 1 to 10, or [number, x, z] for one that has slid off its spot.
@@ -62,9 +72,9 @@ export class Lane {
   }
   dropBall() { if (this.ball) { this.names.delete(this.ball.collider.handle); this.world.removeRigidBody(this.ball.body); this.ball = null; } }
   // Oil makes the front of the lane slippery, more so in the middle. Beyond it the ball bites and the hook begins.
-  grip(x, z) { const d = -z, edge = smooth((Math.abs(x) - 0.3) / 0.2); return (0.035 + 0.05 * edge) * (1 - smooth((d - OIL + 0.9) / 1.8)) + 0.2 * smooth((d - OIL + 0.9) / 1.8); }
+  grip(x, z) { const o = OILS[this.oil] || OILS.house, d = -z - o.to + this.worn + 0.9, edge = smooth((Math.abs(x) - 0.3) / 0.2), k = smooth(d / 1.8); return (o.mid + o.side * edge) * (1 - k) + o.dry * k; }
   step(dt) {
-    const b = this.ball; if (b) {
+    if (this.posts.length) this.slide(dt); const b = this.ball; if (b) {
       const p = b.body.translation(), v = b.body.linvel(), w = b.body.angvel(); b.t += dt;
       if (p.y < BALL_R + 0.006 && p.y > BALL_R - 0.02 && Math.abs(p.x) < LANE_W / 2 && p.z > -TAIL) { // sliding and rolling on the lane
         const sx = v.x + w.z * BALL_R, sz = v.z - w.x * BALL_R, s = Math.hypot(sx, sz); // how fast the bottom of the ball skids
@@ -79,14 +89,14 @@ export class Lane {
     this.events.drainContactForceEvents(e => { const a = this.names.get(e.collider1()), c = this.names.get(e.collider2()), J = e.totalForceMagnitude() * dt; if (J < 0.25) return; const n = typeof a === 'number' ? a : c, pin = this.pins.find(q => q.n === n); const ball = a === 'ball' || c === 'ball'; if (ball && this.ball && !this.ball.hit) this.ball.hit = this.ball.t; const p = pin?.body.translation(); this.hits.push({ J, ball, pins: typeof a === 'number' && typeof c === 'number', x: p?.x || 0, z: p?.z || -HEAD }); });
   }
   // Run real time forward in small equal steps: finer once the ball is near the pins. Nothing is left over, so the ball moves smoothly at any frame rate.
-  update(dt) { dt = Math.min(dt, 0.05); const near = this.ball && this.ball.body.translation().z < -HEAD + 1.4, n = Math.max(1, Math.ceil(dt * (near ? 240 : 120) - 0.05)); if (this.job) this.run(dt); for (let i = 0; i < n; i++) this.step(dt / n); }
+  update(dt) { dt = Math.min(dt, 0.05); const near = this.ball && this.ball.body.translation().z < -HEAD + 1.4 + this.front, n = Math.max(1, Math.ceil(dt * (near ? this.pins.length > 12 ? 150 : 240 : 120) - 0.05)); if (this.job) this.run(dt * this.rush); for (let i = 0; i < n; i++) this.step(dt / n); }
   // The pin machine. 'again' lifts what is standing, sweeps and puts it back. 'new' sweeps everything and sets ten. which: a different set to put down.
   cycle(kind, which) {
     const up = kind === 'again' ? this.standing() : [], keep = new Set(up); this.job = { kind, t: 0, which, up: up.map(p => ({ p, x: p.body.translation().x, z: p.body.translation().z })), set: false, deck: 1 };
     for (const p of this.pins) p.down = !keep.has(p); this.dropBall(); return kind === 'again' ? AGAIN : NEW;
   }
   run(dt) {
-    const j = this.job, was = j.t, t = j.t += dt, again = j.kind === 'again', at = s => was < s && t >= s, F = -HEAD + 0.42, B = -TAIL - 0.12, S = again ? 1.75 : 0.45, k = smooth((t - S) / 0.75) - smooth((t - S - 0.85) / 0.6), end = again ? AGAIN : NEW;
+    const j = this.job, was = j.t, t = j.t += dt, again = j.kind === 'again', at = s => was < s && t >= s, F = -HEAD + 0.42 + this.front, B = -TAIL - 0.12, S = again ? 1.75 : 0.45, k = smooth((t - S) / 0.75) - smooth((t - S - 0.85) / 0.6), end = again ? AGAIN : NEW;
     this.sweep.setNextKinematicTranslation({ x: 0, y: 1 - 0.885 * (smooth(t / 0.35) - smooth((t - end + 0.4) / 0.4)), z: F + (B - F) * k });
     const move = y => { for (const u of j.up) u.p.body.setNextKinematicTranslation({ x: u.x, y, z: u.z }); };
     if (again) {
@@ -95,7 +105,7 @@ export class Lane {
       if (t > 0.95 && !j.set) move(0.0005 + 0.8 * (smooth((t - 1.05) / 0.6) - smooth((t - 3.05) / 0.6)));
       if (at(3)) this.tidy(p => p.held); if (at(3.75)) { j.set = true; const w = j.up.map(u => [u.p.n, u.x, u.z]); this.clear(); for (const q of w) this.stand(...q); }
     } else {
-      j.deck = 1 - smooth((t - 1.95) / 0.65) + smooth((t - 2.8) / 0.4); if (at(1.9)) { this.clear(); for (const n of j.which || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) { const p = this.stand(n, ...SPOTS[n - 1]); p.held = true; p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); j.up.push({ p, x: p.x0, z: p.z0 }); p.body.setTranslation({ x: p.x0, y: 0.8, z: p.z0 }, true); } }
+      j.deck = 1 - smooth((t - 1.95) / 0.65) + smooth((t - 2.8) / 0.4); if (at(1.9)) { this.clear(); for (const w of j.which || [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) { const [n, sx, sz] = Array.isArray(w) ? w : [w, ...SPOTS[w - 1]], p = this.stand(n, sx, sz); p.held = true; p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); j.up.push({ p, x: p.x0, z: p.z0 }); p.body.setTranslation({ x: p.x0, y: 0.8, z: p.z0 }, true); } }
       if (t > 1.9 && !j.set) move(0.0005 + 0.8 * (1 - smooth((t - 1.95) / 0.65))); if (at(2.72)) { j.set = true; const w = j.up.map(u => [u.p.n, u.x, u.z]); this.clear(); for (const q of w) this.stand(...q); }
     }
     if (t >= end) this.job = null;
