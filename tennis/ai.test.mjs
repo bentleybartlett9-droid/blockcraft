@@ -7,7 +7,7 @@ function rally(foe, server, second, box) { // returns who won it and how many sh
   for (; shots < 200; shots++) {
     const f = P.future(b, s), end = turn ? -1 : 1, first = shots === 1; if (f.net && !f.over || !f.first || !P.isIn(f.first.x, f.first.z, end, first ? box : 'court')) return { w: turn, shots, fault: first };
     if (turn) { const m = meet(f, -1, them, foe); if (!m || m.late > 0.06) return { w: 0, shots }; them = { x: m.x, z: m.z }; b = reply(m, you, foe, s).b; them.x *= 0.45; them.z = -12; }
-    else { const m = meet(f, 1, you, { run: 6.5, think: 0.12 }); if (!m || m.late > 0.08 || Math.random() > skill) return { w: 1, shots }; you = { x: m.x * 0.5, z: 12 }; const ya = rnd(-0.25, 0.25), pi = rnd(-0.02, 0.2), k = rnd(5, 10), n = [Math.sin(ya) * Math.cos(pi), Math.sin(pi), -Math.cos(ya) * Math.cos(pi)], q = f.pts.reduce((a, p) => Math.abs(p.t - m.t) < Math.abs(a.t - m.t) ? p : a); b = P.strike(P.ball([m.bx, m.y, m.bz], [0, q.vy || 0, q.vz || 12], [100, 0, 0]), n.map(v => v * k), n, { level: foe.level }, s, Math.random() * 0.7); }
+    else { const m = meet(f, 1, you, { run: P.LEVELS[foe.level].feet, think: 0.05 }); if (!m || m.late > 0.08 || Math.random() > skill) return { w: 1, shots }; you = { x: m.x * 0.5, z: 12 }; const ya = rnd(-0.25, 0.25), pi = rnd(-0.02, 0.2), k = rnd(5, 10), n = [Math.sin(ya) * Math.cos(pi), Math.sin(pi), -Math.cos(ya) * Math.cos(pi)], q = f.pts.reduce((a, p) => Math.abs(p.t - m.t) < Math.abs(a.t - m.t) ? p : a); b = P.strike(P.ball([m.bx, m.y, m.bz], [0, q.vy || 0, q.vz || 12], [100, 0, 0]), n.map(v => v * k), n, { level: foe.level }, s, Math.random() * 0.7); }
     turn = 1 - turn;
   } return { w: 0, shots };
 }
