@@ -14,6 +14,7 @@ import { feel } from '../sports/feel.js';
 import { readSticks, stickOf, turnRig, TURN, turnWith, setTurnWith } from '../sports/stick.js';
 import { showdown } from '../sports/showdown.js';
 import { Fx } from '../sports/fx.js';
+import { steady } from '../sports/steady.js';
 import { WHO, CLOTHES, FITTED, hatOf, kitOf, lookOf, wearing, figureWindow, head, onHeads, pickOne, nameIt, about, bare, tick as ticked } from '../sports/hero.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, dt) => 1 - Math.exp(-r * dt), ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -382,7 +383,7 @@ function filmYou() {
 }
 function render() { film++; const busy = lane.ball || lane.job || replay.on; if (!busy && state === 'ready' && inXR() && !menuOpen()) { if (film % 6 === 0 && !filmYou()) A.film(); } else if (film % (busy ? 2 : 20) === 0 && (inXR() || camera.position.z > -5)) { if (replay.on && inXR()) replay.show(A, ball, A.film); else A.film(); } renderer.render(scene, camera); }
 const clock = new THREE.Clock(); const hurry = () => G && !menuOpen() && bot() && (pressing || hands.some(h => h.src?.gamepad?.buttons[0]?.pressed)); let pressing = false; addEventListener('pointerdown', () => { pressing = true; }); for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { pressing = false; });
-const loop = () => { const dt = clock.getDelta(); tick(dt); if (hurry()) for (let i = 0; i < 3; i++) tick(Math.min(dt, 0.02)); render(); }; renderer.setAnimationLoop(loop);
+const loop = () => { const dt = clock.getDelta(); steady(tick, dt); if (hurry()) for (let i = 0; i < 3; i++) steady(tick, Math.min(dt, 0.02)); steady(render); }; renderer.setAnimationLoop(loop);
 const fit = () => { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 66 : 55; camera.updateProjectionMatrix(); if (!inXR()) renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); screenCamera(9);
 A.glow(S.glow); sheet();
 

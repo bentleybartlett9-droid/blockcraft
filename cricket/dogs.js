@@ -105,15 +105,15 @@ const GATE = [[62, 25], [50, 74]]; // where they get through the fence: by the g
 
 const VOICE = { Rover: 0.96, Rico: 1.1, Gloria: 1.24 }; // the smaller the dog, the higher the bark
 export function buildDogs(scene, yap = null) { // yap(how high, how loud): plays a bark
-  const all = {}, G = new THREE.Group(), sky = words(); let D = null, on = null, t = 0, plan = null; G.visible = false; scene.add(G, sky);
+  const all = {}, G = new THREE.Group(), sky = words(); let D = null, on = null, t = 0, plan = null, warm = 0; G.visible = false; scene.add(G, sky);
   const me = { root: G, sign: sky, get on() { return !!on; }, get t() { return t; }, get lead() { return on && plan ? plan.lead : null; }, dogs: all,
-    ready: () => carve().then(d => { D = d; for (const n of DOGS) if (!all[n]) { all[n] = build(n, d); G.add(all[n].root); } }).catch(e => console.warn('No dogs', e)),
-    go(names) { if (!D) { me.ready(); return ''; } on = names.map(n => all[n]); t = 0; for (const n of DOGS) all[n].root.visible = names.includes(n); G.visible = sky.visible = true; sky.userData.say(title(names).toUpperCase());
+    ready: () => carve().then(d => { D = d; for (const n of DOGS) if (!all[n]) { all[n] = build(n, d); G.add(all[n].root); warm = 4; } }).catch(e => console.warn('No dogs', e)),
+    go(names) { if (!D) { me.ready(); return ''; } warm = sky.position.y = 0; on = names.map(n => all[n]); t = 0; for (const n of DOGS) all[n].root.visible = names.includes(n); G.visible = sky.visible = true; sky.userData.say(title(names).toUpperCase());
       const lead = names.includes('Gloria') ? all.Gloria : all.Rico; plan = { lead, legs: [[7, 1], [3, -15], [-22, -34]], n: 0, a: Math.atan2(-22, -24), way: 1, play: 0 }; on.forEach((d, i) => { const k = d === lead ? 0 : 1 + on.filter(q => q !== lead).indexOf(d); d.x = GATE[0][0] + k * 1.5; d.z = GATE[0][1] + k * 0.9; d.yaw = Math.atan2(-1, -0.45); d.v = 9; d.turn = d.bow = 0; }); return title(names); },
     stop() { on = null; G.visible = sky.visible = false; },
     // busy: a ball is being played, so they keep to the outfield
     step(dt, time, busy) {
-      if (!on) return; t += dt; const k = st(0, 0.5, t) * st(LONG, LONG - 0.5, t); sky.visible = k > 0; sky.userData.beat(time, k * (t < 0.7 ? 1 + 0.25 * Math.sin(t / 0.7 * Math.PI) : 1)); const { lead } = plan, home = t > LONG - 6.5;
+      if (!on) { if (warm) { warm--; G.visible = sky.visible = warm > 0; for (const n of DOGS) { const r = all[n].root; r.visible = warm > 0; r.position.y = -40; r.traverse(m => { m.frustumCulled = false; }); } sky.position.y = warm ? -200 : 0; sky.traverse(m => { m.frustumCulled = false; }); } return; } /* drawn once out of sight, under the ground, so there is no hitch when they come on */ t += dt; const k = st(0, 0.5, t) * st(LONG, LONG - 0.5, t); sky.visible = k > 0; sky.userData.beat(time, k * (t < 0.7 ? 1 + 0.25 * Math.sin(t / 0.7 * Math.PI) : 1)); const { lead } = plan, home = t > LONG - 6.5;
       // the one in front goes across past the batter, then round and round the outfield, changing its mind now and then
       if (!home && on.length > 1 && !plan.play && t > 15 && Math.hypot(lead.x, lead.z + 10) > 24 && Math.hypot(lead.x, lead.z) < 50) plan.play = 0.01; const playing = plan.play > 0 && plan.play < 4.2 && !home; if (plan.play) plan.play += dt;
       if (playing) { lead.v = Math.max(0, lead.v - 13 * dt); lead.turn = THREE.MathUtils.damp(lead.turn, 0, 8, dt); lead.x += Math.sin(lead.yaw) * lead.v * dt; lead.z += Math.cos(lead.yaw) * lead.v * dt; if (lead.v < 0.05 && on[on.length > 1 ? 0 : 0]) { const o = on.find(q => q !== lead); lead.yaw += clamp(turnTo(lead.yaw, Math.atan2(o.x - lead.x, o.z - lead.z)), -4 * dt, 4 * dt); } }

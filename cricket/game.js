@@ -20,6 +20,7 @@ import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
 import { buildDogs, reached, RUNS } from './dogs.js';
+import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
 import { STARS } from './stars.js';
 import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
@@ -596,7 +597,7 @@ function showOff() {
   const on = () => { if (!here()) return; if (!bagTime.man) { after(0.5, on); return; } popup.visible = false; romp = 200; letOn(); after(13, () => { if (!here()) return; giveBack(); state = 'guard'; toGuard(); }); }; after(1.6, on);
 }
 // Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
-function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${RUNS[n].length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${n.length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
@@ -1454,7 +1455,7 @@ function onAir(dt) {
 let helpWas = null, lastT = 0, time = 0, stepPhase = 0;
 const M = new THREE.Matrix4();
 function frame(now) {
-  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); tick(dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) replay.shoot([hud, popup, ...hands.map(h => h.line)]); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; onAir(dt); renderer.render(scene, camera);
+  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); safely(tick, dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) safely(() => replay.shoot([hud, popup, ...hands.map(h => h.line)])); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; safely(onAir, dt); renderer.render(scene, camera);
 }
 // If a headset cannot keep up, give up a little detail, a step at a time: first the edges of the view, then the loose grass.
 let pace = { n: 0, t: 0, slow: 0, step: 0 };
@@ -1482,7 +1483,7 @@ function simulate(dt) {
   if (state === 'replay') { if (!replay.step(dt)) endReplay(); return; }
   T += dt; if (/^c(ready|throw|fly)$/.test(state)) catchStep(dt);
   if (T > 25 && !net && ['ball', 'play', 'field', 'done', 'over'].includes(state)) { console.warn('Ball abandoned in', state); T = 0; if (match.done) endInnings(); else nextBall(); return; } // never leave a match stuck
-  for (const t of timers.slice()) { t.t -= dt; if (t.t <= 0 && timers.includes(t)) { timers.splice(timers.indexOf(t), 1); t.fn(); } }
+  for (const t of timers.slice()) { t.t -= dt; if (t.t <= 0 && timers.includes(t)) { timers.splice(timers.indexOf(t), 1); safely(t.fn); } }
   if (state === 'ready') { const st = action(D), b = bowler; if (tapping() && taps < 2) { if (T > 0.9 && !popup.visible) { if (match.balls < 2 && !match.over.length) show('Tap your bat twice', 'Hit the ground two times when you are ready', '#ffc93c', 30); else show('', 'Tap your bat twice', '#fff', 30); } } else if (T > (tapping() ? 0.5 : 1.3) && (!b.target && fielders.every(f => !f.target || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < st.time * 4) || T > 5.5)) startRunup(); } // he waits for his field, within reason
   else if (state === 'runup') {
     if (!replay.rolling && T > -0.9 && T < 0 && !net) replay.begin(); bowler.bowl(Math.min(T, 0), action(D)); const f = Math.floor(bowler.pos.z / (action(D).stride / 2)); if (f !== stepPhase) { stepPhase = f; sfx.step(); }
