@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as Users from '../cricket/saves.js';
 import { init, Lane, LANE_W, HEAD, TAIL, BALL_R, GUT, OILS, BIG, STEP } from './physics.js';
 import { Card, isSplit, RUN } from './score.js';
-import { BALLS, HELP, SKILL, launch, botThrow, dialTwist, pathAt } from './aim.js';
+import { BALLS, HELP, SKILL, launch, botThrow, dialTwist, pathAt, wristSpin, straighten, learnSwing } from './aim.js';
 import { buildAlley, PITCH, C, canvas, tex, drawPin, drawBall } from './alley.js';
 import { loadPeople, Bowler, RUNUP, REST } from './people.js';
 import { sfx, startAudio, listen, soundsReady, heard } from './audio.js';
@@ -176,7 +176,7 @@ function finish() { // everything has stopped: count, call it, and send in the m
   if (low) { const all = got > down; say(all ? `Missed! That's ${got}` : down ? String(down) : 'None!', all ? 'You have to hit at least one' : down <= 2 ? 'Nice and quiet' : down > 6 ? 'Way too many' : '', all || down > 6 ? '#ffb199' : down <= 2 ? '#5fe0c8' : '#ffd35c', 2); if (all) cartoon('gutter'); else if (down === 10) cartoon('stampede'); else if (down <= 2) sfx.spare(); if (human) F.play(lastHand, down <= 2 && !all ? 'good' : 'lose', 0.8); }
   else if (strike) { say(RUN[Math.min(run, 12)], run > 1 ? `${run} strikes in a row` : down === 9 ? 'Nine will do!' : ['Every pin down!', 'All ten!', 'What a ball!'][Math.floor(Math.random() * 3)], '#ff8a5c', 2.8); cartoon(run === 3 ? 'turkey' : run > 3 && run % 2 === 0 ? 'hot' : 'strike', { run }); sfx.strike(run); A.u.uFlash.value = 1; if (run > 1 || card.total > 200) A.confetti(0, 2.4, inXR() ? -2.4 : -HEAD + 4); if (human) { O.strikes++; O.run = Math.max(O.run, run); both('win'); } }
   else if (spare) { say('Spare!', 'Cleaned them up', '#5fe0c8', 2.2); sfx.spare(); A.u.uFlash.value = 0.6; cartoon('spare'); if (human) { O.spares++; F.play(lastHand, 'good'); } }
-  else if (!down) { say(gutter ? 'Gutter ball' : G.posted ? 'Bonk!' : 'Missed', G.posted ? 'You hit a bollard' : '', '#cfe3ee', 1.5); if (gutter && (first || Math.random() < 0.5)) cartoon('gutter'); } else if (first && isSplit(names)) cartoon('split'), say('Split!', names.join(' and ').replace(/ and (?=.* and )/g, ', '), '#ffb199', 2.2); else say(String(down), first ? `${left.length} left` : left.length === 1 ? 'One left' : `${left.length} left`, '#ffd35c', 1.5);
+  else if (!down) { say(gutter ? 'Gutter ball' : G.posted ? 'Bonk!' : 'Missed', G.posted ? 'You hit a bollard' : human ? why() : '', '#cfe3ee', 1.5); if (gutter && (first || Math.random() < 0.5)) cartoon('gutter'); } else if (first && isSplit(names)) cartoon('split'), say('Split!', names.join(' and ').replace(/ and (?=.* and )/g, ', '), '#ffb199', 2.2); else say(String(down), first ? `${left.length} left` : left.length === 1 ? 'One left' : `${left.length} left`, '#ffd35c', 1.5);
   const p = G.pal; if (p && bot()) p.cheer(low ? down < 4 && got === down : strike || spare || down >= 8);
   if (G.mode === 'practice' && card.done) G.cards[0] = new Card(card.name, card.n);
   const over = G.cards.every(k => k.done), swap = card.done || card.frame !== frame, fresh = swap || card.up === 10; if (swap) { let n = G.i; do n = (n + 1) % G.cards.length; while (G.cards[n].done && n !== G.i); G.then = over ? 'over' : 'next'; G.nextI = n; } else G.then = 'same'; void nth; machine(fresh ? 'new' : 'again', ALL); if (G.mode === 'show') { sd.live(card.total); save(); } else if (over && G.mode !== 'practice') keepNothing(); else if (G.mode !== 'practice') { const i = G.i; if (swap) G.i = G.nextI; keep(); G.i = i; } else save(); sheet();
@@ -257,7 +257,7 @@ function track(dt) { // remember the last moments of the swing
 // How the ball leaves the hand: the quickest part of the swing, the way it was going then, and how the wrist was turning.
 export function readSwing(P, now) {
   const L = P.filter(s => now - s.t < 0.2); if (L.length < 3) return null; let best = 0; const V = []; for (let i = 2; i < L.length; i++) { const d = L[i].t - L[i - 2].t; if (d > 0.004) V.push({ t: L[i - 1].t, v: L[i].p.clone().sub(L[i - 2].p).divideScalar(d) }); } if (!V.length) return null;
-  V.sort((a, b) => a.t - b.t); for (const s of V) best = Math.max(best, Math.min(9, s.v.length())); const v = new THREE.Vector3(); let w = 0; for (const s of V) { const k = s.v.length() ** 2 * Math.exp(-(now - s.t) * 9); v.addScaledVector(s.v, k); w += k; } if (w) v.divideScalar(w); const end = V.at(-1).v;
+  V.sort((a, b) => a.t - b.t); for (const s of V) best = Math.max(best, Math.min(9, s.v.length())); const v = new THREE.Vector3(); let w = 0; for (const s of V) { const k = Math.max(0.3, -s.v.z) ** 2 * Math.exp(-(now - s.t) * 6); /* the part going down the lane counts, so letting go late does not send it sideways */ v.addScaledVector(s.v, k); w += k; } if (w) v.divideScalar(w); const end = V.at(-1).v;
   const a = L[Math.max(0, L.length - 8)], b = L.at(-1), dq = b.q.clone().multiply(a.q.clone().invert()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w); const ang = 2 * Math.acos(clamp(dq.w, -1, 1)), s = Math.sqrt(Math.max(1e-9, 1 - dq.w * dq.w)), twist = b.t > a.t ? dq.z / s * ang / (b.t - a.t) : 0; // turning about the line down the lane
   return { speed: best * 0.6 + v.length() * 0.4, v, end, yaw: Math.atan2(v.x, -v.z), twist };
 }
@@ -265,12 +265,14 @@ function release(h) {
   const r = readSwing(past, time); held = null; if (state !== 'ready') return; const p = ball.position.clone(); past.length = 0;
   if (!r || r.speed < 1.1) { where = 'rack'; rest(); say('Swing it', 'Let go as your hand comes through', '#8fe3ff', 1.8); return; }
   if (r.v.z > 0.4 * r.speed) { oops = 2.4; letFly({ x: p.x, y: p.y, z: p.z, vx: r.v.x * 0.5, vy: clamp(r.v.y, -1, 1), vz: Math.min(4, r.v.z), side: 0, roll: r.v.z * 5, kg: BALLS[O.ball].kg }); state = 'oops'; say('Wrong way!', 'Have another go', '#ffb199', 2.2); return; } // behind you
-  if (p.z > 1.6 && r.speed < 1.6) { rest(); return; } letFly(launch({ x: clamp(p.x, -0.75, 0.75), y: Math.min(p.y, 0.8), z: p.z, speed: r.speed, yaw: r.yaw, twist: (r.twist + dialTwist(dial)) * (O.spin ?? 1), vy: r.end.y }, { ...plan(), hand: h.src?.handedness === 'left' ? -1 : 1 }));
+  if (p.z > 1.6 && r.speed < 1.6) { rest(); return; } const side = h.src?.handedness === 'left' ? 'left' : 'right', arms = O.arms ??= {}, how = plan(), yaw = straighten(r.yaw, arms[side], how.help); arms[side] = learnSwing(arms[side], r.yaw); went = { yaw, spin: wristSpin(r.twist, how.help) };
+  letFly(launch({ x: clamp(p.x, -0.75, 0.75), y: Math.min(p.y, 0.8), z: p.z, speed: r.speed, yaw, twist: (went.spin + dialTwist(dial)) * (O.spin ?? 1), vy: r.end.y }, { ...how, hand: side === 'left' ? -1 : 1 }));
 }
+let went = null; const why = () => !inXR() || !went ? '' : Math.abs(went.spin) > 4 && (O.spin ?? 1) ? 'Your wrist spun it. Keep your palm behind the ball' : Math.abs(went.yaw) > 0.09 ? `Your arm went to the ${went.yaw > 0 ? 'right' : 'left'}. Swing at the pins` : '';
 const plan = () => ({ help: G.help || O.help, kg: BALLS[O.ball].kg, left: lane.standing().map(q => q.n), oil: G.oil, low: G.mode === 'low', big: G.mode === 'big' });
 // The curve on the lane while you set some spin: roughly where a straight swing would go with it.
 let bend = 0; function curve(dt) {
-  const v = state === 'ready' && !menuOpen() && !bot() && ['hand', 'floor'].includes(where) ? (inXR() ? dial : +slider.value) : 0; if (Math.abs(v) < 0.06 || !(O.spin ?? 1)) { guide.hide(); return; } if ((bend -= dt) > 0) return; bend = 0.05; const L = launch({ x: clamp(ball.position.x, -0.5, 0.5), y: 0.12, z: 0, speed: 4.6, yaw: 0, twist: dialTwist(v) * (O.spin ?? 1) }, plan()), P = []; for (let d = 0.4; d <= HEAD - 0.1; d += 0.6) P.push([clamp(pathAt(L, d, G.oil), -LANE_W / 2, LANE_W / 2), -d]); guide.set(P, { color: v < 0 ? '#5fe0ff' : '#ff9d5c', alpha: 0.85, dash: 0.9, shift: time * 2.2 });
+  const v = state === 'ready' && !menuOpen() && !bot() && ['hand', 'floor'].includes(where) ? (inXR() ? dial : +slider.value) : 0, set = Math.abs(v) >= 0.06 && !!(O.spin ?? 1), aid = !!G && state === 'ready' && !menuOpen() && !bot() && where === 'hand' && (G.help || O.help) !== 'pro'; if (!set && !aid) { guide.hide(); return; } if ((bend -= dt) > 0) return; bend = 0.05; const L = launch({ x: clamp(ball.position.x, -0.5, 0.5), y: 0.12, z: 0, speed: 4.6, yaw: 0, twist: set ? dialTwist(v) * (O.spin ?? 1) : 0 }, plan()), P = []; for (let d = 0.4; d <= HEAD - 0.1; d += 0.6) P.push([clamp(pathAt(L, d, G.oil), -LANE_W / 2, LANE_W / 2), -d]); guide.set(P, { color: !set ? '#ffffff' : v < 0 ? '#5fe0ff' : '#ff9d5c', alpha: set ? 0.85 : 0.5, dash: 0.9, shift: time * 2.2 });
 }
 let oops = 0;
 function recentre(turnToo = true) { // put your head where you should stand, looking down the lane

@@ -6,7 +6,7 @@ export const BALLS = [ // pounds, kilograms, colours
   { lb: 8, kg: 3.63, a: '#ff5fa2', b: '#ffd1e6' }, { lb: 10, kg: 4.54, a: '#19a974', b: '#b8ffd9' }, { lb: 12, kg: 5.44, a: '#ff8a1f', b: '#ffe08a' },
   { lb: 14, kg: 6.35, a: '#1d5fe0', b: '#9fd0ff' }, { lb: 15, kg: 6.8, a: '#7a2be0', b: '#ff7ad9' }, { lb: 16, kg: 7.26, a: '#15161c', b: '#d8283c' }];
 // help: how much a wobbly swing is straightened, how much the game points it at the pins for you, and how much it allows for the hook.
-export const HELP = { easy: { name: 'Easy', yaw: 0.25, point: 0.86, hook: 0.88, spin: 0.8 }, normal: { name: 'Normal', yaw: 0.4, point: 0.42, hook: 0.4, spin: 1 }, pro: { name: 'Pro', yaw: 0.6, point: 0, hook: 0, spin: 1.15 } };
+export const HELP = { easy: { name: 'Easy', yaw: 0.12, wrist: 3.4, point: 0.86, hook: 0.88, spin: 0.8 }, normal: { name: 'Normal', yaw: 0.25, wrist: 2.4, point: 0.42, hook: 0.4, spin: 1 }, pro: { name: 'Pro', yaw: 0.5, wrist: 1.4, point: 0, hook: 0, spin: 1.15 } };
 // How far sideways a spinning ball has moved by the time it gets to the pins.
 export const hookOf = (side, v) => -Math.sign(side) * 0.041 * Math.abs(side) ** 0.93 * (7.5 / v) ** 1.5;
 // Where to send the ball to knock down what is standing.
@@ -22,6 +22,11 @@ export function wideLine(left, side = 1) { const P = left.map(n => SPOTS[n - 1][
 export const pathAt = (L, d, oil = 'house') => { const v = -L.vz, far = HEAD + L.z; return L.x + L.vx / v * d + hookOf(L.side, v) * (OILS[oil]?.hook || 1) * (d / far) ** 2; };
 // How a wrist, the stick or the slider becomes spin. dial: -1 (hook left) to 1 (hook right).
 export const dialTwist = v => Math.abs(v) < 0.06 ? 0 : -Math.sign(v) * (1.2 + Math.abs(v) * 11);
+// Everybody's wrist rolls a little as they let go. This much of it is ignored, and only a real twist spins the ball.
+export const wristSpin = (twist, help) => { const d = (HELP[help] || HELP.easy).wrist, a = Math.abs(twist); return a <= d ? 0 : Math.sign(twist) * (a - d + 1.2); };
+// Most people swing a bit across their body. After a few balls the game knows which way yours goes and takes most of it off (not on Pro).
+export const straighten = (yaw, arm, help) => help === 'pro' || !arm ? yaw : yaw - clamp(arm.yaw * Math.min(1, arm.n / 3) * 0.85, -0.25, 0.25);
+export function learnSwing(arm, yaw) { const a = arm || { yaw: 0, n: 0 }, k = Math.max(0.12, 1 / (a.n + 1)); return { yaw: a.yaw + (clamp(yaw, -0.5, 0.5) - a.yaw) * k, n: Math.min(40, a.n + 1) }; }
 // speed: of the hand, m/s. yaw: which way the swing went, radians, + to the right. twist: of the wrist, rad/s, + anticlockwise seen from behind.
 export function launch({ x, y = 0.2, z = 0, speed, yaw, twist = 0, vy = 0 }, { help = 'easy', kg = 6.35, left = [], hand = 1, oil = 'house', big = false, low = false } = {}) {
   const H = HELP[help] || HELP.easy, v = clamp(2.4 + speed * 1.12 * (1.1 - (kg - 3.63) * 0.045), 4.2, 11.5), far = HEAD + z; let side = Math.sign(twist) * clamp((Math.abs(twist) - 1.2) * 1.9 * H.spin, 0, 25);
