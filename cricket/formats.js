@@ -142,7 +142,7 @@ export class Game {
   }
   deal(n) {
     if (this.f.boss) return n.deal(n.who === 'foe' ? [...BOSS] : this.squad('you'), n.who === 'you' ? { names: SQUAD['Desert Foxes'].split(','), types: ['fast'], turns: ['fast', 'leg', 'express', 'swing', 'off'], bowlers: ['Tarrant'] } : { names: this.squad('you'), types: mixAttack(), bowlers: [this.player || 'You'] }); // one man against you: he bowls every over, and has three lives with the bat
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; if (this.him) for (let i = n.who === 'you' ? 1 : 0; i < s.length; i++) s[i] = 'Tarrant'; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; if (this.him && n.who === 'you') s.fill(this.him === 'louis' ? 'Louis' : 'Tarrant'); return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return this.f.trio ? this.names[this.seat] : this.names ? this.names[who === 'you' ? 0 : 1] : who === 'you' ? this.me : this.foe; }

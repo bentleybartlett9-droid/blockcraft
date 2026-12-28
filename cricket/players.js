@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import * as Tarrant from './tarrant.js';
+import { starOf } from './stars.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
 
-const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat'], REGULARS = KINDS.slice(0, -2), HIS = /^tarrant/;
+const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat'], REGULARS = KINDS.slice(0, -4), HIS = { test: k => !!starOf(k) };
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
 const FACE = { fielder1: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
 const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
@@ -38,6 +38,10 @@ function kitMaterial(t, shirt, pants, trim, print) {
 // Skin: pores and wrinkles from the picture itself, a little sheen, and light that gets into the shadows, as it does through real skin.
 function skin(map) {
   const m = new THREE.MeshPhongMaterial({ map, bumpMap: map, bumpScale: 1, shininess: 16, specular: 0x241c18, emissive: 0x3a2018, emissiveMap: map });
+  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
+    float eye_=step(.76,vMapUv.y)*step(vMapUv.y,1.),lip_=smoothstep(.055,.03,abs(vMapUv.x-.5))*smoothstep(.383,.392,vMapUv.y)*smoothstep(.428,.418,vMapUv.y),oil_=smoothstep(.12,.0,length((vMapUv-vec2(.5,.30))*vec2(1.6,1.)));
+    material.specularShininess=mix(mix(material.specularShininess,46.,max(lip_,oil_*.4)),190.,eye_);material.specularColor*=1.+eye_*4.5+lip_*2.2+oil_*1.1;`)
+    .replace('#include <opaque_fragment>', 'float veil=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.5);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.6)*veil*.28;\n#include <opaque_fragment>'); };
   return m;
 }
 
@@ -50,10 +54,10 @@ export async function loadPeople(want = REGULARS) { // want: only these, for a g
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
-  if (FOR.some(k => HIS.test(k))) tex.tarrant = tex.tarrantbat = { ...Tarrant.paint(tex.fielder1), hair: await image('tarrant_hair', true) };
+  for (const k of ['tarrant', 'louis']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), ...await starOf(k).extra(n => image(n, true), file) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file(({ tarrant: 'fielder1', tarrantbat: 'batter' }[k] || k) + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => k === 'tarrant' || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
-    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) Tarrant.shape(g.scene, tex.tarrant, k === 'tarrantbat' ? () => dressUp(g.scene, 'batter', models[k].clips, true) : null); else dressUp(g.scene, k, models[k].clips); }));
+  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : k) + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }
 
@@ -118,7 +122,7 @@ export class Player {
   }
   make() {
     const squad = this.squad, index = this.index, src = squad.assets.models[this.kind]; this.rHand = this.lHand = null; this.root = clone(src.scene); squad.scene.add(this.root);
-    this.root.scale.setScalar(HIS.test(this.kind) ? Tarrant.TALL : 0.98 + (index * 7 % 5) * 0.012);
+    this.root.scale.setScalar(HIS.test(this.kind) ? starOf(this.kind).TALL : 0.98 + (index * 7 % 5) * 0.012);
     this.joints = {}; this.meshes = []; this.root.traverse(n => {
       if (n.isMesh) { n.userData.slot = n.material.name; n.frustumCulled = true; n.castShadow = this.shadow; this.meshes.push(n); if (n.isSkinnedMesh) n.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2), n.boundingSphere = n.geometry.boundingSphere; }
       if (/R_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.rHand = n;
@@ -129,10 +133,10 @@ export class Player {
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
   }
   kit(k) {
-    if (this.kind === 'tarrantbat' || (HIS.test(this.kind) && this.role === 'bowler')) k = Tarrant.TARRANT; // the boss wears his own clothes
+    if (HIS.test(this.kind) && (/bat$/.test(this.kind) || this.role === 'bowler')) k = starOf(this.kind).KIT; // stars wear their own clothes at the cricket
     if (!this.skin) { // a shirt of their own, for the name on the back
       const c = document.createElement('canvas'); c.width = 256; c.height = 512; this.paper = new THREE.CanvasTexture(c); Object.assign(this.paper, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
-      this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) Tarrant.legs(this.skin, this.squad.assets.tex.tarrant.leg);
+      this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) starOf(this.kind).legs(this.skin, this.squad.assets.tex[this.kind].leg);
     }
     const u = this.skin.userData.u; u.uShirt.value.set(k.shirt); u.uPants.value.set(k.pants); u.uTrim.value.set(k.trim); this.wears = k;
     for (const m of this.meshes) if (!m.userData.slot.startsWith('Own')) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);

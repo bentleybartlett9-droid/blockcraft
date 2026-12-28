@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { loadPeople, Squad } from '../cricket/players.js';
 import * as Users from '../cricket/saves.js';
-import { TARRANT, ABOUT } from '../cricket/tarrant.js';
+import { STARS } from '../cricket/stars.js';
 
-export const WHO = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire', 'tarrant'];
+export const WHO = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire', 'tarrant', 'louis'];
 export const SHIRTS = [0x2f6fe0, 0xd8342a, 0x1f8a4c, 0xf4c430, 0xe8752a, 0x7a3fd0, 0xe85a9b, 0x22b3b0, 0xf4f4f0, 0x1b1e25], PANTS = [0x101f42, 0x15171c, 0xf0f0ec, 0xb9a47c, 0x6b7280, 0x5a2f1a, 0x1f5a38, 0x7a1d26, 0x2f6fe0, 0x8aa3ba], TRIMS = [0xd9f542, 0xffffff, 0x15171c, 0xffc93c, 0xd8342a, 0x3fa7ff, 0x37b0a0, 0xff8a2b, 0xe85a9b, 0x7a3fd0], HATS = [null, 0xffffff, 0x15171c, 0x2f6fe0, 0xd8342a, 0x1f8a4c, 0xf4c430, 0xe8752a, 0x7a3fd0, 0xe85a9b];
 const NEW = { who: 'fielder1', shirt: SHIRTS[0], pants: PANTS[0], trim: TRIMS[0], hat: 0xffffff }, key = () => { const id = Users.users().find(u => u.on)?.id; return 'sportsPlayer' + (id ? ':' + id : ''); };
 export const lookOf = id => { try { const l = { ...NEW, ...JSON.parse(localStorage.getItem('sportsPlayer' + (id ? ':' + id : '')) || '{}') }; if (!WHO.includes(l.who)) l.who = NEW.who; return l; } catch { return { ...NEW }; } };
@@ -19,8 +19,10 @@ export const kitOf = l => ({ shirt: l.shirt, pants: l.pants, trim: l.trim, cap: 
 export const loadWith = list => loadPeople([...new Set([...list, myLook().who])]);
 const heads = {}; let headsDone = () => {}; for (const k of WHO) { const i = heads[k] = new Image(); i.onload = () => headsDone(); i.src = new URL(`./heads/${k}.webp`, import.meta.url).href; }
 
-export const pickOne = k => k === 'tarrant' ? { who: k, shirt: TARRANT.shirt, pants: TARRANT.pants, trim: TARRANT.trim } : { who: k, ...(myLook().who === 'tarrant' ? { shirt: NEW.shirt, pants: NEW.pants, trim: NEW.trim } : {}) }; // he comes in his own clothes
-export const nameIt = (k, i) => k === 'tarrant' ? 'Tarrant' : 'Person ' + (i + 1);
+export const bare = k => !!STARS[k]?.BARE;
+export const about = k => STARS[k]?.ABOUT || null;
+export const pickOne = k => STARS[k] ? { who: k, shirt: STARS[k].KIT.shirt, pants: STARS[k].KIT.pants, trim: STARS[k].KIT.trim } : { who: k, ...(STARS[myLook().who] ? { shirt: NEW.shirt, pants: NEW.pants, trim: NEW.trim } : {}) }; // stars come in their own clothes
+export const nameIt = (k, i) => STARS[k]?.NAME || 'Person ' + (i + 1);
 export const head = (g, k, x, y, s) => { const i = heads[k]; g.save(); g.beginPath(); g.roundRect(x, y, s, s, 14); g.clip(); g.fillStyle = '#ffffff22'; g.fillRect(x, y, s, s); if (i?.complete && i.naturalWidth) g.drawImage(i, x, y, s, s); g.restore(); };
 export const onHeads = f => { headsDone = f; };
 export const wearing = l => { try { localStorage.setItem(key(), JSON.stringify(l)); } catch { /* private window */ } };
@@ -55,8 +57,8 @@ export function hero(K, o) {
   H.head = head; headsDone = () => { if (K.menuOpen() && glass.visible) K.draw(); };
   // The page where you pick.
   K.pages.you = ui => {
-    ui.title('Your player'); ui.text(look.who === 'tarrant' ? ABOUT : 'This is you in every sport.', 44, 130, 30, look.who === 'tarrant' ? '#ff8fd0' : '#fff', 860); WHO.forEach((k, i) => { const x = 44 + (i % 5) * 176, y = 166 + (i / 5 | 0) * 176; ui.btn(nameIt(k, i), x, y, 164, 164, () => wear(pickOne(k)), { on: look.who === k, blank: true }); H.head(ui.g, k, x + 7, y + 7, 150); }); const bareheaded = you && you.p.meshes.every(m => !/Cap|Gear/.test(m.userData.slot));
-    CLOTHES.forEach(([n, L, p], r) => { const y = 536 + r * 66; ui.text(n, 44, y + 28, 30, '#fff', 150); if (p === 'hat' && bareheaded) { ui.text('No hat fits over that hair.', 204, y + 28, 28, '#e4e9f2', 690); return; } L.forEach((c, i) => (p !== 'hat' || c !== null || !FITTED.has(look.who)) && ui.btn(`${n} ${i + 1}`, 204 + i * 71, y, 62, 54, () => wear({ [p]: c }), { color: c === null ? '#00000060' : '#' + c.toString(16).padStart(6, '0'), blank: true, ring: look[p] === c || (p === 'hat' && i === 1 && look.hat === null && FITTED.has(look.who)), thin: true, mark: c === null ? 'No' : '' })); });
+    ui.title('Your player'); ui.text(about(look.who) || 'This is you in every sport.', 44, 130, 30, about(look.who) ? '#ff8fd0' : '#fff', 860); WHO.forEach((k, i) => { const x = 44 + (i % 5) * 176, y = 166 + (i / 5 | 0) * 176; ui.btn(nameIt(k, i), x, y, 164, 164, () => wear(pickOne(k)), { on: look.who === k, blank: true }); H.head(ui.g, k, x + 7, y + 7, 150); }); const bareheaded = you && you.p.meshes.every(m => !/Cap|Gear/.test(m.userData.slot));
+    if (STARS[look.who]?.BARE) ui.text('Louis wears his own coat. No clothes needed.', 44, 640, 34, '#fff', 860); else CLOTHES.forEach(([n, L, p], r) => { const y = 536 + r * 66; ui.text(n, 44, y + 28, 30, '#fff', 150); if (p === 'hat' && bareheaded) { ui.text('No hat fits over that hair.', 204, y + 28, 28, '#e4e9f2', 690); return; } L.forEach((c, i) => (p !== 'hat' || c !== null || !FITTED.has(look.who)) && ui.btn(`${n} ${i + 1}`, 204 + i * 71, y, 62, 54, () => wear({ [p]: c }), { color: c === null ? '#00000060' : '#' + c.toString(16).padStart(6, '0'), blank: true, ring: look[p] === c || (p === 'hat' && i === 1 && look.hat === null && FITTED.has(look.who)), thin: true, mark: c === null ? 'No' : '' })); });
     H.show(ui, [940, 44, 456, 752]); K.back(ui, back); ui.btn('Looks good', 358, 812, 1038, 92, () => K.go(back), { main: true, size: 48 }); };
   H.go = (from = K.page) => { back = from; K.go('you'); };
   // The page before a match: who you are playing, with the two of you standing there. m: { title, list, cur, set, sub, rows: [[name, options, now, set, note]], play, lucky, ofs }
