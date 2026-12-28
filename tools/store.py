@@ -23,7 +23,7 @@ SWAP = [
     ('cricket/bats.js', 'Gatorade bottle bong, hose and all.', 'Sports drink bottle bong, hose and all.'), ('cricket/bats.js', "'GATORADE'", "'GUZZLER'"), ('cricket/bats.js', "g.fillText('G', 0, 8, 210)", "g.fillText('H', 0, 8, 210)"), ('cricket/bats.js', "'BLUE BOLT'", "'BLUE STUFF'"), ('cricket/bats.js', "g.strokeStyle = '#0c318a'; g.lineWidth = 12;", "g.strokeStyle = 'rgba(0,0,0,0)';"), ('cricket/bats.js', " bolt(0.86, '#f47b20');", ''),
     ('cricket/tarrant.js', 'Loves bags on a Saturday night. Short king.', 'Can never find his kit bag. Short king.'),
 ]
-EVERY = [('KOOKA COLA', 'KOOKA FIZZ'), ('BILLABONG BANK', 'WATERHOLE BANK'), ('ORROROO CRICKET CLUB', 'COUNTRY CRICKET CLUB'), ('ORROROO TENNIS CLUB', 'COUNTRY TENNIS CLUB'), ("'Other sports'", "'Main menu'"), ('Open this page in your Quest browser to play in VR, or play on this screen.', 'Play it on your headset, or right here on this screen.')]
+EVERY = [('KOOKA COLA', 'KOOKA FIZZ'), ('BILLABONG BANK', 'WATERHOLE BANK'), ('ORROROO CRICKET CLUB', 'COUNTRY CRICKET CLUB'), ('ORROROO TENNIS CLUB', 'COUNTRY TENNIS CLUB'), ('Open this page in your Quest browser to play in VR, or play on this screen.', 'Play it on your headset, or right here on this screen.')]
 BANNED = r"\bMCG\b|\bSCG\b|Gabba\b|Bellerive|Adelaide|Sydney|Brisbane|\bPerth\b|Hobart|Melbourne|Kolkata|Eden Gardens|\bLord'?s\b|\bM\.?C\.?G\b|Coopers|Gatorade|Gay |GAY |Nichols\b|KOOKA COLA|BILLABONG|Kookaburra|Coca|Wimbledon|\bIPL\b|\bICC\b|Slazenger|Wilson|Adidas|Nike|jsdelivr"
 
 def text(f): return f.endswith(('.js', '.html', '.json', '.md', '.css'))
