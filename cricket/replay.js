@@ -33,14 +33,14 @@ export class Body {
   reachFor(head, hand, yaw) { // a bowler: only where the head and the ball in the hand are is known
     const R = this.p.root; for (const k in this.rest) this.b[k].quaternion.copy(this.rest[k]); R.rotation.set(0, yaw, 0); R.position.set(head.x, 0, head.z); R.updateMatrixWorld(true); this.inv = (this.inv || new THREE.Matrix4()).copy(R.matrixWorld).invert(); this.arm('R', hand.clone().applyMatrix4(this.inv), null); R.updateMatrixWorld(true);
   }
-  pose(head, bat, left, ball) { // head: where yours was. bat: the bat, already in place
+  pose(head, bat, left, ball, back = 1) { // back: -1 at the bowler's end, looking the other way. // head: where yours was. bat: the bat, already in place
     const p = this.p, R = p.root; if (left !== this.left) { this.left = left; p.mirror(left); } for (const k in this.rest) this.b[k].quaternion.copy(this.rest[k]);
-    R.rotation.set(0, Math.PI, 0); const side = left ? -1 : 1, hx = this.at.Head.x * side, hz = this.at.Head.z; R.position.set(head.x + hx, 0, head.z + hz); R.updateMatrixWorld(true); bat.updateMatrixWorld(true);
+    R.rotation.set(0, back > 0 ? Math.PI : 0, 0); const side = left ? -1 : 1, hx = this.at.Head.x * side * back, hz = this.at.Head.z * back; R.position.set(head.x + hx, 0, head.z + hz); R.updateMatrixWorld(true); bat.updateMatrixWorld(true);
     const flip = M.makeScale(side, 1, 1), grab = () => { this.inv = (this.inv || new THREE.Matrix4()).copy(R.matrixWorld).invert(); return new THREE.Matrix4().multiplyMatrices(this.inv, bat.matrixWorld).multiply(flip); };
     let F = grab(); const aim = () => [new THREE.Matrix4().multiplyMatrices(F, this.holds.L), new THREE.Matrix4().multiplyMatrices(F, this.holds.R)], mid = ([l, r]) => N.setFromMatrixPosition(l).add(B.setFromMatrixPosition(r)).multiplyScalar(0.5);
     // Step towards a bat that is out of reach, and turn the chest to face it.
     const m = mid(aim()), c = this.at.Spine2, dx = m.x - c.x, dz = m.z - c.z, flat = Math.hypot(dx, dz), reach = Math.sqrt(Math.max(0.02, 0.27 - Math.min(0.25, (m.y - c.y) ** 2 * 0.8)));
-    if (flat > reach) { const k = Math.min(0.9, flat - reach) / flat; R.position.x -= dx * k * side; R.position.z -= dz * k; R.updateMatrixWorld(true); F = grab(); }
+    if (flat > reach) { const k = Math.min(0.9, flat - reach) / flat; R.position.x -= dx * k * side * back; R.position.z -= dz * k * back; R.updateMatrixWorld(true); F = grab(); }
     const m2 = mid(aim()), h0 = B.copy(this.at.L_Hand).add(this.at.R_Hand).multiplyScalar(0.5).sub(c), a0 = Math.atan2(h0.x, h0.z), a1 = Math.atan2(m2.x - c.x, m2.z - c.z); let t = (a1 - a0) % (Math.PI * 2); if (t > Math.PI) t -= Math.PI * 2; if (t < -Math.PI) t += Math.PI * 2; if (Math.hypot(m2.x - c.x, m2.z - c.z) < 0.12) t = 0;
     t = clamp(t * 0.8, -1.7, 1.7); this.twist = t; for (const k of ['Spine', 'Spine1', 'Spine2']) this.turn(this.b[k], qb.setFromAxisAngle(Y, t / 3)); let look = 0; if (ball) { A.copy(ball).applyMatrix4(this.inv); if (A.z > -2) look = clamp(Math.atan2(A.x, Math.max(0.4, A.z)), -0.9, 0.9); } for (const k of ['Neck', 'Head']) this.turn(this.b[k], qb.setFromAxisAngle(Y, (look - t) / 2));
     R.updateMatrixWorld(true); const [l, r] = aim(); for (const [s, T] of [['L', l], ['R', r]]) { const to = new THREE.Vector3(), tq = new THREE.Quaternion(); T.decompose(to, tq, one); this.arm(s, to, tq); } R.updateMatrixWorld(true);
