@@ -88,13 +88,13 @@ export function solveDelivery(release, d) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 // pad: extra reach of the bat (m). guide: how much the ball follows your swing. spare: chance that a ball heading for the stumps is bowled past them instead. mercy: chance that a hit in the air is not caught. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
-// help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
+// rip: how far spin turns. help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, spare: 0.62, early: 0.085, carry: 0.53, help: 1.18 },
-  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, spare: 0.52, early: 0.065, carry: 0.51, help: 1.13 },
-  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, spare: 0.4, early: 0.035, carry: 0.56, help: 1.07 },
-  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, spare: 0.24, early: 0, carry: 0.64, help: 1.05 },
-  insane: { name: 'Insane', pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, spare: 0.1, early: 0, carry: 0.68, help: 1.03 },
+  rookie: { name: 'Rookie', rip: 0.7, pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, spare: 0.62, early: 0.085, carry: 0.53, help: 1.18 },
+  club:   { name: 'Club', rip: 0.73,   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, spare: 0.52, early: 0.065, carry: 0.51, help: 1.13 },
+  pro:    { name: 'Pro', rip: 0.76,    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, spare: 0.4, early: 0.035, carry: 0.56, help: 1.07 },
+  legend: { name: 'Legend', rip: 1, pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, spare: 0.24, early: 0, carry: 0.64, help: 1.05 },
+  insane: { name: 'Insane', rip: 1.06, pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, spare: 0.1, early: 0, carry: 0.68, help: 1.03 },
 };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.
@@ -186,7 +186,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null, on
   d.keep ??= kind === 'spin' ? 0.82 : 0.9;
   // Spin slows down less than pace does on the easier levels, or it would be unplayably loopy, but it is always the slower of the two.
   d.speed *= kind === 'spin' ? mix(1, L.pace, 0.62) : L.pace;
-  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= mix(kind === 'spin' ? 0.62 : 0.45, 1, L.pace); if (kind === 'spin') d.line -= d.turn * 0.035; // it is still turning as it goes past the bat
+  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= kind === 'spin' ? L.rip : mix(0.45, 1, L.pace); if (kind === 'spin') d.line -= d.turn * 0.035; // it is still turning as it goes past the bat
   return d;
 }
 

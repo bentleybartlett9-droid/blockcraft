@@ -115,7 +115,7 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
     const [a, c, k] = frameAt(quickT, nQ, at), o = a * FAST, p = c * FAST; bat.position.fromArray(quick, o + 4).lerp(A.fromArray(quick, p + 4), k); bat.quaternion.fromArray(quick, o + 7).slerp(qa.fromArray(quick, p + 7), k); const v = !!quick[o + 11]; bat.visible = v; bat.userData.gloves.visible = false; you.p.show(v && !!b); if (v) you.pose(pq.fromArray(quick, o + 12).lerp(A.fromArray(quick, p + 12), k), bat, left, ball.position);
   }
   const R = {
-    head: null, bat: null, get on() { return on; }, get rolling() { return rolling; }, cam, you, marks: () => marks, get line() { return line; }, get at() { return at; }, set at(v) { at = v; }, screen,
+    head: null, bat: null, get on() { return on; }, get rolling() { return rolling; }, cam, get you() { return you; }, marks: () => marks, get line() { return line; }, get at() { return at; }, set at(v) { at = v; }, screen,
     begin() { nS = nQ = 0; t = 0; marks = {}; rolling = true; },
     drop() { rolling = false; nQ = nS = 0; marks = {}; },
     mark(k, p) { if (!rolling) return; marks[k] = t; if (p) noteQuick(p); },

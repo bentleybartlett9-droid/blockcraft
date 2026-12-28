@@ -13,10 +13,10 @@ export const BATS = {
   long: { name: 'Longbow', blurb: 'Long blade. Digs out yorkers and full balls.', w: 0.96, len: 1.16, power: 1.05, sweet: 0.95, weight: 1.05, edge: 0.04, spine: 0.067, wood: ['#e6c78e', '#bd8f55'], ink: '#4b2394', ink2: '#7ee0ff', word: 'LONGBOW', grip: 0x3aa6d8 },
   nichols: { name: 'Gay Nichols', blurb: 'Loud, proud and big in the middle.', w: 1.03, len: 1, power: 1.06, sweet: 1.15, weight: 1.1, edge: 0.044, spine: 0.073, wood: ['#f1dcb0', '#d2a868'], ink: '#7b2fbe', ink2: '#ffffff', bands: ['#e5262b', '#ff8a1c', '#ffd91f', '#1fa64a', '#2459d6', '#8a2fc4'], word: 'GAY NICHOLS', grip: 0xffffff },
   tarrant: { name: 'Tarrant', blurb: 'The brother of all bats.', w: 1.05, len: 1.02, power: 1.1, sweet: 1.1, weight: 1.15, edge: 0.046, spine: 0.076, wood: ['#eed6a4', '#c99a5a'], ink: '#0b5c3a', ink2: '#ffcf33', word: 'TARRANT', grip: 0x12804f },
-  saturday: { name: "Tig's Saturday Night", blurb: 'A bag of coke on a cricket bat handle.', w: 1.5, len: 0.78, power: 1.04, sweet: 1.2, weight: 1.2, edge: 0.04, grip: 0xe23b4a, bag: true, puff: [0xffffff, 0.8] },
+  saturday: { name: "Tig's Saturday Night", blurb: 'A bag of coke on a cricket bat handle.', w: 1.5, len: 0.94, power: 1.04, sweet: 1.2, weight: 1.2, edge: 0.04, grip: 0xe23b4a, bag: true, puff: [0xffffff, 0.8] },
   scott: { name: 'Scott', blurb: 'A longneck of Coopers Pale Ale. Give it a roll first.', w: 1.16, len: 0.96, power: 1.1, sweet: 1.05, weight: 1.3, edge: 0.05, grip: 0x1f8a4c, ale: true, glass: true },
   billy: { name: 'Billy', blurb: 'A glass bong, packed and ready.', w: 1.24, len: 0.98, power: 1.07, sweet: 1.12, weight: 1.05, edge: 0.05, grip: 0xffffff, bands: ['#d02a2a', '#f2b91f', '#1b9a48'], bong: true, glass: true },
-  hartley: { name: "Hartley's Signature", blurb: 'Gatorade bottle bong, hose and all.', w: 1.45, len: 0.88, power: 1.04, sweet: 1.2, weight: 0.95, edge: 0.05, grip: 0xf47b20, bong: true, gator: true },
+  hartley: { name: "Hartley's Signature", blurb: 'Gatorade bottle bong, hose and all.', w: 1.45, len: 1.02, power: 1.04, sweet: 1.2, weight: 0.95, edge: 0.05, grip: 0xf47b20, bong: true, gator: true },
   vintage: { name: 'Grandad', blurb: 'Dark, thin and old. For showing off.', w: 0.9, len: 0.97, power: 0.88, sweet: 0.7, weight: 0.9, edge: 0.022, spine: 0.044, wood: ['#a9773f', '#6b4322'], ink: '#2c1a0c', ink2: '#e7cf9a', word: 'EST. 1921', grip: 0x5a3a22 },
 };
 
