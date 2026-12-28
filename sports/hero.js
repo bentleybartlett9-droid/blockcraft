@@ -41,7 +41,7 @@ export function hero(K, o) {
   const { stage, cam, rt, glass, disc, snap } = figureWindow(K.renderer, K.panel);
   let squad = null, you = null, foes = {}, foe = null, want = '', busy = null, look = myLook(), t = 0, n = 0, back = 'home', turn = 0, drawn = 0; const H = { look: () => look, WHO, rt, glass, stage, get you() { return you; } };
   const load = async who => { const A = o.squad().assets; if (A.models[who]) return; const q = await loadPeople([who]); Object.assign(A.tex, q.tex); Object.assign(A.models, q.models); };
-  const off = h => { if (!h) return; h.p.show(false); h.p.root.removeFromParent(); h.p.squad.players = h.p.squad.players.filter(p => p !== h.p); h.p.paper?.dispose(); h.p.skin?.dispose(); h.p.skin = null; }; H.off = off;
+  const off = h => { if (!h) return; h.p.show(false); h.p.root.removeFromParent(); h.p.squad.players = h.p.squad.players.filter(p => p !== h.p); h.p.paper?.dispose(); h.p.skin?.dispose(); h.p.skin = null; }; H.off = off; H.load = load;
   const crowd = () => { if (!squad) { squad = new Squad(stage, o.squad().assets); squad.blobs.visible = false; } return squad; };
   function remake() { off(you); you = null; if (!o.squad()?.assets.models[look.who]) return; you = o.you(crowd(), look); you.p.print(K.me().slice(0, 12), 7); you.p.show(true); you.t = 9; }
   // Put on the clothes, here and in the game.
