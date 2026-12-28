@@ -28,6 +28,7 @@ export const MODES = {
   golden: { name: 'Golden wicket', blurb: 'One wicket each. Get out and your innings is over.', balls: 60, wickets: 1, rpb: 1.75, pw: 0.066, whole: true },
   tour: { name: 'Tournament', blurb: 'Make your own cup or league, on this headset or online.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08 },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
+  show: { name: 'Showdown', blurb: 'One over. Most runs wins.', solo: true, balls: 6, hidden: true },
   daily: { name: 'Daily 12', blurb: 'The same 12 balls for everyone today.', solo: true, balls: 12, hidden: true },
   campaign: { name: 'Campaign', blurb: 'From the backyard to the final.', solo: true, balls: 12, wickets: 3, chase: true, hidden: true },
   team: { name: 'Bat together', blurb: 'You and a friend chase a total together.', solo: true, balls: 30, wickets: 5, chase: true, hidden: true },
@@ -289,7 +290,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (m === 'rearguard') { const ok = n.balls >= n.maxBalls && n.wickets < n.maxWickets; return { title: ok ? 'Test saved!' : 'All out. Test lost', sub: `You lasted ${n.balls} of ${n.maxBalls} balls. ${sub}`, win: ok, end: true }; }
     if (this.f.chase) { const d = n.target - 1 - n.runs; return { title: n.won ? this.pair ? 'You chased it down together!' : 'You won the chase!' : d === 0 ? 'It is a tie' : `Lost by ${d} run${d === 1 ? '' : 's'}`, sub: `${n.runs}/${n.wickets}. ${sub}`, win: n.won, end: true, score: n.runs }; }
     if (m === 'defend') { const d = n.target - 1 - n.runs; return { title: n.won ? 'They got home' : d === 0 ? 'It is a tie' : `You won by ${d} run${d === 1 ? '' : 's'}!`, sub: `They made ${n.runs}/${n.wickets}. They needed ${n.target}.`, win: !n.won && d > 0, end: true }; }
-    if (m === 'daily') { const s = Math.max(0, n.runs - 5 * n.wickets); return { title: `${s} point${s === 1 ? '' : 's'}`, sub: `${n.runs} run${n.runs === 1 ? '' : 's'}${n.wickets ? `, less ${n.wickets * 5} for getting out ${n.wickets === 1 ? 'once' : n.wickets === 2 ? 'twice' : n.wickets + ' times'}` : ' and never out'}.`, end: true, score: s }; }
+    if (m === 'daily' || m === 'show') { const s = Math.max(0, n.runs - 5 * n.wickets); return { title: `${s} point${s === 1 ? '' : 's'}`, sub: `${n.runs} run${n.runs === 1 ? '' : 's'}${n.wickets ? `, less ${n.wickets * 5} for getting out ${n.wickets === 1 ? 'once' : n.wickets === 2 ? 'twice' : n.wickets + ' times'}` : ' and never out'}.`, end: true, score: s }; }
     if (m === 'zones') return { title: `${n.runs} points`, sub: `${n.hits || 0} of ${n.balls} balls in the box.`, end: true, score: n.runs };
     if (this.f.bowl) return { title: `${n.wickets} wicket${n.wickets === 1 ? '' : 's'}`, sub: `${n.balls} balls, ${n.runs} runs.`, end: true, score: n.wickets };
     if (m === 'targets') return { title: `${n.runs} points`, sub: `${n.hits || 0} gates from ${n.balls} balls.`, end: true, score: n.runs };
@@ -401,6 +402,8 @@ export function seeded(seed, fn) { // run fn with chance that always falls the s
 const PLACES = ['mcg', 'yard', 'scg', 'orroroo', 'perth', 'village', 'lords', 'gabba', 'brokenhill', 'eden', 'adelaide', 'hobart', 'arena'];
 export const dailyPlan = day => seeded(day * 97, () => ({ ground: PLACES[(day * 5) % PLACES.length], light: Math.random() < 0.6, types: mixAttack() }));
 export function dailyGame(day) { const p = dailyPlan(day); return new Game('daily', 'club', 'all', 'bat', { dayNo: day, types: p.types, ground: p.ground, f: { ...MODES.daily, day: p.light } }); }
+// Showdown: one over each. Both players get the same ground and the same six balls.
+export function showGame(seed, level) { const day = seed % 9000 + 100, p = dailyPlan(day); return new Game('show', level, 'all', 'bat', { dayNo: day, types: p.types, ground: p.ground, f: { ...MODES.show, day: p.light } }); }
 const two = n => String(n).padStart(2, '0'), check = (day, score) => (day * 7919 + score * 613 + 4271) % 97;
 export const dailyCode = (day, score) => two(day % 90 + 10) + two(score) + two(check(day, score));
 export function readCode(code, day) { // what a friend's code says: their score, or why it cannot be used

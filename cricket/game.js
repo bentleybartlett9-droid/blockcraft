@@ -11,9 +11,10 @@ import { worldOn, newCard, topOf, mineOn, send, forget } from './board.js';
 import { openVoice, askMic, micAllowed, canTalk } from './voice.js';
 import { openLink, findMatch, openHub, newCode, newTourCode, isTourCode } from './net.js';
 import { newTour, report, simGame, settle, table, waiting, readTour, roundName, isFinal, canTie, lastRound, cleanName, cleanTitle } from './tour.js';
+import { showdown } from '../sports/showdown.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
-import { Game, MODES, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, dailyCode, readCode, dailyDone, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal } from './formats.js';
+import { Game, MODES, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal } from './formats.js';
 import { startAudio, sfx, speak } from './audio.js';
 
 const assets = await loadPeople().catch(e => { document.getElementById('msg').textContent = `The players could not be loaded (${e.message}). Check your connection and reload.`; throw e; });
@@ -26,6 +27,7 @@ const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', 
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SPORTS = [['bowling', 'Ten-pin bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball']];
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
+let sd = null; // a Showdown across the four sports: see ../sports/showdown.js
 function openSave() { // the save of whoever is playing now
   for (const k of Object.keys(S)) delete S[k]; Object.assign(S, fresh(), loadSave()); for (const k of ['angle', 'twist', 'turn', 'grip', 'hold']) delete S[k]; if (!S.straight) { S.straight = true; S.twoRef = null; S.lean = 0; } // angles saved by older versions
   if (!S.everyBall) { S.everyBall = true; S.pace = 'all'; if (S.saved) S.saved.pace = 'all'; } // skipping overs used to be the default, and looked like runs and wickets out of nowhere
@@ -199,7 +201,7 @@ function bigBoard(g, foot) {
   const q = m.bowler; if (q) { box(0, 350, W, 72, '#141f4a'); t(q.n, 36, 387, 52, '#ffc93c', 'left', 600, 700); t(`${q.w}-${q.r}`, 820, 387, 60, '#fff', 'right', 180, 900); t(oversOf(q.b, m.set), 994, 388, 46, '#9fb2ea', 'right', 130, 700); }
   t(need() || foot, 36, 468, 56, '#fff', 'left', 950, 800);
 }
-function drawScore() {
+function drawScore() { if (game?.mode === 'show' && match) sd.live(Math.max(0, match.runs - 5 * match.wickets));
   board(hudTex.userData.g, 600, caption || [last.speed, last.name].filter(Boolean).join('   ')); hudTex.needsUpdate = true;
   bigBoard(world.screen.userData.g, [last.speed, last.name].filter(Boolean).join('   ')); world.screen.needsUpdate = true;
 }
@@ -259,7 +261,7 @@ function drawMenu() {
     if (game.f.test && !bw && !game.part && match.target === null) add(idle ? 'Declare' : 'Declare (after this ball)', () => { if (idle) { game.declare(); endInnings(); } else declareNext = true; });
     if (/nets|survival/.test(game.mode) || (match.maxBalls === Infinity && !game.f.test && !bw)) add('Finish', () => { match.done = true; endInnings(); });
     if (game.part) { const me = myMatch(game); (game.goals || []).forEach((q, i) => { const d = goalDone(q, me); text(`${d >= q.n ? '\u2713' : '\u2022'} Goal: ${goalText(q)}. ${d} so far.`, 44, 730 + i * 54, 34, d >= q.n ? '#7df0ae' : '#c9d4f4'); }); }
-    add(!kept(game) || net ? 'Quit to menu' : 'Save and quit', () => { page = backTo(); if (net) leaveNet(); toMenu(); home(); });
+    add(game.mode === 'show' ? 'Back to the Showdown (this go will not count)' : !kept(game) || net ? 'Quit to menu' : 'Save and quit', () => { page = backTo(); if (net) leaveNet(); toMenu(); home(); });
   } else if (result) {
     text(result.title, 44, 60, 70, result.win ? '#ffc93c' : '#fff', MW - 420, 900); if (sheets.length) btn(1090, 20, 306, 74, 'Scorecard', 0, () => { card = 99; }, 0, 36); text(result.sub || '', 44, 176, 42, '#fff'); if (result.stars !== undefined) for (let i = 0; i < 3; i++) star(g, 1120 + i * 110, 330, 50, i < result.stars);
     const pick = (game.f.duel || (game.hs && game.many && match?.who === 'you')) && !result.end && !result.restart; (result.lines || []).slice(0, pick ? 2 : 8).forEach((l, i) => text(l, 44, 250 + i * (pick ? 54 : 66), pick ? 36 : 42, '#c9d4f4', MW - 88, 600));
@@ -271,6 +273,8 @@ function drawMenu() {
     if (result.end && (WB[game.mode] || game.mode === 'daily')) btn(44, 688, 500, 92, 'Leaderboard', 0, () => { const m = game.mode; page = 'play'; home(); openBoards(m); }, 0, 38);
     if (result.end) { const tour = game.tour !== undefined, alone = !net && !tour && /versus|team/.test(game.mode), out = () => { page = backTo(); if (net) leaveNet(); home(); }; if (tour || alone) btn(44, 800, MW - 88, 104, tour ? 'Back to the tournament' : 'Menu', 0, out, 1); else btn(44, 800, 500, 104, 'Menu', 0, out); if (tour || alone) { /* one way on */ } else if (net) { if (net.host) btn(568, 800, MW - 612, 104, 'Rematch', 0, netStart, 1); else text(`${mate()} can start a rematch.`, 600, 852, 34); } else btn(568, 800, MW - 612, 104, result.next ? `Next: ${GROUNDS[CAMPAIGN[result.next].ground].name}` : game.career ? 'Next match' : 'Play again', 0, game.career ? careerMatch : game.mode === 'campaign' ? () => playStage(result.next ?? game.stage) : game.mode === 'daily' ? playDaily : newMatch, 1); }
     else btn(44, 800, MW - 88, 104, result.go, 0, () => { const again = result.restart; result = null; if (again) begin(game.start()); else { match = game.innings; toGuard(); } }, 1);
+  } else if (page === 'showdown') {
+    sd.draw({ W: MW, H: MH, g, title: s => text(s, 44, 70, 62, '#ffc93c', MW - 88, 900), text: (s, x, y, size, c, al, w, wt) => text(s, x, y, size, c, w, wt, al), btn: (l, x, y, w, h, fn, b = {}) => { const ink = b.main ? '#0b1638' : '#fff'; btn(x, y, w, h, b.sub ? '' : l, b.on, fn, b.main, b.size || 36); if (b.sub) { buttons.at(-1).label = l; text(l, x + w / 2, y + h / 2 - 16, b.size || 38, ink, w - 28, 900, 'center'); text(b.sub, x + w / 2, y + h / 2 + 28, 26, b.main ? '#3a3410' : '#c9d4f4', w - 28, 600, 'center'); } } });
   } else {
     text('MIDDLE STUMP', 44, 58, 50, '#fff', 400, 900); text('VR', 460, 58, 50, '#ffc93c', 100, 900); [['play', 'Play'], ['campaign', 'Campaign'], ['career', 'Career'], ['friends', 'Online'], ['settings', 'Settings']].forEach(([k, l], i) => btn(566 + i * 168, 22, 158, 70, l, page === k || (k === 'play' && /setup|daily|tour|tname|world/.test(page)) || (k === 'settings' && /user|realbat/.test(page)) || (k === 'career' && page === 'create'), () => { page = k; sureCareer = false; if (k === 'campaign') rung = Math.min(S.campaign.open, CAMPAIGN.length) - 1; }, 0, 29));
     const m = MODES[S.mode], both = !m.solo && !m.duel, own = S.mode === 'own', K = Object.keys, L = P.LEVELS, B = BATS[S.bat], G = GROUNDS[S.ground], sv = S.saved, n = sv?.innings;
@@ -278,7 +282,7 @@ function drawMenu() {
       const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 262, 134, 252, 70, k, k === group, () => { group = k; }, 0, 33)); btn(1096, 134, 300, 70, `Player: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 1, 31);
       GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 220 + Math.floor(i / 3) * 184, 440, 172, k));
       const bits = [L[S.level].name, B.name, G.name]; text(bits.join('  \u00b7  '), 44, 790, 28, '#9fb0e2', 900, 600);
-      const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
+      const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], [sd.on ? 'Carry on Showdown' : 'Showdown', () => sd.show(), 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
     } else if (page === 'setup') { // and how to play it
       const [tag, col] = BADGE[S.mode], W = 440, at = [...Array(9)].map((_, i) => [44 + (i % 3) * 454, 262 + Math.floor(i / 3) * 172, W]); let i = 0; const next = (...a) => cycle(...at[i++], ...a), set = k => v => { S[k] = v; };
       plate(44, 138, 150, 92, col, col, 14); text(tag, 119, 186, 40, '#fff', 138, 900, 'center'); text(m.name, 216, 164, 46, '#fff', 1100, 900); text(m.blurb, 216, 212, 28, '#c9d4f4', 1150);
@@ -473,7 +477,7 @@ function typeName(k) { // '' takes one off
   draft = k === '' ? draft.slice(0, -1) : draft.length >= 16 || (k === ' ' && (!draft || draft.endsWith(' '))) ? draft : draft + (!draft || draft.endsWith(' ') ? k.toUpperCase() : k.toLowerCase());
 }
 addEventListener('keydown', e => { if (!/^(create|newuser|tname)$/.test(page) || state !== 'menu' || e.target === $('name') || e.ctrlKey || e.metaKey) return; if (/^[a-z '-]$/i.test(e.key)) typeName(e.key); else if (e.key === 'Backspace') typeName(''); else return; e.preventDefault(); drawMenu(); });
-function home() { guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
+function home() { sd?.stop(); guestBats(false); result = null; game = match = null; caption = ''; look = ''; dress(); place(); drawScore(); }
 function toMenu() { timers = []; arrival = null; simNext = declareNext = false; throwing = loose = null; state = 'menu'; hover = -1; ball.visible = false; aimRing.visible = gateMesh.visible = spotMesh.visible = false; meter(0); place(); if (renderer.xr.isPresenting && !settleIn) recentre(false); drawMenu(); }
 const MENU_AWAY = 2.65; // how far the menu is from your eyes: near enough to read, far enough to see all of it
 function menuHere() { if (!renderer.xr.isPresenting) return; const e = eyeP.setFromMatrixPosition(camera.matrixWorld), b = bowling(); menu.position.set(e.x, 1.5, e.z + (b ? MENU_AWAY : -MENU_AWAY)); menu.rotation.y = b ? Math.PI : 0; } // paused: in front of wherever you are standing now
@@ -512,6 +516,7 @@ function newMatch() {
 }
 function launch(g, ground) { result = null; tracker.fresh(); game = g; g.ground = ground; wipeBat(); toCrease(); if (kept(g)) S[slot(g)] = null; toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
 const playStage = i => { rung = i; const g = stage(i, S.level); launch(g, g.ground); };
+sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: id => { switchUser(id); page = 'showdown'; }, save, hand: h => { if (h) { Object.assign(S, h.hand ? h : { hand: h, ctrl: null, twoRef: null }); batFresh = false; save(); } return { hand: S.hand, ctrl: S.ctrl, twoRef: S.twoRef }; }, play: (lv, seed) => { const g = showGame(seed, lv); launch(g, g.ground); }, draw: () => { if (menuOpen() && !paused) drawMenu(); }, open: () => { page = 'showdown'; if (menuOpen()) drawMenu(); }, home: () => { page = 'play'; } });
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
 function careerMatch() {
   const c = S.career, f = fixture(c, S.level); if (c.dropped) { const won = sitOut(c, f.foe, MODES[f.mode].name); save(); home(); page = 'career'; careerNote = `The side ${won ? 'won' : 'lost'} without you. You are back in for the next one.`; return; }
@@ -537,6 +542,7 @@ function simulateOver(j = 1) {
   after(2.6, () => { if (match.done) endInnings(); else { keep(); nextBall(); } });
 }
 function endInnings() {
+  if (game.mode === 'show') { timers = []; const r = game.next(); sd.done(r.score); popup.visible = false; page = 'showdown'; state = 'menu'; home(); toMenu(); return; }
   timers = []; const n = match, key = `${game.mode}-${game.level}`; result = game.next();
   if (result.score !== undefined && !/nets|team|campaign|daily|own/.test(game.mode) && result.score > (S.bests[key] || 0)) { S.bests[key] = result.score; result.sub += ' New best!'; }
   if (result.score !== undefined && WB[game.mode]) { const k = `c-${key}`; if (result.score > (S.tops[k] || 0)) { S.tops[k] = result.score; save(); sendTops(); } } else if (game.mode === 'daily') setTimeout(sendTops);
@@ -574,7 +580,7 @@ function facing(m = match) {
 let guardT = 0; // how long you have been taking guard: with a real bat in your hands there is no trigger to pull
 let roundNow = false; // is he coming round the wicket this over?
 let met = ''; // the last bowler you were introduced to
-const sameForAll = fn => game?.mode === 'daily' ? seeded(game.dayNo * 64 + match.balls, fn) : fn();
+const sameForAll = fn => game?.dayNo !== undefined ? seeded(game.dayNo * 64 + match.balls, fn) : fn();
 function nextBall() { sameForAll(newBall); }
 function newBall() {
   if (game.part && !match.done) { const s = playOn() || arrival; arrival = null; if (s) { newBat = false; ball.visible = false; aimRing.visible = false; waited(s); return; } }
@@ -598,7 +604,7 @@ function newBall() {
   else if (q && own && met !== q.n + own.name + roundNow) { const same = met.startsWith(q.n + own.name); met = q.n + own.name + roundNow; show(q.n, same ? `Now ${roundNow ? 'round' : 'over'} the wicket` : `${own.name}${roundNow ? ', round the wicket' : ' from the far end'}`, '#fff', 1.7); }
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
-function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' || game.mode === 'daily' ? 1 : 1.5;
+function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' || game.dayNo !== undefined ? 1 : 1.5;
   const p = P.PITCHES[game.ground] || {}; d.turn = d.kind === 'spin' ? clamp(d.turn * (p.turn || 1), -5.2, 5.2) : d.turn; d.swing *= p.swing || 1; d.keep *= p.keep || 1; const most = 11.5 * (bowling() ? 1 : P.LEVELS[lvl()].pace); d.swing = clamp(d.swing, -most, most); d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
 function startRunup() { sameForAll(runIn); }
 function runIn() {
@@ -608,7 +614,7 @@ function runIn() {
   // Pose the bowler at the release point once, to find exactly where the ball will leave the hand.
   bowler.bowl(0, st); bowler.update(0, 0, null); bowler.settle(); bowler.mixer.update(0); D.release = bowler.hand();
   let sol = P.solveDelivery(D.release, D);
-  if (game.mode === 'daily') { if (Math.random() < P.LEVELS[lvl()].spare && Math.abs(D.line) < 0.12) { D.line += off() * 0.18; sol = P.solveDelivery(D.release, D); } } // the same shift for everyone
+  if (game.dayNo !== undefined) { if (Math.random() < P.LEVELS[lvl()].spare && Math.abs(D.line) < 0.12) { D.line += off() * 0.18; sol = P.solveDelivery(D.release, D); } } // the same shift for everyone
   else if (Math.random() < P.LEVELS[lvl()].spare) for (let i = 0; i < 5 && P.onStumps(D.release, D, sol.vel); i++) { D.line += off() * 0.09; sol = P.solveDelivery(D.release, D); }
   D.vel = sol.vel; D.arrive = sol.arrive;
   T = -st.time; state = 'runup'; sendBall(1);
@@ -1036,7 +1042,7 @@ const ghost = new THREE.Group(), ghostBat = buildBat(); { // your friend: head, 
 const pals = { bat: new Body(squad, K.foe), ball: new Body(squad, K.foe, 'fielder1') }, hidePals = () => { pals.bat.p.show(false); pals.ball.p.show(false); };
 function leaveNet() { if (!net && !room.link) return; const l = (net || room).link; net?.voice?.close(); net = null; room = { code: '', typed: '', note: '' }; l?.close(); ghost.visible = ghostBat.visible = false; hidePals(); if (/versus|team/.test(game?.mode)) { game = null; match = null; look = ''; dress(); } }
 const mate = () => net?.pal || room.pal || (room.quick ? 'Your opponent' : 'Your friend'), mateIn = () => mate().replace(/^Your/, 'your'); // what to call them
-const backTo = () => (game?.career ? 'career' : /campaign|daily/.test(game?.mode) ? game.mode : game?.tour !== undefined ? 'tour' : net || room.link ? 'friends' : 'play'); // the page a match was started from
+const backTo = () => (game?.career ? 'career' : game?.mode === 'show' ? 'showdown' : /campaign|daily/.test(game?.mode) ? game.mode : game?.tour !== undefined ? 'tour' : net || room.link ? 'friends' : 'play'); // the page a match was started from
 // o: { quick } looks for anybody, { tour, pal } is a tournament match both of you know about
 function connect(host, code, o = {}) {
   room = { code, typed: '', note: o.quick ? 'Looking for a player' : host ? `Waiting for ${o.pal || 'your friend'}` : 'Connecting', host, ...o }; const me = room; let begun = false; const go = () => { if (net?.link === me.link && host && !begun) { begun = true; netStart(); } };
@@ -1288,13 +1294,13 @@ function simulate(dt) {
 // ---------- start ----------
 crew(); setField(S.ball); dress(S.mode); place(); [...fielders, umpire].forEach(p => { p.pos.x = p.home.x; p.pos.z = p.home.z; }); drawScore(); drawMenu(); menu.visible = false;
 renderer.setAnimationLoop(frame);
-$('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; if (adding === true) addNamed(); adding = false; page = users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); };
+$('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); };
 let vrReady = false, starting = false;
 async function setupVR() {
   const ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   vrReady = !!ok; const onHeadset = vrReady && /OculusBrowser|Quest/i.test(navigator.userAgent);
   $('msg').textContent = onHeadset ? 'Clear some space to swing and tighten the wrist strap. Then point anywhere here and pull the trigger.' : ok ? 'Headset found. Put it on, clear some space to swing, and tighten the wrist strap.' : 'No headset found here. Open this page in your Quest browser to play in VR, or play with a mouse.';
-  $('vr').disabled = !ok; $('vr').hidden = !ok; $('pc').hidden = onHeadset; $('start').classList.toggle('headset', onHeadset);
+  if (sd.hello()) $('msg').textContent = `${sd.hello()} Press play to carry on.`; $('vr').disabled = !ok; $('vr').hidden = !ok; $('pc').hidden = onHeadset; $('start').classList.toggle('headset', onHeadset);
 }
 setupVR(); navigator.xr?.addEventListener?.('devicechange', setupVR);
 navigator.xr?.addEventListener?.('sessiongranted', async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
@@ -1315,7 +1321,7 @@ $('start').onclick = async e => {
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
     renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
-    $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
+    $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
     let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button
     s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; whoShows(); });
