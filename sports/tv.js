@@ -1,6 +1,7 @@
 // Live television for the big screens. A second camera watches the game, and its picture is shown in the ground.
 // It draws a small picture a few times a second, and only while you can see a screen, so the headset can keep up.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), Y = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 export class TV {
   constructor(renderer, scene, { w = 560, h = 315, every = 4 } = {}) {
@@ -11,6 +12,20 @@ export class TV {
   }
   // A screen to hang in the ground, w metres wide and facing +z.
   screen(w, h = w * 9 / 16) { const G = new THREE.Group(), add = (g, m, x, y, z) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); G.add(q); return q; }; add(new THREE.BoxGeometry(w + w * 0.03, h + w * 0.03, 0.5), this.edge, 0, 0, 0); G.userData.glass = add(new THREE.PlaneGeometry(w, h), this.mat, 0, 0, 0.3); G.userData.tag = add(new THREE.PlaneGeometry(w * 0.15, w * 0.047), this.tag, -w / 2 + w * 0.095, h / 2 - w * 0.045, 0.45); G.userData.size = w; this.screens.push(G); return G; }
+  // Something to stand a screen on where there is no grandstand to hang it from. low: how far its middle is off the ground.
+  // 'trailer': a screen towed in for the day, up on its mast with a speaker either side. 'yard': the big telly, bolted to a timber frame.
+  rig(G, kind, low) {
+    const w = G.userData.size, h = G.userData.glass.geometry.parameters.height, parts = [], col = new THREE.Color(), put = (g, c) => { col.set(c); g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); }, F = -low;
+    const box = (a, b, c, x, y, z, k, rx = 0, rz = 0) => put(new THREE.BoxGeometry(a, b, c).rotateX(rx).rotateZ(rz).translate(x, y, z), k), rod = (r, l, x, y, z, k, across) => { const g = new THREE.CylinderGeometry(r, r, l, 14); if (across) g.rotateZ(Math.PI / 2); put(g.translate(x, y, z), k); };
+    if (kind === 'yard') { const wood = 0x9a7347, pale = 0xb48a58; for (const e of [-1, 1]) { box(0.14, low + h / 2 + 0.25, 0.14, e * (w / 2 - 0.45), F + (low + h / 2 + 0.25) / 2, -0.24, wood); box(0.1, low * 1.15, 0.1, e * (w / 2 - 0.45), F + low * 0.48, -0.72, pale, 0.42); box(0.5, 0.9, 0.42, e * (w / 2 + 0.05), F + 0.45, 0.1, 0x15171b); rod(0.17, 0.03, e * (w / 2 + 0.05), F + 0.42, 0.1, 0x33373d); } for (const y of [F + 0.35, -h / 2 - 0.12]) box(w - 0.7, 0.14, 0.07, 0, y, -0.15, pale); box(0.72, 0.4, 0.42, 0.7, F + 0.2, 0.35, 0xd23a34); box(0.74, 0.09, 0.44, 0.7, F + 0.44, 0.35, 0xf4f4f0); }
+    else {
+      const white = 0xe9ebec, dark = 0x2a2f37, blue = 0x1f4f9c, L = w * 0.66; box(L, 0.3, 2.1, 0, F + 0.85, -0.5, white); box(L + 0.02, 0.1, 2.12, 0, F + 0.8, -0.5, blue); box(L * 0.3, 0.95, 1.5, -L * 0.33, F + 1.45, -0.6, white); for (let i = 0; i < 5; i++) box(L * 0.2, 0.05, 0.03, -L * 0.33, F + 1.2 + i * 0.13, 0.16, dark);
+      for (const x of [L * 0.12, L * 0.28]) for (const z of [0.52, -1.52]) { put(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 20).rotateX(Math.PI / 2).translate(x, F + 0.44, z), 0x191b1f); put(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 12).rotateX(Math.PI / 2).translate(x, F + 0.44, z), 0xb9bec4); } box(L * 0.32, 0.07, 0.4, L * 0.2, F + 0.98, 0.56, dark); box(1.9, 0.14, 0.14, L / 2 + 0.9, F + 0.72, -0.5, dark); rod(0.05, 0.75, L / 2 + 1.6, F + 0.37, -0.5, 0xb9bec4);
+      for (const e of [-1, 1]) { box(0.34, low - h * 0.1 - 1, 0.34, e * w * 0.13, F + 1 + (low - h * 0.1 - 1) / 2, -0.62, dark); for (const z of [0.75, -1.75]) { box(0.12, 0.95, 0.12, e * L * 0.47, F + 0.47, z, dark); box(0.55, 0.06, 0.55, e * L * 0.47, F + 0.03, z, 0x8a7350); } for (let i = 0; i < 4; i++) { box(0.85, h * 0.17, 0.7, e * (w / 2 + 0.85), h * 0.36 - i * h * 0.18, 0, 0x17191d); box(0.68, h * 0.12, 0.03, e * (w / 2 + 0.85), h * 0.36 - i * h * 0.18, 0.36, 0x34383f); } box(1.5, 0.1, 0.1, e * (w / 2 + 0.5), h * 0.46, -0.1, dark); }
+      box(w * 0.34, 0.24, 0.3, 0, -h * 0.28, -0.5, dark); box(w * 0.34, 0.24, 0.3, 0, h * 0.1, -0.5, dark);
+    }
+    const m = new THREE.Mesh(mergeGeometries(parts), this.steel ??= new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = false; G.add(m); return G;
+  }
   drop(G) { this.screens = this.screens.filter(s => s !== G); G.removeFromParent(); G.traverse(m => m.geometry?.dispose()); }
   seen(camera) { camera.updateMatrixWorld(); const e = camera.matrixWorld.elements; return this.screens.some(s => { if (!s.parent) return false; s.getWorldPosition(v1); const d = Math.hypot(v1.x - e[12], v1.y - e[13], v1.z - e[14]); return -(e[8] * (v1.x - e[12]) + e[9] * (v1.y - e[13]) + e[10] * (v1.z - e[14])) / d > Math.cos(0.95 + Math.min(0.4, s.userData.size / 2 / d)); }); }
   // Is it time for another picture? Call it every frame. Returns the seconds since the last one, or 0.
