@@ -7,7 +7,7 @@ import { buildTracking } from './tracking.js';
 import { buildReplay, Body } from './replay.js';
 import { buildBat, BATS, MARKS } from './bats.js';
 import { GROUNDS } from './grounds.js';
-import { faceBall, releaseFrom, steer, learnArm } from './duel.js';
+import { faceBall, releaseFrom, steer, learnArm, alike } from './duel.js';
 import { worldOn, newCard, topOf, mineOn, send, forget } from './board.js';
 import { openVoice, askMic, micAllowed, canTalk } from './voice.js';
 import { openLink, findMatch, openHub, newCode, newTourCode, isTourCode } from './net.js';
@@ -911,7 +911,7 @@ const batterIn = () => striker.hidden || !!net || Math.hypot(striker.pos.x - str
 function batterBack() { if (striker.hidden) return; striker.home = { x: -0.42, z: -1.05 }; const d = Math.hypot(striker.pos.x - striker.home.x, striker.pos.z - striker.home.z); if (d > 0.3) striker.runTo(striker.home.x, striker.home.z, Math.max(3, d / 2), 'idle'); }
 const notYet = () => { if (batterIn()) return false; show('Hold on', 'The batter is not ready yet', '#ffc93c', 1.2); return true; };
 function nextMove() { S.vmove = ((S.vmove || 0) + 1) % 4; save(); buzz(0.3, 20); sfx.click(); show(S.vmove ? MOVES[S.ball][S.vmove - 1] : 'Your wrist decides', S.vmove ? '' : 'Twist it as you let go', '#ffc93c', 1.1); }
-const BOWL_TIPS = ['Swing harder and it goes faster', 'Green ring: it will hit the stumps', 'Other trigger: change the type of ball', 'A swaps pace and spin', 'Stick: move the ring', 'Mix it up and you will fool the batter'];
+const BOWL_TIPS = ['Swing harder and it goes faster', 'Green ring: it will hit the stumps', 'Other trigger: change the type of ball', 'A swaps pace and spin', 'Stick: move the ring', 'Mix it up and you will fool the batter', 'Same ball every time? They will see it coming', 'Flat out is harder to aim'];
 const meter = u => { const m = $('meter'); m.hidden = !u; if (u) m.firstElementChild.style.width = `${u * 100}%`; };
 const MOVES = { pace: ['Straight', 'Outswinger', 'Inswinger'], spin: ['Straight', 'Leg break', 'Off break'] };
 function swapBall() {
@@ -963,7 +963,7 @@ function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the
 }
 function planShot() { // the computer reads the ball and picks its shot
   if (!bowling() || net || game.mode === 'zones') return; const m = match, need = m.target !== null && m.maxBalls < 1e6 ? (m.target - m.runs) / Math.max(1, m.maxBalls - m.balls) : 0, F = fielders.filter(f => f !== bowler && !f.hidden).map(f => ({ x: f.home.x, z: f.home.z }));
-  shotPlan = faceBall(D, lvl(), Math.max(game.f.rpb || 1, need * 0.9), F, { was: wasBall, faced: match.striker?.b }); oddBall = shotPlan.odd || 0; wasBall = { kind: D.kind, speed: D.speed, length: D.length, turn: D.turn, swing: D.swing }; shotPlan.z = shotPlan.contact ? -1.5 : 99; shotPlan.at = shotPlan.clip === 'leave' ? D.arrive.t - 0.35 : D.arrive.t - 0.42; striker.runTo(clamp(D.arrive.x - 0.62, -0.75, 0.05), -1.05, 2.2, 'stance'); striker.target = { ...striker.target, slide: true };
+  shotPlan = faceBall(D, lvl(), Math.max(game.f.rpb || 1, need * 0.9), F, { was: wasBall, faced: match.striker?.b }); oddBall = shotPlan.odd || 0; wasBall = { kind: D.kind, speed: D.speed, length: D.length, turn: D.turn, swing: D.swing, x: D.arrive.x, same: alike(D, wasBall) }; shotPlan.z = shotPlan.contact ? -1.5 : 99; shotPlan.at = shotPlan.clip === 'leave' ? D.arrive.t - 0.35 : D.arrive.t - 0.42; striker.runTo(clamp(D.arrive.x - 0.62, -0.75, 0.05), -1.05, 2.2, 'stance'); striker.target = { ...striker.target, slide: true };
 }
 function strikerStep() { if (shotPlan && !shotPlan.played && state === 'ball' && T >= shotPlan.at) { shotPlan.played = true; striker.target = null; striker.setMode(shotPlan.clip); } }
 function strikerHit() { const s = shotPlan, p = { ...delivery.p }; shotPlan = null; onHit({ p, v: s.v, quality: s.quality, edge: s.edge, batSpeed: Math.hypot(s.v.x, s.v.y, s.v.z) * 0.6 }); }

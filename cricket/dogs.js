@@ -97,8 +97,8 @@ export function words(icon = paw) {
   return G;
 }
 
-// Who gets on for what. Rico for 25, 50 and 75; Rover too for a hundred; and Gloria for 150.
-export const RUNS = { 25: ['Rico'], 50: ['Rico'], 75: ['Rico'], 100: ['Rover', 'Rico'], 150: ['Rover', 'Rico', 'Gloria'] }, LONG = 30;
+// Who gets on for what. Rico for fifty, Rover too for a hundred, and Gloria as well for 150.
+export const RUNS = { 50: ['Rico'], 100: ['Rover', 'Rico'], 150: ['Rover', 'Rico', 'Gloria'] }, LONG = 30;
 export const reached = (before, now) => { let q = 0; for (const k of Object.keys(RUNS)) if (before < k && now >= k) q = +k; return q; };
 const title = n => (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]) + ' time';
 const GATE = [[62, 25], [50, 74]]; // where they get through the fence: by the grandstand, and up near the sheds
