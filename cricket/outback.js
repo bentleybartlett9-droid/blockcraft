@@ -80,6 +80,10 @@ function bush() {
   distance = mk(d); distance.wrapS = THREE.RepeatWrapping; return { atlas, distance };
 }
 
+// Just the trees for looking at from close by: four gums, a saltbush and a tuft of dry grass, three across and two down.
+let few = null;
+export function gums() { if (few) return few; const c = canvas(S * 3, S * 2), g = c.getContext('2d'); [0, 1, 2, 3, 9, 10].forEach((k, i) => { g.save(); g.translate(i % 3 * S, Math.floor(i / 3) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 2); g.clip(); TREES[k](g); g.restore(); }); few = new THREE.CanvasTexture(c); few.colorSpace = THREE.SRGBColorSpace; few.anisotropy = 8; return few; }
+
 // ---------- building, lighting and shadows ----------
 const LIT = `uniform vec3 sun,eye0;uniform float uSun,uDay,dull;
   vec3 air(vec3 c,vec3 p){float h=1.-exp(-max(length(p.xz)-120.,0.)/1050.);return mix(c,mix(vec3(.012,.013,.022),mix(vec3(.42,.45,.50)*dull,vec3(.44,.58,.78),uSun),uDay),h);}`;
