@@ -39,3 +39,7 @@ The fielding team yelling (team, team2) is layered from these, also Creative Com
 ## Commentary
 
 calls.bin holds the two commentators. They are computer voices, not real people: Kokoro-82M by hexgrad (Apache 2.0), https://huggingface.co/hexgrad/Kokoro-82M, run with sherpa-onnx (Apache 2.0). The words are our own. Made with tools/commentary.py.
+
+## Bag time
+
+bagtime.ogg and bagwho.ogg: Tarrant's own voice, recorded for this game and used with permission. Not for use anywhere else.

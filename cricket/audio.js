@@ -5,7 +5,7 @@ const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, impor
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
   try { table = await (await fetch(new URL('sounds/hits.json', import.meta.url))).json(); } catch { table = {}; }
-  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain', 'team', 'team2', 'roar', 'roar2', 'gasp'].map(get));
+  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain', 'team', 'team2', 'roar', 'roar2', 'gasp', 'bagtime', 'bagwho'].map(get));
   for (const n of more) try { const u = new URL(`../sports/sounds/${n}`, import.meta.url).href, [t, b] = await Promise.all([fetch(u + '.json').then(r => r.json()), fetch(u + '.ogg').then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a))]); rec[n] = b; for (const k in t) { table[k] = t[k]; table[k].from = n; } } catch (e) { console.warn('Sound not loaded:', e.message); }
   const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
   if (rec.crowd) { bed.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5); crowd.gain.setTargetAtTime(0.012, ctx.currentTime, 0.5); loop('crowd', bed); }
@@ -96,7 +96,7 @@ export const sfx = {
   },
   size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
   duck(on) { if (pal !== on) { pal = on; settle(); } }, // the crowd drops back while your friend is talking
-  yell(n, vol) { if (!ctx || !rec[n]) return false; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; g.gain.value = vol * 1.1; w.gain.value = 0.5; s.connect(g).connect(master); g.connect(w).connect(hall); s.start(); return true; }, // somebody on the field, with the ring of the ground behind it
+  yell(n, vol) { if (!ctx || !rec[n]) return false; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; s.playbackRate.value = 0.97 + Math.random() * 0.07; g.gain.value = vol * 1.1; w.gain.value = 0.5; s.connect(g).connect(master); g.connect(w).connect(hall); s.start(); return true; }, // somebody on the field, with the ring of the ground behind it
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   bark(k = 1, vol = 0.5) { return play('bark', vol * 0.6, k, 0.5); }, // k: how high. A small dog yaps higher

@@ -4,7 +4,7 @@ import { Player } from './players.js';
 import { KIT } from './tarrant.js';
 import { words } from './dogs.js';
 import { Fx } from '../sports/fx.js';
-export const LONG = 30, EVERY = 5, LINES = ["IT'S BAG TIME!", "WHO'S GOT THE BAG?!"];
+export const LONG = 40, EVERY = 5, LINES = ["IT'S BAG TIME!", "WHO'S GOT THE BAG?!"];
 const st = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }, V = new THREE.Vector3(), rnd = (a, b) => a + Math.random() * (b - a);
 
 // White all over the face and down the shirt. It is worked out from where each bit of him is when he stands still, so it stays put as he moves.
@@ -33,25 +33,31 @@ function shout() { // what is being yelled, up over the head
 
 // o: { scene, squad, yell(which, how loud), load() gets the model }
 export function buildBagTime({ scene, squad, yell, load }) {
-  let p = null, on = false, t = 0, legs = [], next = 0, count = 0, puff = 0, face = null, R = 56, stop = 0, held = null; const sky = words(icon), said = shout(), fx = new Fx(scene, 200); scene.add(sky, said);
+  let p = null, on = false, t = 0, legs = [], next = 0, count = 0, puff = 0, face = null, R = 56, stop = 0, held = null, was = false; const sky = words(icon), said = shout(), fx = new Fx(scene, 200); scene.add(sky, said);
   const make = () => { if (p || !squad.assets.models.tarrant) return !!p; p = new Player(squad, 3, { kind: 'tarrant', role: 'bag', x: 0, z: 0, kit: KIT }); for (const m of p.meshes) { const s = m.userData.slot; if (s === 'Kit') m.material = p.skin = powder(p.skin, 'shirt'); else if (s === 'Head') m.material = dusted(m.material, 'face'); else if (s === 'OwnHair') m.material = dusted(m.material, 'hair'); } p.show(false); held = bag(); squad.scene.add(held); held.visible = false; return true; };
   const run = (x, z, v) => p.runTo(x, z, v, 'idle', true);
+  // Round and round the pitch, close in. While a ball is being played he goes up and down one side of it, never across.
+  let way = 1; const side = () => p.pos.x < 0 ? -1 : 1, lap = busy => {
+    if (busy) { const z = p.pos.z > -10 ? rnd(-19, -14) : rnd(-6, -1); run(side() * rnd(7.5, 10), z, rnd(5.4, 6.6)); return; }
+    if (Math.random() < 0.16) way = -way; const a = Math.atan2(p.pos.x / 6.5, (p.pos.z + 9.5) / 15) + way * rnd(0.55, 0.95), k = rnd(0.85, 1.2); run(Math.sin(a) * 6.5 * k, -9.5 + Math.cos(a) * 15 * k, rnd(5.6, 7)); };
   const me = {
     get on() { return on; }, get t() { return t; }, get at() { return on ? p.pos : null; }, get man() { return p; }, sky,
     ready: () => Promise.resolve(load()).then(make),
-    go(eye, r = 60) { if (!make()) { me.ready(); return false; } on = true; t = 0; next = 0.35; count = 0; puff = 0; stop = 0; R = Math.min(56, r - 4); face = { x: eye.x, z: eye.z }; const a = 2.4; p.dive = p.coast = p.target = null; p.vel = 0; p.pos.x = Math.sin(a) * R; p.pos.z = Math.cos(a) * R; p.heading = -Math.PI + a; p.focus = null; p.show(true); held.visible = true; sky.visible = true; sky.userData.say("IT'S BAG TIME"); p.mode = ''; p.setMode('idle'); run(eye.x + 1.6, eye.z - 4.2, Math.min(9.4, R / 5.6)); legs = []; return true; },
+    go(eye, r = 60) { if (!make()) { me.ready(); return false; } on = true; t = 0; next = 0.35; count = 0; puff = 0; stop = 0; was = me.home = false; way = Math.random() < 0.5 ? -1 : 1; R = Math.min(56, r - 4); face = { x: eye.x, z: eye.z }; const a = 2.4; p.dive = p.coast = p.target = null; p.vel = 0; p.pos.x = Math.sin(a) * R; p.pos.z = Math.cos(a) * R; p.heading = -Math.PI + a; p.focus = null; p.show(true); held.visible = true; sky.visible = true; sky.userData.say("IT'S BAG TIME"); p.mode = ''; p.setMode('idle'); run(eye.x + 1.6, eye.z - 4.2, Math.min(9.4, R / 5.6)); legs = []; return true; },
     stop() { on = false; p?.show(false); if (held) held.visible = false; sky.visible = said.visible = false; },
     // busy: a ball is being played, so he keeps to the outfield
     step(dt, time, busy) {
       fx.tick(dt); if (!on) return; t += dt; const k = st(0, 0.5, t) * st(LONG, LONG - 0.6, t); sky.visible = k > 0; sky.userData.beat(time, k * (t < 0.7 ? 1 + 0.25 * Math.sin(t / 0.7 * Math.PI) : 1));
+      if (busy && !was && t > 8 && t < LONG - 6 && p.target && p.target.x * p.pos.x < 0) lap(true); was = busy; // about to cross as the bowler comes in: stay this side
       if (!p.target) { // got there
         if (!stop && t < 12) { stop = t; p.focus = face; p.setMode('cheer'); fx.burst(p.pos.x, 1.5, p.pos.z, { n: 60, color: [0xffffff, 0xf1f4f8], size: [0.05, 0.42], spread: 1.7, up: [0.2, 1.9], fall: 0.5, drag: 1.9, life: 2.4, fade: 0.55 }); }
-        else if (t > LONG - 5 && me.home) { if (t > LONG) me.stop(); } else if (t - stop > 2.4 || busy) { p.focus = null; if (t > LONG - 6) { me.home = true; const a = Math.atan2(p.pos.x, p.pos.z); run(Math.sin(a) * (R + 4), Math.cos(a) * (R + 4), 8); } else { me.home = false; const a = Math.atan2(p.pos.x, p.pos.z) + rnd(0.6, 1.3) * (Math.random() < 0.25 ? -1 : 1), r = rnd(0.52, 0.8) * R; run(Math.sin(a) * r, Math.cos(a) * r, rnd(5.6, 7.4)); } }
+        else if (t > LONG - 6) { p.focus = null; if (me.home) { me.stop(); return; } me.home = true; const a = Math.atan2(p.pos.x, p.pos.z + 9); run(Math.sin(a) * (R + 4), Math.cos(a) * (R + 4) - 4, 8.6); }
+        else if (t - stop > 2.4 || busy) { p.focus = null; lap(busy); }
       }
       p.update(dt, time, null); p.root.updateMatrixWorld(true); const h = p.hand('r'); held.position.copy(h); held.rotation.set(0.35 * Math.sin(time * 9), p.heading, 0.4 * Math.sin(time * 7));
-      if (t >= next && t < LONG - 0.5) { const w = count ? 1 : 0; count++; next = w ? next + EVERY : EVERY; said.userData.say(LINES[w]); said.userData.t = 0; yell(w, Math.max(0.35, Math.min(1, 16 / (9 + Math.hypot(p.pos.x - face.x, p.pos.z - face.z))))); fx.burst(p.pos.x, 1.62, p.pos.z, { n: 16, color: 0xffffff, size: [0.03, 0.2], spread: 0.9, up: [0.1, 0.9], fall: 0.6, drag: 2.2, life: 1.3, fade: 0.6 }); }
+      if (t >= next && t < LONG - 0.5) { const w = count ? 1 : 0; count++; next = w ? next + EVERY : EVERY; said.userData.say(LINES[w]); said.userData.t = 0; yell(w, Math.max(w ? 0.5 : 0.95, Math.min(1, 16 / (9 + Math.hypot(p.pos.x - face.x, p.pos.z - face.z))))); fx.burst(p.pos.x, 1.62, p.pos.z, { n: 16, color: 0xffffff, size: [0.03, 0.2], spread: 0.9, up: [0.1, 0.9], fall: 0.6, drag: 2.2, life: 1.3, fade: 0.6 }); }
       const u = said.userData.t = (said.userData.t ?? 9) + dt; said.visible = u < 2.3; if (said.visible) { const far = Math.hypot(p.pos.x - face.x, p.pos.z - face.z), z = (0.5 + far * 0.055) * st(0, 0.12, u) * st(2.3, 2.1, u); said.scale.set(z * 4, z, 1); said.position.set(p.pos.x + 0.02 * Math.sin(u * 60), 2.05 + z * 0.55, p.pos.z); }
       if ((puff -= dt) < 0) { puff = p.vel > 2 ? 0.07 : 0.3; fx.burst(h.x, h.y - 0.05, h.z, { n: 2, color: [0xffffff, 0xeef2f6], size: [0.03, 0.3], spread: 0.35, up: [0, 0.5], fall: 0.35, drag: 1.6, life: 1.7, fade: 0.4 }); } // a trail of it behind him
-      if (t > LONG + 5) me.stop();
+      if (t > LONG + 1.5) me.stop();
     } }; return me;
 }
