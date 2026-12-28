@@ -1,6 +1,6 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
-let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus, under, ducked = false;
+let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus, under, ducked = 1;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -95,7 +95,7 @@ export const sfx = {
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
   },
   size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
-  duck(on) { if (!ctx || on === ducked) return; ducked = on; under.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.06 : 0.5); }, // the crowd drops back while your friend is talking
+  duck(on) { if (pal !== on) { pal = on; settle(); } }, // the crowd drops back while your friend is talking
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   bark(k = 1, vol = 0.5) { return play('bark', vol * 0.6, k, 0.5); }, // k: how high. A small dog yaps higher
@@ -105,5 +105,16 @@ export const sfx = {
   rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };
 export const wires = () => ctx && ctx.state === 'running' ? { ctx, noise, out: under || master } : null; // for noises made somewhere else
-// Spoken commentary, where the browser has a voice.
+// The umpires and callers in the other sports: the browser's own voice, where it has one.
 export function speak(text, on) { try { if (!on || !ctx || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.12; const vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang === 'en-AU') || vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang?.startsWith('en')) || null; speechSynthesis.speak(u); } catch { /* no voice */ } }
+// The way in for the commentators (caller.js): their own channel, straight to the speakers, so a big hit never squashes them. The crowd drops a little while they talk.
+let desk = null, chat = false, pal = false;
+const settle = () => { const v = pal ? 0.4 : chat ? 0.62 : 1; if (ctx && v !== ducked) { const down = v < (ducked || 1); ducked = v; under.gain.setTargetAtTime(v, ctx.currentTime, down ? 0.07 : 0.45); } if (ctx && desk) desk.gain.setTargetAtTime(pal ? 0.35 : 1, ctx.currentTime, 0.08); };
+export const booth = {
+  open(data) { return ctx ? ctx.decodeAudioData(data) : Promise.reject(new Error('no sound yet')); },
+  live(on) { if (chat !== on) { chat = on; settle(); } },
+  say(buf, gap, done) { // returns a way to stop it
+    if (!ctx) return null; if (!desk) { desk = ctx.createGain(); desk.connect(ctx.destination); if (pal) desk.gain.value = 0.35; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = 0.8; s.connect(g).connect(desk); s.onended = done; s.start(ctx.currentTime + gap); return (fade = 0.1) => { s.onended = null; g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); s.stop(ctx.currentTime + fade); };
+  },
+};

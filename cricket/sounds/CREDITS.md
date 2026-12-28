@@ -35,3 +35,7 @@ The fielding team yelling (team, team2) is layered from these, also Creative Com
 - Shouting Yeah.wav by tonsil5: https://freesound.org/s/416843/
 - Male voice "Yeah" (deleted user 5205523): https://freesound.org/s/340363/
 - Funny Cheering Shout (5) by Kastenfrosch: https://freesound.org/s/521965/
+
+## Commentary
+
+calls.bin holds the two commentators. They are computer voices, not real people: Kokoro-82M by hexgrad (Apache 2.0), https://huggingface.co/hexgrad/Kokoro-82M, run with sherpa-onnx (Apache 2.0). The words are our own. Made with tools/commentary.py.
