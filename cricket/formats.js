@@ -35,6 +35,7 @@ export const MODES = {
   bowlnets: { name: 'Bowling nets', blurb: 'Bowl for as long as you like.', solo: true, balls: Infinity, day: true, bowl: true, rpb: 1 },
   zones: { name: 'Hit the spot', blurb: 'Land 12 balls in the glowing box. Hit the stumps for more.', solo: true, balls: 12, day: true, bowl: true, rpb: 1 },
   defend: { name: 'Last over', blurb: 'You have the ball. Stop them getting the runs.', solo: true, balls: 6, wickets: 3, bowl: true, rpb: 1.9 },
+  allout: { name: 'Bowl them out', blurb: 'Take all ten wickets in as few balls as you can.', solo: true, balls: 90, wickets: 10, bowl: true, rpb: 1.3 },
   wickets: { name: 'Wicket hunt', blurb: 'Bowl 12 balls and take all the wickets you can.', solo: true, balls: 12, bowl: true, rpb: 1.3 },
 };
 // Lengths you can pick, in overs (0: no limit): the wickets that go with them, and how the computer bats in one.
@@ -84,7 +85,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
     s.b++; s.r += runs; B.b++; B.r += runs; if (runs === 4) s.f++; if (runs === 6) s.s++;
     if (wicket) {
       if (how !== 'run out') B.w++;
-      const c = this.catcher(by ?? 0), text = how === 'run out' ? 'run out' : how === 'c' ? (c === B.n ? `c & b ${B.n}` : `c ${c} b ${B.n}`) : how === 'hw' ? `hit wkt b ${B.n}` : how === 'lbw' ? `lbw b ${B.n}` : `b ${B.n}`;
+      const c = this.catcher(by ?? 0), text = how === 'run out' ? 'run out' : how === 'c' ? (c === B.n ? `c & b ${B.n}` : `c ${c} b ${B.n}`) : how === 'hw' ? `hit wkt b ${B.n}` : how === 'st' ? `st ${c} b ${B.n}` : how === 'lbw' ? `lbw b ${B.n}` : `b ${B.n}`;
       if (this.maxWickets === Infinity && this.who === 'you') s.outs = (s.outs || 0) + 1; // practice: the same batter carries on
       else { s.out = text; if (this.wickets < this.maxWickets) { this.on[0] = this.in(); if (s.p !== undefined) this.bats[this.on[0]].p = s.p; } }
     } else if (runs % 2) this.on.reverse();
@@ -292,6 +293,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (m === 'defend') { const d = n.target - 1 - n.runs; return { title: n.won ? 'They got home' : d === 0 ? 'It is a tie' : `You won by ${d} run${d === 1 ? '' : 's'}!`, sub: `They made ${n.runs}/${n.wickets}. They needed ${n.target}.`, win: !n.won && d > 0, end: true }; }
     if (m === 'daily' || m === 'show') { const s = Math.max(0, n.runs - 5 * n.wickets); return { title: `${s} point${s === 1 ? '' : 's'}`, sub: `${n.runs} run${n.runs === 1 ? '' : 's'}${n.wickets ? `, less ${n.wickets * 5} for getting out ${n.wickets === 1 ? 'once' : n.wickets === 2 ? 'twice' : n.wickets + ' times'}` : ' and never out'}.`, end: true, score: s }; }
     if (m === 'zones') return { title: `${n.runs} points`, sub: `${n.hits || 0} of ${n.balls} balls in the box.`, end: true, score: n.runs };
+    if (m === 'allout') { const all = n.wickets >= 10, s = n.wickets * 10 + (all ? n.maxBalls - n.balls : 0); return { title: all ? `All out in ${n.balls} balls!` : `${n.wickets} of 10 wickets`, sub: `${s} points: 10 a wicket, and 1 for each ball you had left. They made ${n.runs}.`, win: all, end: true, score: s }; }
     if (this.f.bowl) return { title: `${n.wickets} wicket${n.wickets === 1 ? '' : 's'}`, sub: `${n.balls} balls, ${n.runs} runs.`, end: true, score: n.wickets };
     if (m === 'targets') return { title: `${n.runs} points`, sub: `${n.hits || 0} gates from ${n.balls} balls.`, end: true, score: n.runs };
     return { title: `You scored ${n.runs}`, sub: m === 'survival' ? `You lasted ${n.balls} balls. ${sub}` : sub, end: true, score: n.runs };

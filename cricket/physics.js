@@ -254,6 +254,9 @@ export function batLow(p, q, kind = { w: 1, len: 1 }) {
   return Math.min(low, rotate(q, v(0, 0.18, 0)).y) + p.y;
 }
 // Does this delivery hit the stumps if nobody touches it?
+export function atStumps(release, d, vel) { // where a delivery is when it gets level with the stumps
+  const b = newDelivery(release, vel, d); let a = b.p; for (let i = 0; i < 1600 && b.p.z < 0; i++) { a = { ...b.p }; stepDelivery(b, 1 / 300); } const t = b.p.z > a.z ? clamp(-a.z / (b.p.z - a.z), 0, 1) : 0; return { x: a.x + (b.p.x - a.x) * t, y: a.y + (b.p.y - a.y) * t };
+}
 export function onStumps(release, d, vel) {
   const b = newDelivery(release, vel, d); for (let i = 0; i < 1600; i++) { const a = { ...b.p }; stepDelivery(b, 1 / 300); if (hitsStumps(a, b.p)) return true; if (b.p.z > 0.1) return false; } return false;
 }
@@ -331,9 +334,10 @@ export function rollOn(o, dt) {
 
 // Who gets to the ball first? fielders: [{x,z,role}]
 // Runs are simply how long it takes them to get the ball: one for every `per` seconds, three at most.
+export const YOURS = { ...LEVELS.pro, hands: 0.9, reach: 0.75, run: 5, react: 0.44 }; // the fielders when you are the one bowling
 export const RUN_TIME = 2, RUN_TIME_AI = 2.5;
 export function planFielding(path, fielders, level, random = Math.random, per = RUN_TIME) {
-  const L = LEVELS[level], { pts } = path;
+  const L = level.hands ? level : LEVELS[level], { pts } = path;
   let found = null;
   for (let i = 1; i < pts.length && !found; i++) {
     const p = pts[i], t = i * PATH_DT;
