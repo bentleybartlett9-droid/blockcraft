@@ -45,7 +45,7 @@ export class Umpire {
 // The batter: both hands on the bat, turned side on, with the pitcher to their left.
 const STANCE = { h: V(0.12, 1.34, 0.36), d: V(0.42, 0.86, -0.28), s: 0.2, o: null, n: V(-1, 0.3, 0) };
 const BAT = { swing: [{ t: -0.6, ...STANCE }, { t: -0.22, h: V(0.24, 1.36, 0.34), d: V(0.34, 0.8, -0.5), s: 0.45, o: null, n: V(-1, 0.3, 0) }, { t: -0.09, h: V(0.16, 1.12, 0.36), d: V(0.85, 0.1, 0.3), s: 0.1, o: null, n: V(-0.4, 0, 0.9) }, { t: 0, hit: true, d: V(0.05, -0.16, 1), s: -0.75, o: null, n: V(-1, 0, 0) }, { t: 0.08, h: V(-0.36, 1.14, 0.34), d: V(-0.95, 0.05, 0.2), s: -1.15, o: null, n: V(0, 0, -1) }, { t: 0.24, h: V(-0.32, 1.42, 0.1), d: V(-0.35, 0.35, -0.85), s: -1.4, o: null, n: V(1, 0, 0) }, { t: 0.75, h: V(-0.32, 1.4, 0.1), d: V(-0.35, 0.3, -0.85), s: -1.35, o: null, n: V(1, 0, 0) }, { t: 1.4, ...STANCE }] };
-const GRIP = { R: { p: new THREE.Vector3(-0.1, -0.075, -0.012), q: new THREE.Quaternion(0.62, -0.054, -0.091, 0.778) }, L: { p: new THREE.Vector3(-0.022, 0.066, 0.017), q: new THREE.Quaternion(-0.461, 0.67, -0.07, 0.578) } };
+export const GRIP = { R: { p: new THREE.Vector3(-0.1, -0.075, -0.012), q: new THREE.Quaternion(0.62, -0.054, -0.091, 0.778) }, L: { p: new THREE.Vector3(-0.022, 0.066, 0.017), q: new THREE.Quaternion(-0.461, 0.67, -0.07, 0.578) } };
 export class Batter extends Hitter {
   constructor(squad, o) { super(squad, { ...o, strokes: BAT, len: SWEET, hands: GRIP, first: 'swing', bare: false }); this.p.role = 'you'; this.t = 9; }
   stand(left) { const p = this.p, s = left ? 1 : -1; p.mirror(left); this.yaw = -s * Math.PI / 2; p.target = null; p.pos.x = s * 0.92; p.pos.z = 0.12; p.setMode('idle'); p.heading = this.yaw; p.face = { x: 0, z: 0.12 }; this.t = 9; }

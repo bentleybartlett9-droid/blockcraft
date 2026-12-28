@@ -10,7 +10,8 @@ import { Fx } from '../sports/fx.js';
 import { FOES, meet, reply, serve, harder } from './ai.js';
 import { Match } from './score.js';
 import { COURTS, buildCourt, ballMachine } from './court.js';
-import { Hitter } from './foe.js';
+import { TV, mimic } from '../sports/tv.js';
+import { Hitter, HAND, FIST } from './foe.js';
 import { racket, RACKETS, HEAD, LONG, WIDE_ } from './racket.js';
 
 const LENGTHS = { tb: ['Tie-break', 'First to 7 points', { tb: 7 }], quick: ['Quick set', 'First to 3 games', { games: 3 }], set: ['Full set', 'First to 6 games', { games: 6 }], three: ['Best of 3 sets', 'Sets to 6 games', { games: 6, sets: 2 }] };
@@ -25,7 +26,7 @@ window.__tennis = K; const surface = () => P.SURFACES[S.court], foeOf = id => FO
 
 // ---------- light, court and people ----------
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6), sun = new THREE.DirectionalLight(0xfff4e0, 2.6); sun.position.set(14, 24, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 17, bottom: -17, near: 5, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; scene.add(hemi, sun);
-const clockU = { value: 0 }; let court = null, courtId = ''; const setCourt = () => { if (courtId === S.court) return; if (court) { scene.remove(court); court.userData.free(); } courtId = S.court; court = buildCourt(S.court, { renderer: K.renderer, time: clockU }); scene.add(court); for (const c of crew) c.p.show(!court.userData.country); const day = court.userData.day; hemi.intensity = day ? 1.7 : 1.5; hemi.color.set(day ? 0xeaf3ff : 0xdfe8ff); sun.intensity = day ? 2.7 : 2.3; sun.color.set(day ? 0xfff2dc : 0xf2f6ff); sun.position.set(...(day ? [14, 24, 9] : [9, 27, 4])); K.renderer.toneMappingExposure = day ? 1 : 1.02; shown = ''; };
+const tv = K.tv = new TV(K.renderer, scene); tv.spare = () => court.userData.screenTex; const clockU = { value: 0 }; let court = null, courtId = ''; const setCourt = () => { if (courtId === S.court) return; if (court) { scene.remove(court); court.userData.free(); } courtId = S.court; court = buildCourt(S.court, { renderer: K.renderer, time: clockU, tv }); scene.add(court); for (const c of crew) c.p.show(!court.userData.country); const day = court.userData.day; hemi.intensity = day ? 1.7 : 1.5; hemi.color.set(day ? 0xeaf3ff : 0xdfe8ff); sun.intensity = day ? 2.7 : 2.3; sun.color.set(day ? 0xfff2dc : 0xf2f6ff); sun.position.set(...(day ? [14, 24, 9] : [9, 27, 4])); K.renderer.toneMappingExposure = day ? 1 : 1.02; shown = ''; };
 const fx = new Fx(scene), F = feel(K.buzz); let squash = 0, squashY = false;
 const ballM = new THREE.Group(), skin = new THREE.Mesh(new THREE.IcosahedronGeometry(P.R * 1.25, 3), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x3c4a08, map: tex(128, 128, (g, W, H) => { g.fillStyle = '#d6f03a'; g.fillRect(0, 0, W, H); for (let i = 0; i < 2600; i++) { g.strokeStyle = Math.random() < 0.5 ? 'rgba(120,150,10,.35)' : 'rgba(250,255,190,.4)'; const x = Math.random() * W, y = Math.random() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-3, 3), y + rnd(-3, 3)); g.stroke(); } }) })); ballM.add(skin); { const seam = new THREE.Mesh(new THREE.TorusGeometry(P.R * 1.2, 0.0035, 5, 30), new THREE.MeshBasicMaterial({ color: 0xf6ffd0 })); seam.scale.set(1, 1, 1.4); skin.add(seam); } skin.castShadow = true; ballM.visible = false; scene.add(ballM);
 const dot = new THREE.Mesh(new THREE.CircleGeometry(0.06, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.5, depthWrite: false })); dot.renderOrder = 2; dot.visible = false; scene.add(dot);
@@ -160,6 +161,17 @@ function tick(dt) {
   if (umpire) { umpire.p.focus = umpire.p.face; umpire.watch ??= new THREE.Vector3(5, 1, 0); umpire.watch.lerp(ballM.visible ? v1.set(2, 1, clamp(ballM.position.z * 0.55, -6, 6)) : v1.set(5, 1, 0), ease(3, dt)); umpire.p.gaze = umpire.watch; } squad.update(dt, K.time, ballM.visible ? ballM.position : null); if (foe) foe.pose(dt); if (you?.p.root.visible) you.pose(dt); sit();
   F.tick(dt); fx.tick(dt); feet(dt); court.userData.tick?.(dt, K.time); if (!K.xr()) view(dt); board(); }
 // Shoes scuff up dust on a dusty court.
+// ---------- live on the big screens ----------
+const airP = new THREE.Vector3(), airL = new THREE.Vector3(), airH = new THREE.Vector3(); let airWho = 0, airWas = '';
+K.air = dt => {
+  const real = tv.due(dt, camera); if (!real || !you) return; const xr = K.xr(), play = K.state === 'play', hot = play && (live || ['rally', 'foe', 'toss', 'foeToss', 'fed', 'serve'].includes(G.phase)), z = court.userData.hz || 18; if (G.phase !== airWas) { airWas = G.phase; airWho = Math.random() < 0.7 || !foe ? 0 : 1; }
+  if (xr) K.head(airH); else airH.copy(you.p.pos).setY(1.68);
+  if (!play) { const a = K.time * 0.06; tv.aim('court', real, airP.set(Math.sin(a) * 9, 7.5, z - 0.8), airL.set(0, 0.5, -3), 44); }
+  else if (hot) tv.aim('rally', real, airP.set(0, 11.4, z + 7), airL.set(ballM.visible ? ball.x * 0.12 : 0, 0.7, 0.6), 37);
+  else { const f = airWho ? foe.p.pos : airH, s = airWho ? 1 : -1; tv.aim('close' + airWho, real, airP.set(f.x + 1.6, 1.7, f.z + s * 6.2), airL.set(f.x, 1.15, f.z), 24); }
+  const show = []; if (xr && play && mine.visible) { mimic(you.body, { head: airH, yaw: Math.PI, p: mine.position, q: mine.quaternion, H: HAND, fist: FIST }); you.stick.visible = false; show.push(you.p.root); }
+  tv.draw([K.word.m, K.panel, rubber, strings, gloves.left, gloves.right, ...K.hands.map(h => h.line)], show); you.stick.visible = true;
+};
 let scuff = 0; const stepped = new Map(); function feet(dt) { if (S.court === 'hard' || S.court === 'grass' || (scuff -= dt) > 0) return; scuff = 0.13; for (const h of [foe, you]) { if (!h?.p.root.visible) continue; const p = h.p.pos, o = stepped.get(h); if (o && Math.hypot(p.x - o.x, p.z - o.z) > 0.36 && Math.hypot(p.x - o.x, p.z - o.z) < 2) dust(p.x, p.z, 0.5, true); stepped.set(h, { x: p.x, z: p.z }); } }
 const eye = new THREE.Vector3(0, 3.4, 18.5), to = new THREE.Vector3(0, 0.8, -4); function view(dt) { const tall = camera.aspect < 0.9, home = K.menuOpen() && K.state !== 'play'; v1.set(home ? Math.sin(K.time * 0.07) * 3 : flat.x * 0.62, home ? 3.6 : tall ? 4.6 : 3.3, home ? 19 : flat.z + (tall ? 7.8 : 5.4)); eye.lerp(v1, ease(5, dt)); to.lerp(v2.set(home ? 0 : flat.x * 0.3, home ? 2.2 : 0.75, -3.5), ease(5, dt)); rig.position.set(0, 0, 0); rig.rotation.y = 0; camera.position.copy(eye); camera.lookAt(to); if (camera.fov !== (tall ? 62 : 46)) { camera.fov = tall ? 62 : 46; camera.updateProjectionMatrix(); } K.wordAt.set(0, 2.6, -2); if (K.menuOpen()) K.placeMenu(); }
 // The umpire sits: thighs forward, shins down, hands on the knees.

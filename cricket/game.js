@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as P from './physics.js';
 import { Trail } from './trail.js';
 import { buildWorld, tex } from './world.js';
+import { TV } from '../sports/tv.js';
 import { buildTracking } from './tracking.js';
 import { buildReplay, Body } from './replay.js';
 import { buildBat, BATS, MARKS } from './bats.js';
@@ -56,7 +57,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerW
 rig.add(camera); scene.add(rig);
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-const world = buildWorld(scene, renderer), bat = buildBat(); scene.add(bat); bat.userData.set(S.bat);
+const world = buildWorld(scene, renderer), bat = buildBat(); scene.add(bat); bat.userData.set(S.bat); const tv = world.tv = new TV(renderer, scene); tv.spare = () => world.screen;
 const shelf = buildBat(true); shelf.userData.gloves.visible = false; shelf.scale.setScalar(1.25); scene.add(shelf); // the bat on show beside the menu
 
 // ---------- ball ----------
@@ -747,7 +748,7 @@ const kick = { t: 9, back: 0, twist: 0 }; // the bat gives a little in your hand
 const middle = () => bowling() || !hitInfo ? '' : hitInfo.edge ? '' : hitInfo.quality > 0.82 ? 'Right out of the middle. ' : hitInfo.quality > 0.55 ? '' : (hitInfo.up || 0) < -0.09 ? 'Off the toe. ' : (hitInfo.up || 0) > 0.12 ? 'High on the bat. ' : 'Off-centre. ';
 function onHit(c) {
   if (yard().soft && !c.soft) { c.v = { x: c.v.x * yard().soft, y: c.v.y * yard().soft, z: c.v.z * yard().soft }; c.soft = true; } // the backyard ball does not fly as far
-  replay.mark('hit', c.p); tracked(c.p); hitInfo = c; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trail.cut(c.p);
+  replay.mark('hit', c.p); tracked(c.p); hitInfo = c; hitAt = time; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trail.cut(c.p);
   sfx.bat(c.quality, c.batSpeed, c.edge, bowling() || watching() ? BATS[net?.peer?.bat] || {} : BATS[S.bat]); if (!watching()) feel(c);
   hitInfo.shot = P.shotName(c.v, c.p.y, off(), c.edge); hitInfo.speed = Math.hypot(c.v.x, c.v.y, c.v.z) * 3.6;
   if (path.end !== 'stumps') {
@@ -1238,10 +1239,26 @@ function pcCamera(dt) {
   const t = watch ? v1.copy(ball.position).setY(Math.max(1, ball.position.y * 0.8)) : m ? v1.copy(menu.position) : b ? v1.set(0, 0.7, -4) : v1.set(0, 0.95, -14);
   camLook.lerp(t, Math.min(1, dt * (watch ? 5 : 3.5))); camera.lookAt(camLook);
 }
+// ---------- live on the big screens ----------
+const shotP = new THREE.Vector3(), shotL = new THREE.Vector3(), airHead = new THREE.Vector3(); let hitAt = 0;
+function onAir(dt) {
+  const real = tv.due(dt, camera); if (!real) return; const xr = renderer.xr.isPresenting, s = off(), bw = bowling(), menuing = menuOpen() || state === 'title';
+  if (state === 'replay') { if (xr) { tv.picture(replay.screen.children[1].material.map); return; } tv.aim('replay' + Math.random(), 0, replay.cam.position, shotL.set(0, 0, -5).applyQuaternion(replay.cam.quaternion).add(replay.cam.position), replay.cam.fov); tv.draw([hud, popup]); return; }
+  airHead.copy(replay.head()); const man = bw && !striker.hidden ? shotL.set(striker.pos.x, 1.2, striker.pos.z) : shotL.set(airHead.x, clamp(airHead.y - 0.42, 0.9, 1.5), airHead.z);
+  if (menuing) { const a = time * 0.05; tv.aim('ground', real, shotP.set(Math.sin(a) * 50, 15, Math.cos(a) * 50), shotL.set(0, 2, -8), 46); }
+  else if (['play', 'field', 'done'].includes(state) && hitInfo && (state === 'play' ? T > 0.25 : ball.visible && T < (result ? 9 : 2.2))) { // after the ball, from high up behind where it was hit
+    const c = hitInfo, f = Math.hypot(c.v.x, c.v.z) || 1, x = c.v.x / f, z = c.v.z / f; shotP.set(c.p.x - x * 26 - z * 6, 11, c.p.z - z * 26 + x * 6); shotL.copy(ball.position); shotL.y = Math.max(0.6, shotL.y * 0.8); tv.aim('ball' + hitAt, real, shotP, shotL, clamp(2 * Math.atan(6.5 / shotP.distanceTo(ball.position)) * 180 / Math.PI, 15, 46)); }
+  else if ((state === 'ready' || state === 'aim' || state === 'done' || state === 'wait' || state === 'guard') && !(bw && state === 'aim' && T > 2.5)) tv.aim('man', real, shotP.set(man.x + s * 2.3, 1.55, man.z - 6.4), man, 23); // a close look at the batter
+  else tv.aim('arm', real, shotP.set(s * 0.9, 8.4, -52), shotL.set(0, 1.2, -4.2), 11.5);
+  const show = [], gloves = bat.userData.gloves, g = gloves.visible; if (!menuing && !watching()) { const kit = game?.f.white ? KITS.white.you : K.you;
+    if (!bw && bat.visible) { const y = replay.you; if (y.p.wears !== kit) y.p.kit(kit); gloves.visible = false; y.pose(airHead, bat, s < 0, ball.visible ? ball.position : null); show.push(y.p.root); }
+    else if (bw && xr && !net && batSource) { const y = pals.ball; if (y.p.wears !== kit) y.p.kit(kit); shotP.set(0, 0, 1).applyQuaternion(camera.getWorldQuaternion(qa)); y.reachFor(airHead, shotL.setFromMatrixPosition(batSource.grip.matrixWorld), Math.atan2(-shotP.x, -shotP.z)); show.push(y.p.root); } }
+  tv.draw([world.loose, hud, popup, tracker.board, menu, shelf, aimRing, sign, replay.screen, ...hands.flatMap(h => [h.line, h.model])], show); gloves.visible = g;
+}
 let helpWas = null, lastT = 0, time = 0, stepPhase = 0;
 const M = new THREE.Matrix4();
 function frame(now) {
-  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); tick(dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) replay.shoot([hud, popup, ...hands.map(h => h.line)]); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; renderer.render(scene, camera);
+  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); tick(dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) replay.shoot([hud, popup, ...hands.map(h => h.line)]); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; onAir(dt); renderer.render(scene, camera);
 }
 // If a headset cannot keep up, give up a little detail, a step at a time: first the edges of the view, then the loose grass.
 let pace = { n: 0, t: 0, slow: 0, step: 0 };
@@ -1347,4 +1364,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-window.__cricket = { S, P, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+window.__cricket = { S, P, tv, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
