@@ -11,8 +11,8 @@ const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(),
 // Your own body, which you never see while you play: a batter standing where your head was, with both hands really on your bat. Friends online are drawn the same way.
 export class Body {
   constructor(squad, kit, kind = 'batter') {
-    const p = this.p = new Player(squad, 3, { kind, role: 'you', x: 0, z: 0, kit }), stance = kind === 'batter' ? 'stance' : 'idle'; p.show(false); p.rest = stance; p.setMode(stance); p.settle();
-    this.b = {}; p.root.traverse(n => { const k = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (k) this.b[k[1]] = n; }); if (kind !== 'batter') { p.root.updateMatrixWorld(true); this.rest = {}; for (const k in this.b) this.rest[k] = this.b[k].quaternion.clone(); return; }
+    const p = this.p = new Player(squad, 3, { kind, role: 'you', x: 0, z: 0, kit }), stance = /bat/.test(kind) ? 'stance' : 'idle'; p.show(false); p.rest = stance; p.setMode(stance); p.settle();
+    this.b = {}; p.root.traverse(n => { const k = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (k) this.b[k[1]] = n; }); if (!/bat/.test(kind)) { p.root.updateMatrixWorld(true); this.rest = {}; for (const k in this.b) this.rest[k] = this.b[k].quaternion.clone(); return; }
     // How the hands sit on the bat this model came with, so they can hold yours the same way.
     const bat = p.meshes.find(m => m.userData.slot === 'Bat'); p.root.position.set(0, 0, 0); p.root.rotation.set(0, 0, 0); p.now.time = 0; p.mixer.update(0); p.root.updateMatrixWorld(true); const inv = bat.matrixWorld.clone().invert(); // the same origin as our bats: where your hand goes
     this.holds = { L: inv.clone().multiply(this.b.L_Hand.matrixWorld), R: inv.clone().multiply(this.b.R_Hand.matrixWorld) }; bat.visible = false;
@@ -51,8 +51,9 @@ export class Body {
 export function buildReplay({ scene, renderer, squad, players, world, ball, bat, kit, tex, sound }) {
   const bones = players.map(p => { const l = []; p.root.traverse(n => { if (n.isBone && !/Finger/.test(n.name)) l.push(n); }); return l; }), size = bones.reduce((s, l) => s + l.length * 4 + 12, 0), stumps = world.stumps[0], FAST = Q0 + stumps.parts.length * STUMP;
   const slow = new Float32Array(SLOWS * size), slowT = new Float32Array(SLOWS), quick = new Float32Array(QUICKS * FAST), quickT = new Float32Array(QUICKS);
-  let nS = 0, nQ = 0, t = 0, rolling = false, on = false, marks = {}, line = [], seg = 0, at = 0, rate = 1, info = null, left = false, heard = false, said = '';
-  const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 420), look = new THREE.Vector3(), you = new Body(squad, kit), base = new THREE.Vector3(), pq = new THREE.Vector3();
+  let you = null, nS = 0, nQ = 0, t = 0, rolling = false, on = false, marks = {}, line = [], seg = 0, at = 0, rate = 1, info = null, left = false, heard = false, said = '';
+  const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 420), look = new THREE.Vector3(), self = new Body(squad, kit), base = new THREE.Vector3(), pq = new THREE.Vector3();
+  const bodies = {}; you = self;
   // The words across the bottom of the picture, and the big screen for a headset.
   const tagTex = tex(1280, 128, () => {}), tag = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.1), new THREE.MeshBasicMaterial({ map: tagTex, transparent: true, depthTest: false, toneMapped: false })); tag.renderOrder = 20; tag.visible = false; tag.frustumCulled = false; scene.add(tag);
   const tail = new Trail(scene, { width: 0.04 }), came = new Trail(scene, { width: 0.032, near: 0x6ea0ff, far: 0x2f6bff }), lines = Array.from({ length: 700 }, () => new THREE.Vector3()); // where the ball went, and in blue how it got to the bat
@@ -135,6 +136,7 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
     },
     // A flat screen: the game's own camera becomes the television's.
     through(camera, aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); hold(true); badge(); tracer(); tag.visible = true; camera.position.copy(cam.position); camera.quaternion.copy(cam.quaternion); camera.fov = cam.fov; camera.updateProjectionMatrix(); },
+    as(kind) { you?.p.show(false); you = kind ? bodies[kind] ??= new Body(squad, info?.kit || kit, kind) : self; }, // whose body stands where you stood
     away() { tag.visible = tail.mesh.visible = came.mesh.visible = false; ball.scale.setScalar(1); you.p.show(false); bat.userData.gloves.visible = true; }, // back to your own eyes, while paused or when it is done
     // A headset: draw the television's view on to the big screen, with your own bat put back in your hand afterwards.
     odd: 0,

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), Y = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 export class TV {
-  constructor(renderer, scene, { w = 560, h = 315, every = 6 } = {}) {
+  constructor(renderer, scene, { w = 560, h = 315, every = 4 } = {}) {
     Object.assign(this, { renderer, scene, every, base: every, n: 0, t: 0, was: '', on: true, held: null, screens: [], look: new THREE.Vector3(), drawn: 0 });
     // The picture is made exactly as the headset's own view is, colours and all. Otherwise every surface would have to be set up again each time the two swap.
     this.rt = new THREE.WebGLRenderTarget(w, h, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8', samples: 2 }); this.rt.isXRRenderTarget = true; this.cam = new THREE.PerspectiveCamera(30, w / h, 0.4, 520); this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: this.rt.texture }, dark: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D map;uniform float dark;varying vec2 vUv;void main(){vec3 c=texture2D(map,vUv).rgb;gl_FragColor=vec4(mix(c,pow(c,vec3(.4545)),dark),1.);}' }); this.other = new THREE.MeshBasicMaterial();

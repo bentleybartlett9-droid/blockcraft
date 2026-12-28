@@ -18,7 +18,8 @@ import { Timing } from './timing.js';
 import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
-import { Game, MODES, PARTS, partOf, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal } from './formats.js';
+import { ABOUT } from './tarrant.js';
+import { Game, MODES, PARTS, partOf, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, TIERS, newCareer, upgradeCareer, fixture, careerResult, sitOut, myMatch, goalText, goalDone, formWord, ordinal, bossLevel } from './formats.js';
 import { startAudio, sfx, speak } from './audio.js';
 
 const assets = await loadPeople().catch(e => { document.getElementById('msg').textContent = `The players could not be loaded (${e.message}). Check your connection and reload.`; throw e; });
@@ -110,6 +111,10 @@ function runLeg(n) { // the n-th run of this ball, there in time for it to be co
 }
 // Everyone wears their own name. The number is worked out from it, so it never changes.
 const surname = n => String(n || '').trim().split(/\s+/).at(-1).slice(0, 11), numberOf = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h % 99 + 1; };
+// The boss. He is only fetched when somebody plays him, and takes over the bowler and the batter for that match.
+let bossMen = null; const bossOn = () => game?.mode === 'boss', himBats = () => (bossOn() || !!game?.him) && !net;
+const fetchHim = () => { bossMen ??= loadPeople(['tarrant', 'tarrantbat']).then(q => { Object.assign(assets.tex, q.tex); Object.assign(assets.models, q.models); return true; }).catch(() => { bossMen = null; return false; }); };
+function bossUp() { const on = bossOn() || himBats(), swap = () => { bowler.become(bossOn() && !bowling() ? 'tarrant' : 'bowler'); striker.become(himBats() && bowling() ? 'tarrantbat' : 'batter'); replay.as(game?.him && !net ? 'tarrantbat' : null); names(); }; if (!on) { if (assets.models.tarrantbat) swap(); return; } if (assets.models.tarrantbat) { swap(); return; } fetchHim(); bossMen.then(ok => { if (ok) swap(); }); }
 function names() { const put = (p, n) => n && p.print(surname(n), numberOf(n)); if (!match?.field) return; fielders.forEach((f, i) => put(f, match.catcher(i))); put(striker, match.striker?.n); }
 let look = '';
 const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
@@ -217,8 +222,9 @@ let card = null; // the innings open in the scorecard, or null
 const ptr = { x: 0, y: 0 }; let moving = null, choosing = false; // where you are pointing on the menu, and the fielder you are moving (null: the page for it is closed)
 let buttons = [], hover = -1, state = 'title', paused = false, result = null, page = 'play';
 const menuOpen = () => state === 'menu' || paused;
-const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'golden'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Bowling: ['wickets', 'allout', 'defend', 'zones', 'bowlnets'], Fielding: ['slips', 'high'], Practice: ['nets', 'pick', 'round', 'own'], 'With mates': ['duel', 'trio', 'tour'] };
-const BADGE = { pick: ['PICK', '#e0561f'], round: ['360', '#7b3ff2'], slips: ['SLIPS', '#0f9bb0'], high: ['HIGH', '#1f8fe0'], allout: ['10W', '#a3182b'], own: ['SET', '#e0561f'], golden: ['1W', '#c79a1e'], tour: ['DRAW', '#7b3ff2'], t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], trio: ['1v1v1', '#d61f7a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], zones: ['SPOT', '#16a05a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
+const bossPic = new Image(); bossPic.src = new URL('../sports/heads/tarrant.webp', import.meta.url).href;
+const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'golden'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Bowling: ['wickets', 'allout', 'defend', 'zones', 'bowlnets'], Fielding: ['slips', 'high'], Practice: ['nets', 'pick', 'round', 'own'], 'With mates': ['duel', 'trio', 'tour'], Tarrant: ['boss'] };
+const BADGE = { boss: ['BOSS', '#ee3fa0'], pick: ['PICK', '#e0561f'], round: ['360', '#7b3ff2'], slips: ['SLIPS', '#0f9bb0'], high: ['HIGH', '#1f8fe0'], allout: ['10W', '#a3182b'], own: ['SET', '#e0561f'], golden: ['1W', '#c79a1e'], tour: ['DRAW', '#7b3ff2'], t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], trio: ['1v1v1', '#d61f7a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], zones: ['SPOT', '#16a05a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
 // The nets where you choose: who bowls, how quick, which ball, and where it lands.
 function pickRows(next) {
   const q = S.pick, st = P.STYLES[q.by] || P.STYLES[q.by = 'fast'], balls = ['mix', ...P.ballsOf(q.by)], sp = P.pickSpeeds(st.kind), set = k => v => { S.pick = { ...S.pick, [k]: v }; }; if (!balls.includes(q.ball)) q.ball = 'mix'; if (!sp.includes(q.kmh)) q.kmh = 0;
@@ -291,8 +297,8 @@ function drawMenu() {
     text('MIDDLE STUMP', 44, 58, 50, '#fff', 400, 900); text('VR', 460, 58, 50, '#ffc93c', 100, 900); [['play', 'Play'], ['campaign', 'Campaign'], ['career', 'Career'], ['friends', 'Online'], ['settings', 'Settings']].forEach(([k, l], i) => btn(566 + i * 168, 22, 158, 70, l, page === k || (k === 'play' && /setup|daily|tour|tname|world/.test(page)) || (k === 'settings' && /user|realbat/.test(page)) || (k === 'career' && page === 'create'), () => { page = k; sureCareer = false; if (k === 'campaign') rung = Math.min(S.campaign.open, CAMPAIGN.length) - 1; }, 0, 29));
     const m = MODES[S.mode], both = !m.solo && !m.duel, own = S.mode === 'own', K = Object.keys, L = P.LEVELS, B = BATS[S.bat], G = GROUNDS[S.ground], sv = S.saved, n = sv?.innings;
     if (page === 'play') { // pick a game
-      const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 174, 134, 166, 70, k, k === group, () => { group = k; }, 0, 28)); btn(1096, 134, 300, 70, `Player: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 1, 31);
-      GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 218 + Math.floor(i / 3) * 177, 440, 166, k));
+      const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 149, 134, 142, 70, k, k === group, () => { group = k; if (k === 'Tarrant') fetchHim(); }, 0, 25)); btn(1096, 134, 300, 70, `Player: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 1, 31);
+      GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 218 + Math.floor(i / 3) * 177, 440, 166, k)); if (group === 'Tarrant') { btn(498, 218, 898, 166, S.him ? 'Every batter is Tarrant' : 'Make every batter Tarrant', S.him, () => { S.him = !S.him; save(); }, 0, 48); text(S.him ? 'On. In any match against the computer. Point here to turn it off.' : 'Off. Both sides, all the way down the order.', 947, 352, 27, S.him ? '#142353' : '#c9d4f4', 860, 700, 'center'); if (bossPic.complete && bossPic.naturalWidth) { g.save(); g.beginPath(); g.roundRect(44, 398, 340, 340, 24); g.clip(); g.fillStyle = '#ee3fa0'; g.fillRect(44, 398, 340, 340); g.drawImage(bossPic, 44, 398, 340, 340); g.restore(); } [ABOUT, 'He bowls every ball: fast, then spin, then very fast.', 'You have three wickets each. Get him out three times.', `Always a step harder than your own setting: ${P.LEVELS[bossLevel(S.level)].name}.`, S.boss ? `You have beaten him ${S.boss[0]} time${S.boss[0] === 1 ? '' : 's'}. He has won ${S.boss[1]}.` : 'Nobody has beaten him yet.'].forEach((l, i) => text(l, 420, 430 + i * 62, i ? 34 : 40, i === 4 ? '#ffc93c' : !i ? '#ff8fd0' : '#e4e9f2', 960, 600)); }
       [...K(L)].forEach((k, i, a) => btn(214 + i * 158, 752, 150, 54, L[k].name, S.level === k, () => { S.level = k; save(); }, 0, 28)); text('Difficulty', 44, 781, 31, '#ffc93c', 160, 800); text([B.name, G.name].join('  \u00b7  '), 1396, 781, 27, '#9fb0e2', 370, 600, 'right');
       const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], [sd.on ? 'Carry on Showdown' : 'Showdown', () => sd.show(), 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
     } else if (page === 'setup') { // and how to play it
@@ -528,9 +534,11 @@ function newMatch() {
   if (S.mode === 'tour') { page = 'tour'; toMenu(); return; } const o = { player: S.name }, q = S.goal;
   if (S.mode === 'own') Object.assign(o, { goal: q.runs, opt: { balls: q.overs ? q.overs * 6 : Infinity, wickets: q.wickets } }); if (S.mode === 'golden') o.opt = lengthOf(S.goldOvers, true);
   if (MODES[S.mode].duel) { const U = users().sort((a, b) => b.on - a.on).slice(0, S.mode === 'trio' ? 3 : 2); o.ids = U.map(u => u.id); if (U[1]) S.guest = null; if (U[2]) S.guest2 = null; /* they bat the way their own save says */ o.names = U.map(u => u.name); while (o.names.length < (S.mode === 'trio' ? 3 : 2)) { let n = o.names.length + 1; while (o.names.includes(`Player ${n}`)) n++; o.names.push(`Player ${n}`); } } // the people with saves on this headset play first
+  if (S.mode === 'boss') { launch(new Game('boss', bossLevel(S.level), 'all', 'both', o), S.ground); return; }
   launch(new Game(S.mode, S.level, S.pace, S.role, o), S.ground);
 }
-function launch(g, ground) { result = null; tracker.fresh(); game = g; g.ground = ground; wipeBat(); toCrease(); if (kept(g)) S[slot(g)] = null; toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
+const JUST_US = /tour|versus|team|career|boss|show|sixes/;
+function launch(g, ground) { result = null; g.him = !!S.him && !g.career && !g.f.duel && !g.f.trio && !g.names && !JUST_US.test(g.mode); tracker.fresh(); game = g; g.ground = ground; wipeBat(); toCrease(); if (kept(g)) S[slot(g)] = null; toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
 const playStage = i => { rung = i; const g = stage(i, S.level); launch(g, g.ground); };
 sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: id => { switchUser(id); page = 'showdown'; }, save, hand: h => { if (h) { Object.assign(S, h.hand ? h : { hand: h, ctrl: null, twoRef: null }); batFresh = false; save(); } return { hand: S.hand, ctrl: S.ctrl, twoRef: S.twoRef }; }, play: (lv, seed) => { const g = showGame(seed, lv); launch(g, g.ground); }, draw: () => { if (menuOpen() && !paused) drawMenu(); }, open: () => { page = 'showdown'; if (menuOpen()) drawMenu(); }, home: () => { page = 'play'; } });
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
@@ -538,8 +546,8 @@ function careerMatch() {
   const c = S.career, f = fixture(c, S.level); if (c.dropped) { const won = sitOut(c, f.foe, MODES[f.mode].name); save(); home(); page = 'career'; careerNote = `The side ${won ? 'won' : 'lost'} without you. You are back in for the next one.`; return; }
   careerNote = ''; launch(new Game(f.mode, f.level, S.pace, 'bat', { foe: f.foe, career: true, player: S.name || 'You', side: TIERS[c.tier], part: { pos: c.pos }, goals: c.goals }), f.ground); }
 const whoseBat = () => { const h = game?.hs, foe = match?.who === 'foe'; if (game?.f.trio) { guestBats(game.over ? 0 : game.seat, game.ids?.[game.seat]); return; } guestBats(!!game && !game.over && (h ? (foe && h[1] !== null ? h[1] : h[0]) > 0 : game.f.duel && foe), h ? undefined : game?.ids?.[1]); }; // hs: which people a tournament match is between
-function begin(screen) { match = game.innings; whoseBat(); drawScore(); keep(); if (screen) { result = screen; toMenu(); } else toGuard(); }
-function resume(from = S.saved) { wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
+function begin(screen) { match = game.innings; bossUp(); whoseBat(); drawScore(); keep(); if (screen) { result = screen; toMenu(); } else toGuard(); }
+function resume(from = S.saved) { wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
 function keep() { if (game && !net && kept(game)) S[slot(game)] = !game.over && match ? game.save() : null; save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
 function afterBall() {
   if (net) { netAfterBall(); return; }
@@ -563,6 +571,7 @@ function endInnings() {
   if (result.score !== undefined && !/nets|team|campaign|daily|own/.test(game.mode) && result.score > (S.bests[key] || 0)) { S.bests[key] = result.score; result.sub += ' New best!'; }
   if (result.score !== undefined && WB[game.mode]) { const k = `c-${key}`; if (result.score > (S.tops[k] || 0)) { S.tops[k] = result.score; save(); sendTops(); } } else if (game.mode === 'daily') setTimeout(sendTops);
   if (game.mode === 'daily') { const first = S.daily?.day !== game.dayNo; S.daily = dailyDone(S.daily, game.dayNo, result.score); save(); result.lines = first ? [`Your code: ${dailyCode(game.dayNo, result.score)}`, 'Give the code to a friend. They type it in on their Daily 12 page.', `${S.daily.streak} day${S.daily.streak === 1 ? '' : 's'} in a row. Come back tomorrow for 12 new balls.`] : [`That one was for fun. Your score today is ${S.daily.score}.`, `Your code: ${dailyCode(S.daily.day, S.daily.score)}`]; }
+  if (bossOn() && result.end) { S.boss ??= [0, 0]; S.boss[result.win ? 0 : 1]++; save(); if (result.win) { fireworks(); result.lines.push(`Beaten him ${S.boss[0]} time${S.boss[0] === 1 ? '' : 's'}.`); } else result.lines.push('He is having a puff about it. Go again?'); }
   if (game.mode === 'campaign') { stageResult(S.campaign, game, result); save(); }
   if (game.over && game.career) result.lines = [...careerResult(S.career, game), ...game.sum()];
   if (game.over && game.tour !== undefined) tourDone(); if (result.win) { fireworks(); sfx.cheer(1, 4); world.excite.value = 1; } if (result.end) speak(result.title, S.voice);
@@ -579,6 +588,7 @@ function waited(s) {
 }
 function toGuard() {
   if (match.done) { endInnings(); return; }
+  bossUp();
   if (game.part) { const s = playOn(); if (match.done) { if (s) arrival = { ...s, end: true }; endInnings(); return; } if (s) arrival = s; }
   if (state === 'done' && !net && match.atBreak) { timers = []; afterBall(); return; } // the over was finished: carry on from there
   timers = []; dress(); place(); welcome(); if (intro) drawScore(); world.setWear(game.wear); world.stumps.forEach(s => s.reset());

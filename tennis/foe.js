@@ -22,7 +22,7 @@ const TONE = { fielder1: 0xd8a488, fielder2: 0xb98362, fielder3: 0xcf9c82, field
 export class Hitter {
   constructor(squad, o) { // o: { kind, kit, racket, left, bare }, and for another sport { strokes, stick, len, hands, first }
     this.S = o.strokes || STROKE; this.len = o.len || HEAD; this.H = o.hands || HAND;
-    this.body = new Body(squad, o.kit, o.kind); const p = this.p = this.body.p; p.show(true); squad.players.push(p); p.role = 'tennis'; this.b = this.body.b; if (o.bare !== false) shorts(p.skin, TONE[o.kind] ?? 0xc8957a); if (o.cap === false) for (const m of p.meshes) if (m.userData.slot === 'Cap' || m.userData.slot === 'Gear') m.visible = false;
+    this.body = new Body(squad, o.kit, o.kind); const p = this.p = this.body.p; p.show(true); squad.players.push(p); p.role = 'tennis'; this.b = this.body.b; if (o.bare !== false && o.kind !== 'tarrant') shorts(p.skin, TONE[o.kind] ?? 0xc8957a); if (o.cap === false) for (const m of p.meshes) if (m.userData.slot === 'Cap' || m.userData.slot === 'Gear') m.visible = false;
     this.stick = new THREE.Group(); p.root.add(this.stick); o.stick ? this.stick.add(o.stick) : this.hold(o.racket); p.mirror(o.left); this.kind = o.first || 'fh'; this.t = 9; this.ball = new THREE.Vector3(); this.on = 1; this.end = o.end || -1;
   }
   hold(id) { this.stick.clear(); this.stick.add(racket(id)); this.stick.traverse(n => { if (n.isMesh) n.castShadow = this.p.meshes[0].castShadow && !n.material.transparent; }); }

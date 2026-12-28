@@ -30,6 +30,7 @@ export const MODES = {
   high: { name: 'High catches', blurb: 'Big hits drop out of the sky. Three drops and it is over.', solo: true, balls: Infinity, wickets: 3, hands: 'high' },
   own: { name: 'Set your target', blurb: 'You pick the score, the overs and the wickets. Then chase it.', solo: true, balls: 30, wickets: 5, chase: true, day: true },
   golden: { name: 'Golden wicket', blurb: 'One wicket each. Get out and your innings is over.', balls: 60, wickets: 1, rpb: 1.75, pw: 0.066, whole: true },
+  boss: { name: 'Beat Tarrant', blurb: 'The boss. Face three overs from him, then get him out three times.', balls: 18, wickets: 3, rpb: 1.7, pw: 0.08, whole: true, boss: true },
   tour: { name: 'Tournament', blurb: 'Make your own cup or league, on this headset or online.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08 },
   versus: { name: 'Friend match', blurb: 'You against a friend. Two overs and three wickets each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, hidden: true },
   show: { name: 'Showdown', blurb: 'One over. Most runs wins.', solo: true, balls: 6, hidden: true },
@@ -81,7 +82,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
   // ---- the scorecard: who has faced and bowled what ----
   deal(order, attack, me = -1) { // names in batting order, and the bowlers, who take an over each in turn
     this.order = order; this.field = attack; this.meAt = me; const b = attack.bowlers.map((n, i) => { const st = (attack.types || ATTACK)[i % 5]; return { n, st, k: STYLES[st].kind, b: 0, r: 0, w: 0 }; });
-    this.bats = []; this.on = [0, 1]; this.in(); this.in(); this.bowl = b; this.cur = 0; return this;
+    this.bats = []; this.on = [0, 1]; this.in(); this.in(); this.bowl = b; if (attack.turns) { b[0].turns = attack.turns; b[0].o = 0; } this.cur = 0; return this;
   }
   in() { this.bats.push({ n: this.order[this.bats.length % this.order.length], r: 0, b: 0, f: 0, s: 0, out: '', ...(this.bats.length === this.meAt ? { me: true } : {}) }); return this.bats.length - 1; }
   catcher(i) { const a = this.field.names, B = this.bowl[this.cur].n; i %= a.length; return i === 10 ? B : a[i] === B ? a[10] : a[i]; } // who is standing where: the tenth man out there is bowling
@@ -95,7 +96,7 @@ export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
       if (this.maxWickets === Infinity && this.who === 'you') s.outs = (s.outs || 0) + 1; // practice: the same batter carries on
       else { s.out = text; if (this.wickets < this.maxWickets) { this.on[0] = this.in(); if (s.p !== undefined) this.bats[this.on[0]].p = s.p; } }
     } else if (runs % 2) this.on.reverse();
-    if (this.balls % this.set === 0) { this.on.reverse(); this.cur = (this.cur + 1) % this.bowl.length; }
+    if (this.balls % this.set === 0) { this.on.reverse(); this.cur = (this.cur + 1) % this.bowl.length; if (B.turns) { B.o = (B.o + 1) % B.turns.length; B.st = B.turns[B.o]; B.k = STYLES[B.st].kind; } }
   }
   sim(x) { // one played-out ball
     if (this.balls % this.set === 0 && this.over.some(q => q !== 'Wd')) this.over = []; this.over.push(x < 0 ? 'W' : String(x));
@@ -123,11 +124,13 @@ export function simBall(r, pw) {
   return 0;
 }
 
+const BOSS = ['Tarrant', 'Angry Tarrant', 'Last-stand Tarrant', 'Tarrant', 'Tarrant', 'Tarrant', 'Tarrant', 'Tarrant', 'Tarrant', 'Tarrant', 'Tarrant'];
+export const bossLevel = l => ({ rookie: 'club', club: 'pro', pro: 'legend' }[l] || l); // always a step harder than you play
 export class Game {
   // pace: 'all', or 'key' (play some overs, simulate the rest). role: 'bat', 'bowl' or 'both'.
   constructor(mode, level, pace, role = 'bat', o = {}) {
     this.mode = mode; this.level = level; this.pace = pace; this.role = role; this.f = rules(mode, o.opt); this.card = []; this.round = 0; this.over = false; this.innings = null; this.ballsLeft = this.f.test ? 2700 : Infinity;
-    this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; Object.assign(this, o); // o.opt: a length of your own. o.names: who is playing, when it is not simply you. o.person: the other side is a real one
+    this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; if (this.f.boss) { this.foe = 'Tarrant'; this.person = true; this.youFirst = true; } Object.assign(this, o); // o.opt: a length of your own. o.names: who is playing, when it is not simply you. o.person: the other side is a real one
   }
   static load(d) { const g = Object.assign(Object.create(Game.prototype), d); g.f = rules(g.mode, g.opt); g.ballsLeft ??= Infinity; g.balls ??= Infinity; if (g.innings) { for (const k of ['maxBalls', 'maxWickets']) g.innings[k] ??= Infinity; g.innings = Object.assign(Object.create(Innings.prototype), g.innings); if (!g.innings.bats) g.deal(g.innings); } if (g.seats) { g.seats = g.seats.map(n => Object.assign(Object.create(Innings.prototype), n)); g.innings = g.seats[g.seat]; } return g; }
   save() { const { f, ...d } = this; return JSON.parse(JSON.stringify(d)); } // Infinity is stored as null
@@ -138,7 +141,8 @@ export class Game {
     if (who === 'foe') { const s = l(SQUAD[this.foe] ? this.foe : 'away'); if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l('you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
+    if (this.f.boss) return n.deal(n.who === 'foe' ? [...BOSS] : this.squad('you'), n.who === 'you' ? { names: SQUAD['Desert Foxes'].split(','), types: ['fast'], turns: ['fast', 'leg', 'express', 'swing', 'off'], bowlers: ['Tarrant'] } : { names: this.squad('you'), types: mixAttack(), bowlers: [this.player || 'You'] }); // one man against you: he bowls every over, and has three lives with the bat
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; if (this.him) for (let i = n.who === 'you' ? 1 : 0; i < s.length; i++) s[i] = 'Tarrant'; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return this.f.trio ? this.names[this.seat] : this.names ? this.names[who === 'you' ? 0 : 1] : who === 'you' ? this.me : this.foe; }
@@ -289,7 +293,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
       return { title: 'You are through!', sub: how, lines: [...lines, `Next: the ${['', 'semi-final', 'final'][this.round]} against ${this.foe}.`], go: 'Next match', restart: true, win: true };
     }
     this.over = true; this.res = res;
-    return { title: res === null ? 'Match drawn' : res === 0 ? 'Match tied' : this.names && res > 0 && !f.duel ? `${this.names[0]} wins!` : f.duel ? `${this.name(res > 0 ? 'you' : 'foe')} wins!` : f.cup ? (res > 0 ? 'World champions!' : 'Knocked out') : res > 0 ? 'You win!' : `${this.foe} win${this.person ? 's' : ''}`, sub: how, lines: [...lines, ...extra], win: res > 0 || (f.duel && res !== 0), end: true };
+    return { title: res === null ? 'Match drawn' : res === 0 ? 'Match tied' : this.names && res > 0 && !f.duel ? `${this.names[0]} wins!` : f.duel ? `${this.name(res > 0 ? 'you' : 'foe')} wins!` : f.cup ? (res > 0 ? 'World champions!' : 'Knocked out') : f.boss && res > 0 ? 'You beat Tarrant!' : res > 0 ? 'You win!' : `${this.foe} win${this.person ? 's' : ''}`, sub: how, lines: [...lines, ...extra], win: res > 0 || (f.duel && res !== 0), end: true };
   }
   // Level after a match: an over each decides it, with two wickets. Whoever batted second goes in first. Still level: another one.
   superOver() {

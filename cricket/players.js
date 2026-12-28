@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import * as Tarrant from './tarrant.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
 
-const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire'];
+const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat'], REGULARS = KINDS.slice(0, -2), HIS = /^tarrant/;
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
 const FACE = { fielder1: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
 const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
@@ -40,18 +41,19 @@ function skin(map) {
   return m;
 }
 
-export async function loadPeople(want = KINDS) { // want: only these, for a game that does not need them all
+export async function loadPeople(want = REGULARS) { // want: only these, for a game that does not need them all
   const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
   const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_normal')]); cut[n] = { mask, normal }; }));
-  await Promise.all(KINDS.filter(k => k !== 'batter' && (!FACE[k] || FACE[k] === k) && FOR.some(w => (FACE[w] || w) === k)).map(async n => {
+  await Promise.all(KINDS.filter(k => k !== 'batter' && !HIS.test(k) && (!FACE[k] || FACE[k] === k) && FOR.some(w => (HIS.test(w) ? 'fielder1' : FACE[w] || w) === k)).map(async n => {
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
+  if (FOR.some(k => HIS.test(k))) tex.tarrant = tex.tarrantbat = { ...Tarrant.paint(tex.fielder1), hair: await image('tarrant_hair', true) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))]
-    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); dressUp(g.scene, k, models[k].clips); }));
+  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file(({ tarrant: 'fielder1', tarrantbat: 'batter' }[k] || k) + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => k === 'tarrant' || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) Tarrant.shape(g.scene, tex.tarrant, k === 'tarrantbat' ? () => dressUp(g.scene, 'batter', models[k].clips, true) : null); else dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }
 
@@ -104,27 +106,36 @@ export class Squad {
 export class Player {
   constructor(squad, index, o) {
     this.squad = squad; this.index = index; this.kind = o.kind; this.role = o.role; this.home = { x: o.x, z: o.z }; this.pos = { x: o.x, z: o.z };
-    const src = squad.assets.models[o.kind]; this.root = clone(src.scene); squad.scene.add(this.root);
-    this.root.scale.setScalar(0.98 + (index * 7 % 5) * 0.012);
+    this.shadow = o.shadow !== false; this.make();
+    this.held = []; // joints posed by hand: put back before every new frame, or the turns pile up and the limb spins
+    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0; this.tilt = 0; this.eyes = { yaw: 0, pitch: 0, bend: 0 }; this.dive = null; this.coast = null; this.focus = null; this.queue = null;
+    this.rest = this.actions.bat ? 'bat' : 'idle'; this.setMode('idle'); this.now.time = index * 0.6;
+  }
+  // Somebody else in the same place, such as the boss.
+  become(kind) {
+    if (kind === this.kind || !this.squad.assets.models[kind]) return; const w = this.wears, tag = this.tag, flip = this.flip, off = this.hidden, m = this.mode, rest = this.rest; if (flip) this.mirror(false); this.mixer.stopAllAction(); this.root.removeFromParent(); this.skin.dispose(); this.paper.dispose(); this.kind = kind; this.skin = this.printed = this.now = null; this.held = []; this.dive = this.coast = null;
+    this.make(); this.kit(w); if (tag) this.print(...tag); this.rest = this.actions[rest] ? rest : this.actions.stance ? 'stance' : 'idle'; this.mode = ''; this.setMode('idle'); if (m && m !== 'bowl') this.setMode(m); if (flip) this.mirror(true); this.show(!off);
+  }
+  make() {
+    const squad = this.squad, index = this.index, src = squad.assets.models[this.kind]; this.rHand = this.lHand = null; this.root = clone(src.scene); squad.scene.add(this.root);
+    this.root.scale.setScalar(HIS.test(this.kind) ? Tarrant.TALL : 0.98 + (index * 7 % 5) * 0.012);
     this.joints = {}; this.meshes = []; this.root.traverse(n => {
-      if (n.isMesh) { n.userData.slot = n.material.name; n.frustumCulled = true; n.castShadow = o.shadow !== false; this.meshes.push(n); if (n.isSkinnedMesh) n.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2), n.boundingSphere = n.geometry.boundingSphere; }
+      if (n.isMesh) { n.userData.slot = n.material.name; n.frustumCulled = true; n.castShadow = this.shadow; this.meshes.push(n); if (n.isSkinnedMesh) n.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.2), n.boundingSphere = n.geometry.boundingSphere; }
       if (/R_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.rHand = n;
       if (/L_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.lHand = n;
       const j = /_(Spine|Spine2|Neck|Head)$/.exec(n.name.replace(/ /g, '_')); if (j) this.joints[j[1]] = { b: n, raw: n.quaternion.clone() };
     });
     this.mixer = new THREE.AnimationMixer(this.root); this.actions = {};
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
-    this.held = []; // joints posed by hand: put back before every new frame, or the turns pile up and the limb spins
-    this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0; this.tilt = 0; this.eyes = { yaw: 0, pitch: 0, bend: 0 }; this.dive = null; this.coast = null; this.focus = null; this.queue = null;
-    this.rest = this.actions.bat ? 'bat' : 'idle'; this.setMode('idle'); this.now.time = index * 0.6;
   }
   kit(k) {
+    if (this.kind === 'tarrantbat' || (HIS.test(this.kind) && this.role === 'bowler')) k = Tarrant.TARRANT; // the boss wears his own clothes
     if (!this.skin) { // a shirt of their own, for the name on the back
       const c = document.createElement('canvas'); c.width = 256; c.height = 512; this.paper = new THREE.CanvasTexture(c); Object.assign(this.paper, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
-      this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper);
+      this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) Tarrant.legs(this.skin, this.squad.assets.tex.tarrant.leg);
     }
     const u = this.skin.userData.u; u.uShirt.value.set(k.shirt); u.uPants.value.set(k.pants); u.uTrim.value.set(k.trim); this.wears = k;
-    for (const m of this.meshes) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);
+    for (const m of this.meshes) if (!m.userData.slot.startsWith('Own')) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);
   }
   print(name, number) { // surname and number across the back, sponsor on the front
     const ink = this.wears.ink, key = [name, number, ink, !!this.flip].join(), side = this.flip ? -1 : 1; this.tag = [name, number]; if (!ink || key === this.printed) return; this.printed = key;

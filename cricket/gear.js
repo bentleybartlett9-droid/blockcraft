@@ -182,11 +182,11 @@ function crouch(root, clip, bones, how) {
 }
 
 // Dress a model: kind is 'batter' or 'keeper'. The plain gear it came with goes, and this takes its place.
-export function dressUp(scene, kind, clips) {
+export function dressUp(scene, kind, clips, bare) { // bare: no helmet
   const M = {}, bones = {}; scene.traverse(n => { if (n.isMesh) M[slot(n)] = n; if (n.isBone) bones[named(n)] = n; }); const kit = M.Kit, w = new Patchwork(kit.skeleton.bones), old = ['Pad', 'Strap', 'Glove', 'Metal'];
   if (kind !== 'batter' && kind !== 'keeper') { if (!M.Cap) return; headwear(w, M, kind === 'fielder5' || kind === 'umpire'); if (M.Hair) { trim(M.Hair, () => 1.7); trim(M.Head, r => r > 0.118 ? 1.728 : 1.76); } w.mesh(kit, 'Gear'); M.Cap.removeFromParent(); return; }
   gloves(w, kit, M.Glove, kind === 'keeper'); pads(w);
-  const cap = new Patchwork(kit.skeleton.bones); helmet(w, cap); old.push('Cap', 'Hair'); cap.mesh(kit, 'Shell');
+  const cap = new Patchwork(kit.skeleton.bones); if (!bare) helmet(w, cap); old.push('Cap', 'Hair'); if (!bare) cap.mesh(kit, 'Shell');
   if (kind === 'batter') {
     armGuard(w);
     const [c0, c1] = [0.085, 13 * D]; for (const [k, f] of Object.entries({ stance: () => [c0, c1, 0.05], block: () => [c0, c1, 0.04], leave: () => [c0 * 0.7, c1 * 0.8, 0.03], drive: t => [mix(c0, 0.045, ease(t / 0.5)), mix(c1, 7 * D, ease(t / 0.5)), 0.03], pull: t => [mix(c0, 0.05, ease(t / 0.4)), mix(c1, 4 * D, ease(t / 0.4)), 0.03] })) if (clips[k]) crouch(scene, clips[k], bones, f);
