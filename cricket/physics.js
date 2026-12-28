@@ -125,7 +125,19 @@ export function mixAttack() {
   return [q[0], s[0], q[1], s[1], Math.random() < 0.5 ? q[2] : s[2]];
 }
 // off: +1 when the off side is +x (right-hander), -1 for a left-hander.
-export function chooseDelivery(kind, level, off, sixes = false, style = null) {
+// What each ball is called, for picking one in the nets.
+export const BALL_NAMES = { good: 'Stock ball', full: 'Full ball', out: 'Outswinger', in: 'Inswinger', yorker: 'Yorker', bouncer: 'Bouncer', slower: 'Slower ball', slowbounce: 'Slower bouncer', legcut: 'Leg cutter', offcut: 'Off cutter', reverse: 'Reverse swinger', across: 'Angled across', heavy: 'Heavy ball', wobble: 'Wobble seam', knuckle: 'Knuckle ball', wideyork: 'Wide yorker',
+  offbreak: 'Off break', legbreak: 'Leg break', googly: 'Googly', arm: 'Arm ball', finger: 'Finger spinner', under: 'Undercutter', topspin: 'Top spinner', flipper: 'Flipper', doosra: 'Doosra', carrom: 'Carrom ball', wrist: 'Wrist spinner', wrongun: "Wrong 'un", slider: 'Slider', loop: 'Looper', drifter: 'Drifter', skid: 'Skidder' };
+export const ballsOf = style => [...new Set(STYLES[style].balls)];
+export const PICK_LENGTH = { any: ['Any length', 0], yorker: ['Right at your feet', 1.9], full: ['Full', 3.6], good: ['Good length', 6], short: ['Short', 8], bouncer: ['Head high', 9.8] }, PICK_LINE = { any: ['Any line', 0], wide: ['Wide outside off', 0.5], off: ['Outside off', 0.22], mid: ['At the stumps', 0.02], leg: ['Down the leg side', -0.24] };
+export const pickSpeeds = kind => kind === 'spin' ? [0, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100] : [0, 70, 80, 90, 100, 110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160];
+// The nets where you pick the ball: that ball every time, give or take a little, the way a good bowler repeats one.
+export function pickedDelivery(q, level, off) {
+  const st = STYLES[q.by], d = chooseDelivery(st.kind, level, off, false, q.by, q.ball === 'mix' ? null : q.ball), len = PICK_LENGTH[q.length], at = PICK_LINE[q.line], j = (a = 1) => (Math.random() - 0.5) * a;
+  if (len?.[1]) { d.length = len[1] + j(0.7) * Math.min(1, len[1] / 4); if (/^(Good length|Full ball)$/.test(d.name)) d.name = { yorker: 'Yorker', full: 'Full ball', good: 'Good length', short: 'Short ball', bouncer: 'Bouncer' }[q.length]; }
+  if (q.kmh) { d.speed = Math.max(14.5, (q.kmh + j(3)) / 3.6); } if (at && q.line !== 'any') d.line = off * (at[1] + j(0.1)) - (d.kind === 'spin' ? d.turn * 0.035 : 0); d.picked = true; return d;
+}
+export function chooseDelivery(kind, level, off, sixes = false, style = null, only = null) {
   const L = LEVELS[level];
   if (kind === 'mix') kind = Math.random() < 0.6 ? 'pace' : 'spin';
   const own = !sixes && STYLES[style]?.kind === kind ? STYLES[style] : null;
@@ -134,7 +146,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     d = { name: 'Slot ball', speed: rnd(23, 27), length: rnd(3.5, 5.5), line: off * rnd(-0.02, 0.18), swing: 0, turn: 0 };
     kind = 'pace';
   } else if (kind === 'pace') {
-    let type = pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']); if (type === 'slowbounce' && L.pace < 0.7) type = 'slower';
+    let type = only || pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']); if (type === 'slowbounce' && L.pace < 0.7 && !only) type = 'slower';
     d = { name: 'Good length', speed: rnd(35, 39), length: rnd(5.5, 7.5), line: off * rnd(-0.05, 0.3), swing: off * rnd(-2.2, 2.8), turn: rnd(-0.4, 0.4) };
     if (type === 'full') Object.assign(d, { name: 'Full ball', length: rnd(3, 4.5) });
     if (type === 'out') Object.assign(d, { name: 'Outswinger', swing: off * rnd(6.8, 8.6), length: rnd(4, 6), line: off * rnd(0.05, 0.4) });
@@ -152,7 +164,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     if (type === 'knuckle') Object.assign(d, { name: 'Knuckle ball', speed: rnd(26, 29), length: rnd(3.5, 5.5), dip: 1.6, swing: pick([-1, 1]) * rnd(1.6, 3.8) });
     if (type === 'wideyork') Object.assign(d, { name: 'Wide yorker', length: rnd(1.8, 2.4), line: off * rnd(0.42, 0.62) });
   } else {
-    const type = pick(own?.balls || ['offbreak', 'offbreak', 'finger', 'finger', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper', 'arm']);
+    const type = only || pick(own?.balls || ['offbreak', 'offbreak', 'finger', 'finger', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper', 'arm']);
     d = { name: 'Off break', speed: rnd(22, 25), length: rnd(3.5, 5.5), line: off * rnd(-0.08, 0.22), swing: 0, turn: -off * rnd(1.9, 3.3) };
     if (type === 'legbreak') Object.assign(d, { name: 'Leg break', turn: off * rnd(2.1, 3.7), line: off * rnd(0, 0.35) });
     if (type === 'googly') Object.assign(d, { name: 'Googly', turn: -off * rnd(1.9, 3.2) });

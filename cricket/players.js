@@ -13,6 +13,7 @@ const LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', 'squat', 'cheer', '
 // Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
 const GAIT = { run: 3.47 / 0.62, jog: 2.36 / 0.76, walk: 1.485 / 1.1 };
 const WAITS = new Set(['ready', 'idle', 'squat', 'stance', 'cheer', 'sad']), DIVE = 1.47, UP = 0.34; // how far over a dive goes, and how long he is in the air
+const around = a => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
 const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
 // Shirt, trousers and trim are tinted through a mask, so one texture serves every team.
@@ -148,13 +149,16 @@ export class Player {
   }
   runTo(x, z, speed, then = 'idle', quick = false) { // quick: hardly slows down at the end, for turning straight round
     // Get up to speed and slow down like a person, but still arrive exactly when asked.
-    const d = Math.hypot(x - this.pos.x, z - this.pos.z), T = d / Math.max(0.1, speed), v0 = Math.min(this.vel, speed * 1.2), a = Math.min(quick ? 0.35 : 0.5, T * 0.35), b = then === 'catch' || then === 'dive' ? 0 : quick ? 0.12 : Math.min(0.5, T * 0.3);
-    this.trip = { x0: this.pos.x, z0: this.pos.z, d, T, v0, a, b, v: Math.max(0.05, (d - v0 * a / 2) / Math.max(0.05, T - a / 2 - b / 2)), t: 0 };
-    this.target = { x, z, then }; this.focus = this.dive = this.coast = this.queue = null; this.speed = speed; this.mode = 'run'; this.modeT = 0; this.stride(this.trip.v);
+    const dx = x - this.pos.x, dz = z - this.pos.z, d = Math.hypot(dx, dz), T = d / Math.max(0.1, speed), v0 = Math.min(this.vel, speed * 1.2), way = Math.atan2(dx, dz), off = Math.abs(around(way - this.heading));
+    const back = then !== 'catch' && then !== 'dive' && !quick && d < 5 && speed < 2.4 && off > 2.1 && !!(this.focus || this.face || this.saw); // a few steps back to his place, still watching the game
+    const w = v0 > 0.8 || back || off < 0.7 ? 0 : Math.min(0.2, T * 0.14) * off / Math.PI, t = T - w, a = Math.min(quick ? 0.35 : 0.5, t * 0.35), b = then === 'catch' || then === 'dive' ? 0 : quick ? 0.12 : Math.min(0.5, t * 0.3); // w: turns on the spot before he sets off
+    const go = v0 > 1.2 && off > 0.5 ? Math.min(d * 0.7, 5, v0 * 0.9) * Math.min(1, off) : 0, h = this.heading; // already running: he swings round in a curve instead of snapping on to the new line
+    this.trip = { x0: this.pos.x, z0: this.pos.z, d, T, w, v0, a, b, v: Math.max(0.05, (d - v0 * a / 2) / Math.max(0.05, t - a / 2 - b / 2)), t: 0, cx: go * Math.sin(h), cz: go * Math.cos(h), way, back };
+    this.target = { x, z, then }; if (!back) this.focus = null; this.dive = this.coast = this.queue = null; this.speed = speed; this.mode = 'run'; this.modeT = 0; this.gaitT = 9; if (!w) this.stride(Math.max(v0, Math.min(this.trip.v, 2.4)));
   }
   stride(v) { // the gait for this speed, carrying on from the same foot
-    const g = v > 4.4 ? 'run' : v > 1.9 ? 'jog' : 'walk', was = this.now, k = was && was !== this.actions[g] && GAIT[was.getClip().name] ? was.time / was.getClip().duration : null;
-    this.play(g, 0.22, 1); if (k !== null && this.now !== was) this.now.time = k * this.now.getClip().duration;
+    const at = this.now?.getClip().name, up = at === 'run' ? 3.6 : 4.4, mid = at === 'jog' || at === 'run' ? 1.5 : 1.9, g = v > up ? 'run' : v > mid ? 'jog' : 'walk', was = this.now; if (was === this.actions[g] || (this.gaitT || 0) < 0.2) return;
+    const k = was && GAIT[at] ? was.time / was.getClip().duration : null; this.gaitT = 0; this.play(g, 0.24, 1); if (k !== null) this.now.time = k * this.now.getClip().duration;
   }
   bowl(t, style) { // t: seconds from release, negative before it
     if (this.mode !== 'bowl') { this.mode = 'bowl'; this.play(style.clip, 0.12, 0); this.dive = this.coast = null; } this.bt = t; this.style = style; this.target = null;
@@ -174,12 +178,13 @@ export class Player {
     for (const k in this.actions) if (this.actions[k] !== this.now) this.actions[k].stop(); this.now.stopFading().setEffectiveWeight(1);
   }
   update(dt, time, ball) {
-    this.modeT += dt; let turn = null, pitch = 0, lift = 0; const v0 = this.vel;
+    this.modeT += dt; let turn = null, pitch = 0, lift = 0, quickTurn = 9; const v0 = this.vel; this.saw = ball || this.saw;
+    if (this.hop > 0) { this.hop -= dt; const u = 1 - this.hop / 0.3; if (u > 0 && u < 1 && !this.target && !this.dive) lift = 0.075 * Math.sin(Math.PI * u); } // a little jump on to his toes as the ball is let go
     if (this.mode === 'bowl') {
       const q = this.bowlPos(this.bt, this.style); this.pos.x = q.x; this.pos.z = q.z; this.heading = 0; const c = this.now.getClip().duration;
       this.now.paused = false; this.now.enabled = true; this.now.setEffectiveTimeScale(0); this.now.time = Math.min(c - 0.001, Math.max(0, this.bt + this.style.time));
     } else if (this.target) {
-      const q = this.trip, dx = this.target.x - q.x0, dz = this.target.z - q.z0; q.t += dt;
+      const q = this.trip, dx = this.target.x - q.x0, dz = this.target.z - q.z0; q.t += dt; this.gaitT += dt;
       if (this.target.then === 'dive' && q.T - q.t < UP) { // take off, arms out in front
         if (!this.dive) { this.dive = { x: dx / q.d, z: dz / q.d, v: q.v }; this.play('high', 0.14, 0.5); this.now.time = 0.14; }
         const u = Math.min(1, 1 - (q.T - q.t) / UP); pitch = DIVE * u * (2 - u); lift = 0.1 * u + 0.5 * u * (1 - u);
@@ -189,9 +194,10 @@ export class Player {
         if (then === 'dive') { this.mode = 'dive'; this.modeT = 0; this.now.timeScale = 0; this.squad.turf?.(this.pos.x + this.dive.x * 1.2, this.pos.z + this.dive.z * 1.2, 26, this.dive.x * 3, this.dive.z * 3); }
         else { if (then === 'catch' && this.role === 'field' && q.v > 2.5) { this.coast = { x: dx / q.d * q.v, z: dz / q.d * q.v }; this.squad.turf?.(this.pos.x, this.pos.z, 9, dx / q.d * 2, dz / q.d * 2); } this.setMode(then, ball); }
       } else {
-        const t = q.t, e = q.T - q.b, s = t < q.a ? q.v0 * t + (q.v - q.v0) * t * t / (2 * q.a) : t < e ? (q.v0 + q.v) * q.a / 2 + q.v * (t - q.a) : q.d - q.v * (q.T - t) ** 2 / (2 * q.b);
-        this.vel = t < q.a ? q.v0 + (q.v - q.v0) * t / q.a : t < e ? q.v : q.v * (q.T - t) / q.b; const k = Math.min(1, Math.max(0, s / q.d)); this.pos.x = q.x0 + dx * k; this.pos.z = q.z0 + dz * k;
-        const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.y)); if (!this.target.slide) turn = Math.atan2(dx, dz);
+        const t = Math.max(0, q.t - q.w), e = q.T - q.w - q.b, s = t < q.a ? q.v0 * t + (q.v - q.v0) * t * t / (2 * q.a) : t < e ? (q.v0 + q.v) * q.a / 2 + q.v * (t - q.a) : q.d - q.v * (q.T - q.w - t) ** 2 / (2 * q.b);
+        this.vel = t < q.a ? q.v0 + (q.v - q.v0) * t / q.a : t < e ? q.v : q.v * (q.T - q.w - t) / q.b; const k = Math.min(1, Math.max(0, s / q.d)), c = k * (1 - k) * (1 - k), px = this.pos.x, pz = this.pos.z; this.pos.x = q.x0 + dx * k + q.cx * c; this.pos.z = q.z0 + dz * k + q.cz * c;
+        if (q.t >= q.w) this.stride(this.vel); const g = GAIT[this.now.getClip().name]; if (g) this.now.setEffectiveTimeScale(Math.max(0.3, this.vel / g / this.root.scale.y) * (q.back ? -1 : 1));
+        if (q.back) { const f = this.focus || this.face || this.saw; turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z); } else if (!this.target.slide) { const mx = this.pos.x - px, mz = this.pos.z - pz; turn = q.cx || q.cz ? Math.hypot(mx, mz) > 1e-4 ? Math.atan2(mx, mz) : this.heading : q.way; if (q.t < q.w + 0.15) quickTurn = 15; }
       }
     } else if (this.dive) { // along the grass on his front, then back up on to his feet
       const d = this.dive, t = this.modeT, u = smooth((t - 0.5) / 0.6), v = t < 0.5 ? d.v * 0.55 * Math.exp(-t / 0.16) : 1.5 * Math.sin(Math.PI * Math.min(1, (t - 0.5) / 0.6));
@@ -205,7 +211,7 @@ export class Player {
       if (this.mode === 'throw' && this.modeT > 0.95) this.setMode('idle');
     }
     const was = this.heading;
-    if (turn !== null) { let d = (turn - this.heading) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.heading += d * Math.min(1, dt * 9); }
+    if (turn !== null) { let d = (turn - this.heading) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; this.heading += d * Math.min(1, dt * quickTurn); }
     if (dt > 0) { // lean into a turn, forward to get going and back to stop
       const bank = Math.max(-0.22, Math.min(0.22, -(this.heading - was) / dt * this.vel * 0.035)), acc = this.coast ? -14 : (this.vel - v0) / dt, up = this.mode === 'bowl' || this.dive ? 0 : Math.max(-0.2, Math.min(0.2, acc * 0.018)) + Math.max(0, this.vel - 3) * 0.012;
       this.lean += (bank - this.lean) * Math.min(1, dt * 8); this.tilt += (up - this.tilt) * Math.min(1, dt * 9); if (this.mode === 'bowl') this.tilt = 0;

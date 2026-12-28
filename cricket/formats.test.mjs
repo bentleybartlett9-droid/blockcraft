@@ -8,7 +8,7 @@ for (const mode of Object.keys(MODES)) for (const role of MODES[mode].solo || MO
       let n = g.innings, b = 0; assert(g.solo || g.plays(n.who)); assert(g.bowling === (n.who === 'foe' && mode !== 'duel'));
       while (!n.done && b++ < 4000) {
         const x = simBall(MODES[mode].rpb ?? 1.2, MODES[mode].pw ?? 0.05); n.add(Math.random() < 0.03 ? { wide: true } : x < 0 ? { wicket: true } : { runs: x }); faced++;
-        if (/nets/.test(mode) && b > 30) n.done = true;
+        if (/nets|pick/.test(mode) && b > 30) n.done = true;
         if (b === 10 && k % 3 === 0) { const r = g.rain(); assert(r === null || !/NaN|undefined|Infinity/.test(r), r); }
         const j = g.jump(); if (j) g.skip(j);
         if (b === 7) { g = Game.load(JSON.parse(JSON.stringify(g.save()))); n = g.innings; } // save and resume mid-innings
