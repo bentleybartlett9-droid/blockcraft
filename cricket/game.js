@@ -105,7 +105,7 @@ const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defens
 const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
-const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim() }); // for two hundred, at any ground
+const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim(), bat: () => S.bat === 'saturday' && bat.visible && !bowling() ? bat : null, sniff: T => { sfx.sniff(T); for (let i = 0; i < T * 8; i++) setTimeout(() => buzz(0.22, 50), i * 125); } }); // for two hundred, at any ground
 function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); bagTime.stop(); if (id === 'orroroo') dogs.ready(); }
 function crew() { const men = yard().men; fielders.forEach((f, i) => { if (f.role === 'field') { const on = !men || men.includes(i); if (!!f.hidden === on) f.show(on); } }); sfx.size(yard().r ? 0.2 : 1); for (const f of fielders) { const q = P.radius(f.pos), m = P.FIELD.r - 3; if (q > m) { f.pos.x *= m / q; f.pos.z = P.FIELD.cz + (f.pos.z - P.FIELD.cz) * m / q; } } } // only five turn up in the backyard
 for (let i = 0; i < 9; i++) fielders.push(squad.add({ kind: `fielder${i % 6 + 1}`, role: 'field', x: 0, z: -30, kit: K.foe }));
@@ -570,7 +570,7 @@ function begin(screen) { match = game.innings; bossUp(); whoseBat(); drawScore()
 function resume(from = S.saved) { wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
 function keep() { if (game && !net && kept(game)) S[slot(game)] = !game.over && match ? game.save() : null; save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
 // Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
-function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${RUNS[n].length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+function letOn() { if (!romp) return; if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${RUNS[n].length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
@@ -578,7 +578,7 @@ function afterBall() {
   if (!match.done && match.who === 'you' && !milestone.said) { // fifties and hundreds
     const m = milestone; m.said = true; if (m.at) { fireworks(); sfx.cheer(1, 3); world.excite.value = 1; show(`${m.at} up!`, `${m.n}, from ${m.b} balls`, '#ffc93c', 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(m.at === 50 ? 3.4 : 4, afterBall); return; }
   }
-  if (romp) { const long = romp === 200 ? 9.5 : 7.5; letOn(); after(long, afterBall); return; }
+  if (romp) { const two = romp === 200; letOn(); const long = !two ? 7.5 : bagTime.line ? 12 : 9.5; after(long, afterBall); return; }
   if (match.done || (match.atBreak && game.foeDeclares())) { endInnings(); return; }
   if (S.weather === 'rain' && match.atBreak && Math.random() < 0.3) { const lost = game.rain(); if (lost) { drawScore(); show('Rain stops play', lost, '#8fd0ff', 3.4); tell(['rain'], { rank: 2 }); after(3.2, () => { if (match.done) endInnings(); else { keep(); nextBall(); } }); return; } }
   const j = simNext ? 1 : game.jump(); simNext = false; if (j) simulateOver(j); else { keep(); nextBall(); }
@@ -1416,7 +1416,7 @@ function onAir(dt) {
   if (menuing) { const a = time * 0.05; tv.aim('ground', real, shotP.set(Math.sin(a) * 50, 15, Math.cos(a) * 50), shotL.set(0, 2, -8), 46); }
   else if (['play', 'field', 'done'].includes(state) && hitInfo && (state === 'play' ? T > 0.25 : ball.visible && T < (result ? 9 : 2.2))) { // after the ball, from high up behind where it was hit
     const c = hitInfo, f = Math.hypot(c.v.x, c.v.z) || 1, x = c.v.x / f, z = c.v.z / f; shotP.set(c.p.x - x * 26 - z * 6, 11, c.p.z - z * 26 + x * 6); shotL.copy(ball.position); shotL.y = Math.max(0.6, shotL.y * 0.8); tv.aim('ball' + hitAt, real, shotP, shotL, clamp(2 * Math.atan(6.5 / shotP.distanceTo(ball.position)) * 180 / Math.PI, 15, 46)); }
-  else if (bagTime.on && state !== 'ball' && state !== 'runup' && (bagTime.t < 10 || state === 'done')) { const d = bagTime.at; tv.aim('bag', real, shotP.set(d.x * 0.7 + 4, 1.9, d.z + 6), shotL.set(d.x, 1.25, d.z), 24); }
+  else if (bagTime.on && state !== 'ball' && state !== 'runup' && (bagTime.t < 10 || state === 'done')) { const d = bagTime.at; if (bagTime.close) tv.aim('line', real, shotP.set(d.x - 2.1, 1.45, d.z - 0.5), shotL.set(d.x, 0.95, d.z + 0.35), 34); else tv.aim('bag', real, shotP.set(d.x * 0.7 + 4, 1.9, d.z + 6), shotL.set(d.x, 1.25, d.z), 24); }
   else if (dogs.on && dogs.lead && state !== 'ball' && state !== 'runup' && (dogs.t < 8 || state === 'done')) { const d = dogs.lead; tv.aim('dogs', real, shotP.set(d.x * 0.6 + 9, 2.6, d.z + 11), shotL.set(d.x, 0.35, d.z), 20); }
   else if ((state === 'ready' || state === 'aim' || state === 'done' || state === 'wait' || state === 'guard') && !(bw && state === 'aim' && T > 2.5)) tv.aim('man', real, shotP.set(man.x + s * 2.3, 1.55, man.z - 6.4), man, 23); // a close look at the batter
   else tv.aim('arm', real, shotP.set(s * 0.9, 8.4, -52), shotL.set(0, 1.2, -4.2), 11.5);

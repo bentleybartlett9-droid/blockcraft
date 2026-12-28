@@ -321,6 +321,14 @@ function handle() { // the grip, from the shoulders to a rolled rubber end
 function collar() { return new THREE.CylinderGeometry(0.0188, 0.0204, 0.013, 20, 1, true).translate(0, -0.1095, 0); } // tape where the grip stops
 
 // ---------- where the ball has hit ----------
+// A line of white powder down the middle of the bag bat, for bag time. at(u): a point along it. left(u): how much has gone.
+export function stripe(b = BATS.saturday) {
+  const A = 0.4, Z = 0.74, N = 46, W = 6, mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, W, N), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8a8d90, side: THREE.DoubleSide })), P = mesh.geometry.attributes.position, z = (x, t, k) => { const s = shape(b, t); return k > 0 ? faceZ(s, x) : backZ(s, x); }, y = t => TOP - t * LEN * b.len; mesh.renderOrder = 3; mesh.frustumCulled = false; let was = '';
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, N), new THREE.MeshBasicMaterial({ color: 0x2c343e, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })); under.renderOrder = 2; under.frustumCulled = false; mesh.add(under);
+  mesh.userData = { at: (u, k, o) => { const t = A + (Z - A) * u; return o.set(0, y(t), z(0, t, k) + 0.012 * k); }, left(u, k) { const key = u.toFixed(3) + k; if (key === was) return; was = key; const S = under.geometry.attributes.position;
+    for (let j = 0; j <= N; j++) { const v = Math.max(j / N, u), t = A + (Z - A) * v, end = Math.sqrt(Math.max(0, Math.min(1, (v - u) * 22, (1 - v) * 22 + 0.02))), w = (0.0068 + 0.0016 * lumps(3, v * 40, 1)) * end; for (let i = 0; i <= W; i++) { const q = i / W * 2 - 1, x = q * w + 0.0012 * Math.sin(v * 31); P.setXYZ(j * (W + 1) + i, x, y(t), z(x, t, k) + k * (0.0012 + 0.0046 * end * (1 - q * q) * (0.7 + 0.6 * lumps(x * 500, v * 90, 2)))); } for (let i = 0; i < 3; i++) { const x = (i - 1) * (w + 0.0035 * end); S.setXYZ(j * 3 + i, x, y(t), z(x, t, k) + k * 0.0009); } }
+    P.needsUpdate = S.needsUpdate = true; mesh.geometry.computeVertexNormals(); } }; return mesh;
+}
 export const MARKS = 24;
 function smudge() { // a ball's print: a soft disc, darker round the rim, with the stitches of the seam across it
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 6, 64, 64, 62); q.addColorStop(0, 'rgba(255,255,255,.62)'); q.addColorStop(0.62, 'rgba(255,255,255,.85)'); q.addColorStop(0.8, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128);
