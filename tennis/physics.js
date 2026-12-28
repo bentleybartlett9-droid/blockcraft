@@ -46,8 +46,9 @@ export function isIn(x, z, end, box = 'court') {
 export function margin(x, z, end, box = 'court') { const e = R * 0.9, d = Math.abs(z), side = SIDE + e - Math.abs(x), long = (box === 'court' ? HALF : SERVICE) + e - d; return Math.min(side, long, box === 'court' ? 9 : x * boxSide(end, box) + e); }
 export const boxSide = (end, box) => (box === 'deuce' ? 1 : -1) * end; // the sign of x inside that service box, in the half `end`
 // The speed to hit a ball with so that it lands on a spot. T: how long it should take. spin: rad/s forward, or backward if it is negative.
-export function solve(from, to, T, spin = 0, s) {
-  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, w = [spin * dz / d, 0, -spin * dx / d]; let vx = dx / T, vz = dz / T, vy = (R - from.y) / T + G * T / 2, b;
+// side: rad/s round and round, which bends it through the air.
+export function solve(from, to, T, spin = 0, s, side = 0) {
+  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz) || 1, w = [spin * dz / d, side, -spin * dx / d]; let vx = dx / T, vz = dz / T, vy = (R - from.y) / T + G * T / 2, b;
   for (let i = 0; i < 9; i++) {
     b = ball([from.x, from.y, from.z], [vx, vy, vz], w); let t = 0; while (t < 5) { const y0 = b.y, x0 = b.x, z0 = b.z, sp = Math.hypot(b.vx, b.vy, b.vz); // the same flight without a net
       b.vx += (-DRAG * sp * b.vx + LIFT * (b.wy * b.vz - b.wz * b.vy)) * DT; b.vy += (-G - DRAG * sp * b.vy + LIFT * (b.wz * b.vx - b.wx * b.vz)) * DT; b.vz += (-DRAG * sp * b.vz + LIFT * (b.wx * b.vy - b.wy * b.vx)) * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; t += DT;
@@ -57,13 +58,15 @@ export function solve(from, to, T, spin = 0, s) {
   return ball([from.x, from.y, from.z], [vx, vy, vz], w);
 }
 // The quickest way there that still clears the net by `over`.
-export function shot(from, to, T, spin, s, over = 0.18) { let b; for (let i = 0; i < 16; i++) { b = solve(from, to, T, spin, s); const f = future(b, s, 4); if (!f.net && (f.clear === null || f.clear > over)) break; T *= 1.07; } return b; }
+export function shot(from, to, T, spin, s, over = 0.18, side = 0) { let b; for (let i = 0; i < 16; i++) { b = solve(from, to, T, spin, s, side); const f = future(b, s, 4); if (!f.net && (f.clear === null || f.clear > over)) break; T *= 1.07; } return b; }
 
 // ---------- the racket ----------
 export const LEVELS = { // help: how much a serve is steered into the box. tip, turn: how far off, in radians, the strings can be up or down, or sideways, and a shot still go in. soft: the gentlest hit that still carries, in m/s
   // head: how much bigger the strings are than a real racket's. top: the most pace in m/s. feet: how fast you are carried to the ball
   easy: { name: 'Easy', help: 0.9, tip: 0.23, turn: 0.25, soft: 6, head: 1.6, top: 26, feet: 8.4 }, club: { name: 'Club', help: 0.82, tip: 0.145, turn: 0.16, soft: 8, head: 1.35, top: 32, feet: 7.2 }, pro: { name: 'Pro', help: 0.7, tip: 0.105, turn: 0.115, soft: 9.5, head: 1.16, top: 40, feet: 6.5 }, legend: { name: 'Legend', help: 0.5, tip: 0.072, turn: 0.08, soft: 10.5, head: 1, top: 52, feet: 6 },
 };
+// How fast the ball you throw up comes down, next to a real one. Slower gives you time to line it up.
+export const FALL = { easy: 0.5, club: 0.62, pro: 0.8, legend: 0.94 };
 // How far under the top of the net a ball gets there.
 function under(b0) { const b = copy(b0); for (let t = 0; t < 3; t += DT) { const z = b.z, sp = Math.hypot(b.vx, b.vy, b.vz); b.vy += (-G - DRAG * sp * b.vy) * DT; b.vz -= DRAG * sp * b.vz * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; if ((z > 0) !== (b.z > 0)) return netAt(b.x) - b.y; if (b.y < -3) return 1.6; } return 1; }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -73,16 +76,17 @@ export function strike(b, rv, n, o, s, off = 0) {
   const help = (LEVELS[o.level] || LEVELS.club).help, rim = off > 1; if (o.side && o.across) { const k = o.across * (rim ? 0.55 : 0.26) * (1.1 - help); n = n.map((v, i) => v + o.side[i] * k); const l = len(n); n = n.map(v => v / l); } off = Math.min(1, off);
   const bv = [b.vx, b.vy, b.vz], rel = [bv[0] - rv[0], bv[1] - rv[1], bv[2] - rv[2]]; let d = dot(rel, n); if (d > 0) { n = n.map(v => -v); d = -d; }
   const e = rim ? 0.3 : 0.74 - 0.34 * off * off, grab = (1 - help) * R, sp = [(b.wy * n[2] - b.wz * n[1]) * -grab, (b.wz * n[0] - b.wx * n[2]) * -grab, (b.wx * n[1] - b.wy * n[0]) * -grab], v = bv.map((q, i) => q - (1 + e) * d * n[i]), t = rel.map((q, i) => q - d * n[i]), L = LEVELS[o.level] || LEVELS.club; for (let i = 0; i < 3; i++) v[i] -= (t[i] + sp[i]) * 0.22; // the strings grip a spinning ball, so topspin climbs off them and slice dives
-  if (!o.serve) { const q = dot(bv, n); for (let i = 0; i < 3; i++) v[i] -= (bv[i] - q * n[i]) * 0.5; } // in a rally it goes where you swing, more than where it was already going: a falling ball does not drag a smash into the net
+  { const q = dot(bv, n); for (let i = 0; i < 3; i++) v[i] -= (bv[i] - q * n[i]) * 0.5; } // it goes where you swing, more than where it was already going: a falling ball does not drag a smash into the net
   const speed = len(v), flat = Math.hypot(v[0], v[2]) || 1, rub = -t[1]; let spin = Math.max(-260, Math.min(330, rub * 34)); // strings going up the back of the ball: topspin
   const raw = ball([b.x, b.y, b.z], v, [spin * v[2] / flat, 0, -spin * v[0] / flat]); if (speed < 0.5) return raw;
   const back = v[2] > -0.25 * flat, dir = back ? Math.sign(v[0] || 1) * 0.6 : v[0] / -v[2]; if (!o.serve) return played(b, v, spin, off, rim, back, L, s, raw);
   // A serve: the same direction and about the same pace, with the landing spot pulled towards the box. The harder the level, the more it lands where you really hit it.
-  const k = (0.16 + 0.8 * L.help) * (rim ? 0.45 : 1 - 0.3 * off * off); if (back && k < 0.7) return raw;
+  const aid = L.help + (1 - L.help) * 0.42, k = (0.16 + 0.8 * aid) * (rim ? 0.45 : 1 - 0.3 * off * off); if (back) { raw.why = 'Strings facing the wrong way'; if (k < 0.7) return raw; }
   const f = future(raw, s, 4), land = f.net || back || !f.first ? null : f.first, pace = Math.max(13, Math.min(L.top * 1.25, speed)), hard = Math.min(1, (pace - 10) / 22);
-  const deep = 4.5 + 1.3 * hard, real = land ? Math.max(-27, Math.min(3, land.z)) : f.net ? 2.6 + 6 * Math.max(0, under(raw)) : -13, z = real + (-deep - real) * k; if (z > -1.2) return raw; // into the net, fair and square
+  const deep = 4.5 + 1.3 * hard, real = land ? Math.max(-27, Math.min(3, land.z)) : f.net ? 2.6 + 6 * Math.max(0, under(raw)) : -13, z = real + (-deep - real) * k, why = rim ? 'Off the frame' : f.net ? (speed < 14 ? 'Swing faster' : 'Strings tipped down too far') : real < -SERVICE ? 'Strings tipped back too far' : ''; if (z > -1.2) { raw.why = why || 'Swing faster'; return raw; } // into the net, fair and square
   const q = boxSide(-1, o.serve), lo = q > 0 ? 0.3 : 0.35 - SIDE, hi = q > 0 ? SIDE - 0.35 : -0.3, x0 = b.x + dir * (b.z - z), x1 = Math.min(hi, Math.max(lo, x0)), x = x1 + Math.max(-4, Math.min(4, x0 - x1)) * (1 - k) * 0.75;
-  spin = Math.max(-150, Math.min(300, spin + 90 * k)); const dist = Math.hypot(x - b.x, z - b.z); return shot({ x: b.x, y: Math.max(0.15, b.y), z: b.z }, { x, z }, Math.max(0.28, dist / pace * 1.04), spin, s, 0.08);
+  const side = Math.max(-240, Math.min(240, -t[0] * 30)); spin = Math.max(-150, Math.min(300, spin + 90 * k)); // brush across the back of the ball and it bends in the air
+  const dist = Math.hypot(x - b.x, z - b.z), r = shot({ x: b.x, y: Math.max(0.15, b.y), z: b.z }, { x, z }, Math.max(0.28, dist / pace * 1.04), spin, s, 0.08, side); r.why = -z > SERVICE ? why || 'Hit too long' : x * q < 0.3 ? 'Aimed at the wrong box' : Math.abs(x) > SIDE - 0.35 ? 'Aimed too wide' : ''; r.kind = Math.abs(side) > 110 && Math.abs(side) > spin * 0.7 ? 'Slice' : spin > 190 ? 'Kick' : ''; return r;
 }
 // A shot in a rally. Work out what you were trying to play, a drive or a lob, then see how far off the strings were. Close enough and it goes there, only a bit
 // shorter or deeper. Further off, and the rest of the mistake stays in it: long, wide or into the net. why: what went wrong, in a few words.
