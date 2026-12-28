@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "keys": { "$p": {
+      ".write": "$p.matches(/^[a-z0-9]{16}$/) && newData.exists() && (!data.exists() || (data.child('k').val() === newData.child('k').val() && data.child('t').val() < now - 1000))",
+      ".validate": "newData.hasChildren(['k', 't'])",
+      "k": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{32}$/)" },
+      "t": { ".validate": "newData.val() === now" },
+      "$x": { ".validate": false }
+    } },
+    "best": { "$b": {
+      ".indexOn": "s",
+      ".read": "query.orderByChild === 's' && query.limitToLast <= 100",
+      "$p": {
+        ".read": true,
+        ".write": "$b.matches(/^[a-z0-9-]{2,30}$/) && newData.parent().parent().parent().child('keys').child($p).child('t').val() === now && (!newData.exists() || !data.exists() || newData.child('s').val() >= data.child('s').val())",
+        ".validate": "newData.hasChildren(['n', 's', 't'])",
+        "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16 && !newData.val().matches(/[<>&]/)" },
+        "s": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000 && newData.val() % 1 === 0" },
+        "t": { ".validate": "newData.val() === now" },
+        "$x": { ".validate": false }
+      }
+    } },
+    "days": { "$d": {
+      ".indexOn": "s",
+      ".read": "query.orderByChild === 's' && query.limitToLast <= 100",
+      "$p": {
+        ".read": true,
+        ".write": "newData.parent().parent().parent().child('keys').child($p).child('t').val() === now && (!newData.exists() || !data.exists())",
+        ".validate": "newData.hasChildren(['n', 's', 't', 'd'])",
+        "n": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 16 && !newData.val().matches(/[<>&]/)" },
+        "s": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 72 && newData.val() % 1 === 0" },
+        "d": { ".validate": "newData.isNumber() && '' + newData.val() === $d && newData.val() > now / 86400000 - 2 && newData.val() < now / 86400000 + 1" },
+        "t": { ".validate": "newData.val() === now" },
+        "$x": { ".validate": false }
+      }
+    } }
+  }
+}
