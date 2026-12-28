@@ -72,6 +72,9 @@ export const sfx = {
     if (kind.glass) sfx.clink(q); if (kind.bong) { if (!kind.glass) tone(330, 170, 0.09, v * 0.6, 'triangle', 0, 0.2); if (!kind.glass) burst(1900, 1.2, 0.03, v * 0.5); for (let i = 0; i < 9; i++) { const f = 150 + Math.random() * 170; tone(f, f * 1.9, 0.05 + Math.random() * 0.03, v * (0.34 - i * 0.022), 'sine', 0.07 + i * 0.05 + Math.random() * 0.02, 0.1); } } if (kind.bag) { for (let i = 0; i < 16; i++) burst(3200 + Math.random() * 5200, 1.6, 0.012 + Math.random() * 0.02, v * 0.3 * Math.random(), 'bandpass', Math.random() * 0.2); burst(300, 0.6, 0.11, v * 0.7, 'lowpass'); } // glass rings, a plastic bottle bonks and its water bubbles, a bag crinkles
     bus = master;
   },
+  // Ball on strings: a hollow pop, higher and cleaner from the middle. Baseball: a crack of wood, or the thump of a glove.
+  strings(v, q = 1) { if (!ctx) return; const k = Math.min(1, 0.35 + v / 38); bus = middle; tone(330 + q * 130, 150, 0.075, k * 0.9, 'sine', 0, 0.35); tone(780 + q * 260, 520, 0.05, k * 0.3, 'triangle', 0, 0.3); burst(1500, 0.8, 0.022, k * 0.9, 'bandpass', 0, 0.35); burst(4200, 1, 0.009, k * 0.5, 'highpass'); if (q < 0.45) burst(520, 0.7, 0.06, k * 0.6); bus = master; },
+  netcord() { burst(420, 0.8, 0.1, 0.4); tone(190, 120, 0.12, 0.2); },
   clink(q) { const f = 1900 + Math.random() * 250; [[1, 1, 0.34], [1.52, 0.55, 0.22], [2.63, 0.4, 0.16], [3.9, 0.2, 0.09]].forEach(([k, v, d]) => tone(f * k, f * k * 0.995, d * (0.6 + q * 0.6), v * 0.16, 'sine', 0.004, 0.5)); }, // glass
   tap() { if (play('tap', 0.16, 0.7, 0, 1800)) return; tone(160, 90, 0.05, 0.12); },
   bounce() { if (play('bounce', 0.5)) return; tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },

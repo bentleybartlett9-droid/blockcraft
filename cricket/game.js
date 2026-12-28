@@ -24,6 +24,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp
 // ---------- settings ----------
 const fresh = () => ({ mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {} }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
+const SPORTS = [['bowling', 'Ten-pin bowling'], ['tennis', 'Tennis']];
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 function openSave() { // the save of whoever is playing now
   for (const k of Object.keys(S)) delete S[k]; Object.assign(S, fresh(), loadSave()); for (const k of ['angle', 'twist', 'turn', 'grip', 'hold']) delete S[k]; if (!S.straight) { S.straight = true; S.twoRef = null; S.lean = 0; } // angles saved by older versions
@@ -271,7 +272,7 @@ function drawMenu() {
       const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 262, 134, 252, 70, k, k === group, () => { group = k; }, 0, 33)); btn(1096, 134, 300, 70, `Player: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 1, 31);
       GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 220 + Math.floor(i / 3) * 184, 440, 172, k));
       const bits = [L[S.level].name, B.name, G.name]; text(bits.join('  \u00b7  '), 44, 790, 28, '#9fb0e2', 900, 600);
-      const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Go bowling', () => { location.href = '../bowling/'; }, 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
+      const row = [...(sv ? [[`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
     } else if (page === 'setup') { // and how to play it
       const [tag, col] = BADGE[S.mode], W = 440, at = [...Array(9)].map((_, i) => [44 + (i % 3) * 454, 262 + Math.floor(i / 3) * 172, W]); let i = 0; const next = (...a) => cycle(...at[i++], ...a), set = k => v => { S[k] = v; };
       plate(44, 138, 150, 92, col, col, 14); text(tag, 119, 186, 40, '#fff', 138, 900, 'center'); text(m.name, 216, 164, 46, '#fff', 1100, 900); text(m.blurb, 216, 212, 28, '#c9d4f4', 1150);
@@ -291,6 +292,7 @@ function drawMenu() {
       btn(44, 816, 440, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); btn(498, 816, 898, 100, S.mode === 'tour' ? 'Tournament' : 'Play', 0, newMatch, 1, 58);
     } else if (page === 'campaign') campaignPage(g, text, btn, plate, wrap);
     else if (page === 'daily') dailyPage(text, btn);
+    else if (page === 'sports') { text('Other sports', 44, 210, 56); SPORTS.forEach(([k, n], i) => { btn(44, 260 + i * 176, MW - 88, 150, n, 0, () => { save(); location.href = `../${k}/`; }, 0, 60); }); btn(44, 816, 400, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); }
     else if (page === 'world') worldPage(g, text, btn);
     else if (page === 'realbat') realPage(text, btn);
     else if (page === 'career') {

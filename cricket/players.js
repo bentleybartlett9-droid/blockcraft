@@ -39,16 +39,17 @@ function skin(map) {
   return m;
 }
 
-export async function loadPeople() {
+export async function loadPeople(want = KINDS) { // want: only these, for a game that does not need them all
+  const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
   const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_normal')]); cut[n] = { mask, normal }; }));
-  await Promise.all(KINDS.filter(k => k !== 'batter' && (!FACE[k] || FACE[k] === k)).map(async n => {
+  await Promise.all(KINDS.filter(k => k !== 'batter' && (!FACE[k] || FACE[k] === k) && FOR.some(w => (FACE[w] || w) === k)).map(async n => {
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
-  tex.batter = { ...tex.fielder1, head: await image('batter_head', true) };
+  if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(KINDS.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file(k + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => GAIT[a.name] || g.animations.some(b => b.name === a.name))]
     .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }

@@ -11,7 +11,7 @@ canvas{display:block}#view{touch-action:none;position:fixed;inset:0}
 #start h1{font-size:clamp(40px,9vw,84px);margin:0;font-style:italic;font-weight:900;letter-spacing:-.02em;color:#f5dfbb;text-shadow:.05em .05em 0 #f2542d}
 #start p{margin:0;max-width:32em;line-height:1.5}
 button{font:700 21px system-ui;padding:16px 32px;border:0;border-radius:10px;background:#f0a202;color:#11243a;cursor:pointer;text-decoration:none}
-#start button.alt{background:#0e9594;color:#fff}#sport{display:flex;gap:6px;padding:6px;border-radius:14px;background:#1d4668}#sport a{font:700 20px system-ui;padding:12px 28px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#f0a202;color:#11243a}
+#start button.alt{background:#0e9594;color:#fff}#sport{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:14px;background:#1d4668}#sport a{font:700 20px system-ui;padding:12px 22px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#f0a202;color:#11243a}
 #start button:disabled{opacity:.45;cursor:default}
 #start input{font:600 18px system-ui;padding:10px 14px;margin-left:8px;border:0;border-radius:8px;width:10em}
 [hidden]{display:none!important}
@@ -37,7 +37,7 @@ button{font:700 21px system-ui;padding:16px 32px;border:0;border-radius:10px;bac
   <label id="spin"><span>Hook left</span><input type="range" min="-1" max="1" step="0.05" value="0" aria-label="Spin"><span>Hook right</span></label>
 </div>
 <div id="start">
-  <nav id="sport" aria-label="Pick a sport"><a href="../cricket/">Cricket</a><a href="./" aria-current="page">Bowling</a></nav>
+  <nav id="sport" aria-label="Pick a sport"><a href="../cricket/">Cricket</a><a href="./" aria-current="page">Bowling</a><a href="../tennis/">Tennis</a></nav>
   <h1>Head Pin VR</h1>
   <p id="msg">Opening the lanes…</p>
   <label>Who is playing? <input id="name" maxlength="12" autocomplete="off" placeholder="On the scoreboard"></label>

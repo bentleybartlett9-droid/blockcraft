@@ -1,0 +1,20 @@
+// Rackets. The handle is at the origin, the head points along -Z, and the strings face along X.
+import * as THREE from 'three';
+import { tex } from '../sports/kit.js';
+export const HEAD = 0.47, LONG = 0.172, WIDE_ = 0.132; // from the hand to the middle of the strings, and the half sizes of the head
+export const RACKETS = {
+  storm: { name: 'Storm', frame: 0x1f5fe0, trim: 0xffffff, grip: '#15181d', strings: '#f4f6f8' }, blaze: { name: 'Blaze', frame: 0xe2341d, trim: 0xffc93c, grip: '#f2efe8', strings: '#fff3a0' },
+  wood: { name: 'Old wood', frame: 0xb97a3a, trim: 0x5b2f12, grip: '#5a3219', strings: '#f0e3c4', matt: true }, night: { name: 'Midnight', frame: 0x15171c, trim: 0xb06cff, grip: '#26282e', strings: '#c49bff' },
+  gold: { name: 'Champion', frame: 0xd9a520, trim: 0xfff0b8, grip: '#ffffff', strings: '#fff7dc' }, pan: { name: 'Frying pan', frame: 0x1c1d20, trim: 0x3a3c42, grip: '#1b1c1f', pan: true },
+};
+const strings = {}; const stringMap = c => strings[c] ??= tex(256, 330, (g, W, H) => { g.clearRect(0, 0, W, H); g.strokeStyle = c; g.lineWidth = 2.6; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo((i + 0.5) * W / 17, 0); g.lineTo((i + 0.5) * W / 17, H); g.stroke(); } for (let i = 0; i <= 19; i++) { g.beginPath(); g.moveTo(0, (i + 0.5) * H / 20); g.lineTo(W, (i + 0.5) * H / 20); g.stroke(); } });
+const gripMap = c => tex(64, 256, (g, W, H) => { g.fillStyle = c; g.fillRect(0, 0, W, H); for (let i = -2; i < 14; i++) { g.strokeStyle = 'rgba(0,0,0,.34)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, i * 22 + 20); g.lineTo(W, i * 22); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, i * 22 + 24); g.lineTo(W, i * 22 + 4); g.stroke(); } });
+export function racket(id = 'storm') {
+  const R = RACKETS[id] || RACKETS.storm, G = new THREE.Group(), mat = c => R.matt ? new THREE.MeshLambertMaterial({ color: c }) : new THREE.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x555555 }), add = (g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = true; G.add(q); return q; };
+  const grip = add(new THREE.CylinderGeometry(0.0165, 0.0175, 0.21, 8).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: gripMap(R.grip) })); grip.position.z = -0.045; const butt = add(new THREE.CylinderGeometry(0.021, 0.0195, 0.022, 8).rotateX(-Math.PI / 2), mat(R.trim)); butt.position.z = 0.065;
+  if (R.pan) { const h = add(new THREE.BoxGeometry(0.014, 0.026, 0.2), mat(R.frame)); h.position.z = -0.235; const d = add(new THREE.CylinderGeometry(0.165, 0.14, 0.012, 36).rotateZ(Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x24262a, shininess: 50, specular: 0x666666 })); d.position.z = -HEAD; const rim = add(new THREE.CylinderGeometry(0.17, 0.142, 0.045, 36, 1, true).rotateZ(Math.PI / 2), mat(R.trim)); rim.material.side = THREE.DoubleSide; rim.position.set(0.018, 0, -HEAD); return G; }
+  class Oval extends THREE.Curve { getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2; return o.set(0, Math.cos(a) * WIDE_, -HEAD - Math.sin(a) * LONG); } } const hoop = add(new THREE.TubeGeometry(new Oval(), 44, 0.0105, 8, true), mat(R.frame)); hoop.geometry.scale(1.15, 1, 1);
+  const thr = s => new THREE.CatmullRomCurve3([[0, s * 0.008, -0.13], [0, s * 0.022, -0.2], [0, s * 0.058, -0.27], [0, s * 0.098, -0.355]].map(p => new THREE.Vector3(...p))); for (const s of [1, -1]) add(new THREE.TubeGeometry(thr(s), 14, 0.0095, 8), mat(R.frame)); const bridge = add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.07, -0.303], [0, 0, -0.29], [0, -0.07, -0.303]].map(p => new THREE.Vector3(...p))), 10, 0.0085, 8), mat(R.trim)); void bridge;
+  const st = new THREE.Mesh(new THREE.CircleGeometry(1, 32).scale(WIDE_, LONG, 1).rotateY(Math.PI / 2).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ map: stringMap(R.strings), transparent: true, side: THREE.DoubleSide, depthWrite: false })); st.position.z = -HEAD; st.renderOrder = 4; G.add(st);
+  const damp = add(new THREE.SphereGeometry(0.009, 8, 6), mat(R.trim)); damp.position.z = -HEAD + LONG - 0.02; return G;
+}

@@ -14,8 +14,8 @@ canvas{display:block}
 #start button.alt{background:#2c3d78;color:#fff}
 #start button:disabled{opacity:.5;cursor:default}
 #start input{font:600 18px system-ui;padding:10px 14px;margin-left:8px;border:0;border-radius:8px;width:11em}
-#sport{display:flex;gap:6px;padding:6px;border-radius:14px;background:#1b2a5c}#sport a{font:700 20px system-ui;padding:12px 28px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#ffc93c;color:#14204a}
-#start.headset #sport a{font-size:30px;padding:22px 48px}
+#sport{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:14px;background:#1b2a5c}#sport a{font:700 20px system-ui;padding:12px 22px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#ffc93c;color:#14204a}
+#start.headset #sport a{font-size:28px;padding:20px 38px}
 #start #talk{font-size:18px;padding:12px 24px;background:transparent;border:2px solid #5b70b8}#start #talk[aria-pressed=true]{background:#1f8f5f;border-color:#1f8f5f}#start.headset #talk{font-size:28px;padding:20px 44px}#talknote{font-size:16px;min-height:1.5em}
 #who{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;max-width:46em}#who p{flex-basis:100%}#whose{font-weight:700;color:#fff}#own{font-size:15px}#chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}#start #chips button,#start #add{font-size:19px;padding:12px 22px;background:#2c3d78;color:#fff}#start #chips button[aria-pressed=true]{background:#ffc93c;color:#14204a}#start #chips .new{background:transparent;border:2px dashed #8fa3dc}#start #add{background:#1f8f5f}#start.headset #chips button,#start.headset #add{font-size:30px;padding:22px 40px}#start.headset #name{font-size:28px;padding:18px}#who [hidden]{display:none}
 #start[hidden],#start button[hidden]{display:none}
@@ -35,7 +35,7 @@ canvas{display:block}
 </head>
 <body>
 <div id="start">
-  <nav id="sport" aria-label="Pick a sport"><a href="./" aria-current="page">Cricket</a><a href="../bowling/">Bowling</a></nav>
+  <nav id="sport" aria-label="Pick a sport"><a href="./" aria-current="page">Cricket</a><a href="../bowling/">Bowling</a><a href="../tennis/">Tennis</a></nav>
   <h1>Middle Stump VR</h1>
   <p id="msg">Loading the stadium…</p>
   <div id="who"><p id="whose">Who is playing?</p><div id="chips"></div><label id="named">Your name <input id="name" maxlength="16" autocomplete="off" placeholder="On the scoreboard"></label><button id="add" hidden>Save</button><p id="own" hidden>Everyone has their own saves, career, settings and best scores.</p></div>
