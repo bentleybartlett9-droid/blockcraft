@@ -113,6 +113,7 @@ export class Player {
     });
     this.mixer = new THREE.AnimationMixer(this.root); this.actions = {};
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
+    this.held = []; // joints posed by hand: put back before every new frame, or the turns pile up and the limb spins
     this.kit(o.kit); this.heading = 0; this.target = null; this.speed = 5; this.face = null; this.mode = ''; this.lag = index * 0.013; this.vel = 0; this.lean = 0; this.tilt = 0; this.eyes = { yaw: 0, pitch: 0, bend: 0 }; this.dive = null; this.coast = null; this.focus = null; this.queue = null;
     this.rest = this.actions.bat ? 'bat' : 'idle'; this.setMode('idle'); this.now.time = index * 0.6;
   }
@@ -212,9 +213,9 @@ export class Player {
     this.root.position.set(this.pos.x, lift, this.pos.z); this.root.rotation.order = 'YXZ'; this.root.rotation.set(this.tilt + pitch, this.heading, this.lean);
     // Men out in the deep, standing about, only need a few updates a second.
     this.lag += dt; const far = Math.hypot(this.pos.x, this.pos.z) > 24, every = far && (this.mode === 'idle' || this.mode === 'ready') ? 0.07 : 0;
-    for (const k in this.joints) this.joints[k].b.quaternion.copy(this.joints[k].raw);
-    if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; for (const k in this.joints) this.joints[k].raw.copy(this.joints[k].b.quaternion); }
-    this.watch(dt, this.focus && { x: this.focus.x, y: 1.6, z: this.focus.z } || ball);
+    for (const k in this.joints) this.joints[k].b.quaternion.copy(this.joints[k].raw); for (const h of this.held) h.b.quaternion.copy(h.raw);
+    if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; for (const k in this.joints) this.joints[k].raw.copy(this.joints[k].b.quaternion); for (const h of this.held) h.raw.copy(h.b.quaternion); }
+    this.watch(dt, this.gaze || this.focus && { x: this.focus.x, y: 1.6, z: this.focus.z } || ball);
   }
   // Eyes on the ball: the chest, neck and head share the turn. Runners bend forward at the waist as well.
   watch(dt, at) {

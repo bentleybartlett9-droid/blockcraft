@@ -21,13 +21,14 @@ export class Body {
   }
   model(n, out) { out.identity(); for (; n && n !== this.p.root; n = n.parent) out.premultiply(n.quaternion); return out; } // how a bone is turned, seen from the body
   spot(n, out) { n.updateWorldMatrix(true, false); return out.setFromMatrixPosition(M2.multiplyMatrices(this.inv, n.matrixWorld)); }
-  turn(n, r) { this.model(n.parent, qc); n.quaternion.premultiply(qc).premultiply(r).premultiply(qc.invert()); } // r: a turn as the body sees it
+  keep(n) { const p = this.p, seen = this.seen ??= new Set(); if (seen.has(n)) return; seen.add(n); if (p?.held && !Object.values(p.joints || {}).some(j => j.b === n)) p.held.push({ b: n, raw: n.quaternion.clone() }); }
+  turn(n, r) { this.keep(n); this.model(n.parent, qc); n.quaternion.premultiply(qc).premultiply(r).premultiply(qc.invert()); } // r: a turn as the body sees it
   arm(s, to, tq) { // shoulder and elbow bend so that the hand arrives
     const U = this.b[s + '_UpperArm'], F = this.b[s + '_Forearm'], H = this.b[s + '_Hand'], a = this.spot(U, new THREE.Vector3()), e = this.spot(F, new THREE.Vector3()), w = this.spot(H, new THREE.Vector3()), l1 = e.distanceTo(a), l2 = w.distanceTo(e), dir = to.clone().sub(a), d = clamp(dir.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.004); dir.normalize();
     const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), pole = e.clone().sub(a).normalize().multiplyScalar(0.5).add(C.set(s === 'L' ? 0.25 : -0.45, -0.8, 0)); pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const elbow = a.clone().addScaledVector(dir, x).addScaledVector(pole, h), hand = a.clone().addScaledVector(dir, d);
     this.turn(U, qa.setFromUnitVectors(A.copy(e).sub(a).normalize(), B.copy(elbow).sub(a).normalize())); const e2 = this.spot(F, new THREE.Vector3()), w2 = this.spot(H, new THREE.Vector3());
-    this.turn(F, qa.setFromUnitVectors(A.copy(w2).sub(e2).normalize(), B.copy(hand).sub(e2).normalize())); if (tq) { this.model(F, qc); H.quaternion.copy(qc.invert().multiply(tq)); }
+    this.turn(F, qa.setFromUnitVectors(A.copy(w2).sub(e2).normalize(), B.copy(hand).sub(e2).normalize())); if (tq) { this.keep(H); this.model(F, qc); H.quaternion.copy(qc.invert().multiply(tq)); }
   }
   reachFor(head, hand, yaw) { // a bowler: only where the head and the ball in the hand are is known
     const R = this.p.root; for (const k in this.rest) this.b[k].quaternion.copy(this.rest[k]); R.rotation.set(0, yaw, 0); R.position.set(head.x, 0, head.z); R.updateMatrixWorld(true); this.inv = (this.inv || new THREE.Matrix4()).copy(R.matrixWorld).invert(); this.arm('R', hand.clone().applyMatrix4(this.inv), null); R.updateMatrixWorld(true);
