@@ -4,10 +4,10 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math
 // run: metres a second. think: seconds before they move. miss: how often a comfortable shot goes wrong. pace: how hard they hit. nasty: how far from you they aim. serve: how fast.
 export const FOES = [
   { id: 'ollie', name: 'Ollie Tran', level: 'easy', run: 4.1, think: 0.42, miss: 0.1, pace: [12.5, 16.5], nasty: 0.28, serve: [17, 22], first: 0.78, drop: 0, about: 'Friendly, but gets more back now.' },
-  { id: 'marcus', name: 'Marcus Webb', level: 'club', run: 4.9, think: 0.33, miss: 0.075, pace: [15, 20], nasty: 0.52, serve: [27, 34], first: 0.72, drop: 0.03, about: 'Club champion. Moves you side to side.' },
-  { id: 'nico', name: 'Nico Duarte', level: 'pro', run: 5.7, think: 0.25, miss: 0.066, pace: [18.5, 25], nasty: 0.68, serve: [33, 43], first: 0.68, drop: 0.09, about: 'Big forehand and sneaky drop shots.' },
-  { id: 'boris', name: 'Boris Stone', level: 'pro', run: 7, think: 0.18, miss: 0.03, pace: [16, 20.5], nasty: 0.4, serve: [32, 40], first: 0.85, drop: 0.02, about: 'The Wall. Gets everything back.' },
-  { id: 'viktor', name: 'Viktor Hale', level: 'legend', run: 7.4, think: 0.15, miss: 0.024, pace: [24.5, 34], nasty: 0.97, serve: [48, 60], first: 0.68, drop: 0.08, about: 'World number one.' },
+  { id: 'marcus', name: 'Marcus Webb', level: 'club', run: 4.9, think: 0.33, miss: 0.1, pace: [15, 20], nasty: 0.52, serve: [27, 34], first: 0.72, drop: 0.03, about: 'Club champion. Moves you side to side.' },
+  { id: 'nico', name: 'Nico Duarte', level: 'pro', run: 5.7, think: 0.25, miss: 0.088, pace: [18.5, 25], nasty: 0.68, serve: [33, 43], first: 0.68, drop: 0.09, about: 'Big forehand and sneaky drop shots.' },
+  { id: 'boris', name: 'Boris Stone', level: 'pro', run: 7, think: 0.18, miss: 0.052, pace: [16, 20.5], nasty: 0.4, serve: [32, 40], first: 0.85, drop: 0.02, about: 'The Wall. Gets everything back.' },
+  { id: 'viktor', name: 'Viktor Hale', level: 'legend', run: 7.4, think: 0.15, miss: 0.04, pace: [24.5, 34], nasty: 0.97, serve: [48, 60], first: 0.68, drop: 0.08, about: 'World number one.' },
 ];
 // Every time round the opponents, King of the court makes them all quicker and surer.
 export const harder = (f, n) => n ? { ...f, run: f.run * (1 + 0.07 * n), think: f.think * 0.85 ** n, miss: f.miss * 0.75 ** n, pace: f.pace.map(v => Math.min(40, v * (1 + 0.06 * n))), serve: f.serve.map(v => Math.min(62, v * (1 + 0.05 * n))), nasty: Math.min(1, f.nasty + 0.1 * n) } : f;
@@ -24,9 +24,9 @@ export function meet(f, end, at, o) {
   }
   return best;
 }
-// How they hit it back. m: from meet(). you: where the other one is. Returns the ball, and whether it was meant to go wrong.
+// How they hit it back. A short ball that sits up gets hit harder and further away from you. m: from meet(). you: where the other one is. Returns the ball, and whether it was meant to go wrong.
 export function reply(m, you, foe, s, end = -1, stay = false) {
-  const strain = clamp(m.need / 6, 0, 1) * 0.6 + clamp(m.late * 4 + 0.3, 0, 1) * 0.5, wrong = Math.random() < foe.miss * (0.6 + strain * 2.4), far = you.x > 0 ? -1 : 1, brave = foe.nasty * (1 - strain * 0.5); let pace = rnd(...foe.pace) * (1 - strain * 0.25), lob = Math.abs(you.z) < 5 && Math.random() < 0.45, drop = !stay && !lob && strain < 0.45 && Math.abs(you.z) > 10.5 && Math.random() < (foe.drop || 0);
+  const strain = clamp(m.need / 6, 0, 1) * 0.6 + clamp(m.late * 4 + 0.3, 0, 1) * 0.5, wrong = Math.random() < foe.miss * (0.6 + strain * 2.4), far = you.x > 0 ? -1 : 1, brave = Math.min(1, foe.nasty * (1 - strain * 0.5) + (m.short && !stay && strain < 0.5 ? 0.12 + foe.nasty * 0.2 : 0)); const pounce = m.short && !stay && strain < 0.5 ? 0.35 + foe.nasty * 0.65 : 0; let pace = rnd(...foe.pace) * (1 - strain * 0.25) * (1 + 0.16 * pounce), lob = Math.abs(you.z) < 5 && Math.random() < 0.45, drop = !stay && !lob && strain < 0.45 && Math.abs(you.z) > 10.5 && Math.random() < (foe.drop || 0);
   let x = stay ? you.x + (Math.random() < 0.6 ? 0.7 : -0.65) + rnd(-0.25, 0.25) * (1 + foe.nasty) : you.x * (1 - brave) + far * rnd(0.5, SIDE - 0.5) * brave + rnd(-0.9, 0.9) * (1 - brave * 0.4); if (!stay && Math.random() < 0.28) x = you.x - far * rnd(0, 1.4); x = clamp(x, -SIDE + 0.45, SIDE - 0.45);
   let z = -end * (lob ? rnd(8.6, 10.6) : rnd(6.6, 7.6) + brave * 2.8 * Math.random() + (foe.pace[0] > 18 ? 0.8 : 0)); if (stay) z = -end * rnd(7, 8.6); if (drop) { z = -end * rnd(2.3, 3.6); x = clamp(far * rnd(0.6, 3.4), -3.6, 3.6); }
   const how = Math.random(); if (wrong) { if (how < 0.4) z = -end * rnd(12.3, 13.6); else if (how < 0.72) x = Math.sign(x || 1) * rnd(4.35, 5.2); }
