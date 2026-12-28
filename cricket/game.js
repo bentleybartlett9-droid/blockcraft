@@ -105,7 +105,7 @@ const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defens
 const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
-const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { box.hush(0.1); sfx.yell(w ? 'bagwho' : 'bagtime', vol); }, load: () => assets.models.tarrant || fetchHim() }); // for two hundred, at any ground
+const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim() }); // for two hundred, at any ground
 function toGround(id) { world.setGround(id); crew(); romp = 0; dogs.stop(); bagTime.stop(); if (id === 'orroroo') dogs.ready(); }
 function crew() { const men = yard().men; fielders.forEach((f, i) => { if (f.role === 'field') { const on = !men || men.includes(i); if (!!f.hidden === on) f.show(on); } }); sfx.size(yard().r ? 0.2 : 1); for (const f of fielders) { const q = P.radius(f.pos), m = P.FIELD.r - 3; if (q > m) { f.pos.x *= m / q; f.pos.z = P.FIELD.cz + (f.pos.z - P.FIELD.cz) * m / q; } } } // only five turn up in the backyard
 for (let i = 0; i < 9; i++) fielders.push(squad.add({ kind: `fielder${i % 6 + 1}`, role: 'field', x: 0, z: -30, kit: K.foe }));

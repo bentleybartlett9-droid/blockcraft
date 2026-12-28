@@ -96,7 +96,7 @@ export const sfx = {
   },
   size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
   duck(on) { if (pal !== on) { pal = on; settle(); } }, // the crowd drops back while your friend is talking
-  yell(n, vol) { if (!ctx || !rec[n]) return; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; g.gain.value = vol * 1.1; w.gain.value = 0.5; s.connect(g).connect(master); g.connect(w).connect(hall); s.start(); }, // somebody on the field, with the ring of the ground behind it
+  yell(n, vol) { if (!ctx || !rec[n]) return false; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; g.gain.value = vol * 1.1; w.gain.value = 0.5; s.connect(g).connect(master); g.connect(w).connect(hall); s.start(); return true; }, // somebody on the field, with the ring of the ground behind it
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   bark(k = 1, vol = 0.5) { return play('bark', vol * 0.6, k, 0.5); }, // k: how high. A small dog yaps higher
