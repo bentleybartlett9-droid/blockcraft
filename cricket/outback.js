@@ -83,7 +83,8 @@ function bush() {
 // ---------- building, lighting and shadows ----------
 const LIT = `uniform vec3 sun,eye0;uniform float uSun,uDay,dull;
   vec3 air(vec3 c,vec3 p){float h=1.-exp(-max(length(p.xz)-120.,0.)/1050.);return mix(c,mix(vec3(.012,.013,.022),mix(vec3(.42,.45,.50)*dull,vec3(.44,.58,.78),uSun),uDay),h);}`;
-export function kit({ row, group, keep, renderer, sun, time }) {
+// base: stands the whole place somewhere else, with everything still where it belongs (tennis is played on the courts beside the oval).
+export function kit({ row, group, keep, renderer, sun, time, base = null }) {
   const SUN = sun.clone().normalize(), mesh = () => ({ p: [], n: [], c: [], k: [], h: [] }), built = mesh(), land = mesh(), leaves = { p: [], t: [], c: [] }, cast = { p: [], t: [] }, col = new THREE.Color(), v = new THREE.Vector3(), M0 = new THREE.Matrix4();
   // Add a shape. Its surface pattern is laid on in metres from whichever side each face looks.
   const emit = (B, geo, M, color, mat = 'paint', k = 1, uvs) => {
@@ -107,7 +108,7 @@ export function kit({ row, group, keep, renderer, sun, time }) {
     band(radii, step, y, mat, tone) { K.sheet(360 / step, radii.length - 1, (i, j) => { const a = i * step * RAD, r = radii[j], x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, typeof y === 'function' ? y(i * step, r) : y, z, x, z, tone(i * step % 360, r, x, z)]; }, mat); },
     // A tree, bush or tuft: one card facing the middle, lit from the sun's side, and one facing the sun to throw its shadow.
     plant(kind, a, r, s, y = 0, tint = 1, wide = 1) {
-      const k = pick(T[kind]), q = Math.sin(a * RAD), c = Math.cos(a * RAD), W = s * wide, flip = -(c * SUN.x - q * SUN.z) < 0, l = tint * (1 - 0.2 * (q * SUN.x + c * SUN.z) / Math.hypot(SUN.x, SUN.z)) * rnd(0.92, 1.08), hue = kind === 'gum' ? rnd(-0.06, 0.13) : rnd(-0.05, 0.05), hs = Math.hypot(SUN.x, SUN.z), sx = SUN.z / hs, sz = -SUN.x / hs;
+      if (base) { v.set(Math.sin(a * RAD) * r, 0, Math.cos(a * RAD) * r).applyMatrix4(base); r = Math.hypot(v.x, v.z); if (r < 24) return; a = Math.atan2(v.x, v.z) / RAD; } const k = pick(T[kind]), q = Math.sin(a * RAD), c = Math.cos(a * RAD), W = s * wide, flip = -(c * SUN.x - q * SUN.z) < 0, l = tint * (1 - 0.2 * (q * SUN.x + c * SUN.z) / Math.hypot(SUN.x, SUN.z)) * rnd(0.92, 1.08), hue = kind === 'gum' ? rnd(-0.06, 0.13) : rnd(-0.05, 0.05), hs = Math.hypot(SUN.x, SUN.z), sx = SUN.z / hs, sz = -SUN.x / hs;
       const put = (B, ax, az, col) => { for (const [u, w] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) { const x = (u - 0.5) * W; B.p.push(q * r + ax * x, y - 0.02 * s + w * s, c * r + az * x); B.t.push((k % 4 + 0.004 + (flip ? 1 - u : u) * 0.992) / 4, (2 - Math.floor(k / 4) + 0.004 + w * 0.99) / 3); if (col) { const g = l * (0.86 + 0.14 * w); B.c.push(g * (1 + hue), g, g * (1 - hue)); } } }; put(leaves, c, -q, true); if (s > 0.9) put(cast, sx, sz); },
     grove(kind, a0, a1, r, n, s, tint = 1, wide = 1) { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + rnd(0.05, 0.95)) / n, d = Math.abs(((a % 360) + 540) % 360 - 180), q = r + rnd(-4, 5); if (q < 118 && Math.abs(d) > 172 + (kind === 'grass' || kind === 'salt' ? 9 : 0)) continue; K.plant(Array.isArray(kind) ? pick(kind) : kind, a, q, s * rnd(0.78, 1.2), 0, tint, wide); } },
     treeline(r, h, sink = 0) { K.ring = [r, h, sink]; },
@@ -157,6 +158,7 @@ export function kit({ row, group, keep, renderer, sun, time }) {
 
     // Turn it all into two meshes and a layer of leaves, and work out every shadow once.
     finish() {
+      if (base) { for (const B of [built, land]) for (let i = 0; i < B.p.length; i += 3) { v.set(B.p[i], B.p[i + 1], B.p[i + 2]).applyMatrix4(base); B.p[i] = v.x; B.p[i + 1] = v.y; B.p[i + 2] = v.z; v.set(B.n[i], B.n[i + 1], B.n[i + 2]).transformDirection(base); B.n[i] = v.x; B.n[i + 1] = v.y; B.n[i + 2] = v.z; } for (const m of movers) m[1].premultiply(base); }
       const geo = B => { const g = keep(new THREE.BufferGeometry()), A = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); A('position', B.p, 3); A('normal', B.n, 3); A('tint', B.c, 3); A('skin', B.k, 4); A('rise', B.h, 1); return g; }, gB = geo(built), gL = geo(land), { atlas, distance } = bush(), card = B => { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(B.t, 2)); if (B.c) g.setAttribute('tint', new THREE.Float32BufferAttribute(B.c, 3)); return g; }, gT = card(leaves), gC = card(cast);
       const N = 2048, span = 106, size = 280, rt = keep(new THREE.WebGLRenderTarget(N, N, { format: THREE.RedFormat })), dt = rt.depthTexture = keep(new THREE.DepthTexture(N, N, THREE.UnsignedIntType)); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter;
       const flat = keep(new THREE.WebGLRenderTarget(N, N, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })), cam = new THREE.OrthographicCamera(-span, span, span, -span, 10, 420); cam.position.copy(SUN).multiplyScalar(210); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix();

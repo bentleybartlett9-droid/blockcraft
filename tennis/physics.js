@@ -2,7 +2,7 @@
 // You are at +z and hit towards -z. The net stands at z = 0. Metres and seconds.
 export const HALF = 11.885, SIDE = 4.115, SERVICE = 6.4, NET = 0.914, POST = 1.07, WIDE = 5.03, R = 0.033, G = 9.81;
 export const SURFACES = { // how high it comes up, and how much the ground grabs it
-  hard: { name: 'Hard court', up: 0.75, grab: 0.6 }, clay: { name: 'Clay', up: 0.79, grab: 0.85 }, grass: { name: 'Grass', up: 0.68, grab: 0.42 },
+  hard: { name: 'Hard court', up: 0.75, grab: 0.6 }, clay: { name: 'Clay', up: 0.79, grab: 0.85 }, grass: { name: 'Grass', up: 0.68, grab: 0.42 }, orroroo: { name: 'Country hard court', up: 0.77, grab: 0.66 },
 };
 const DRAG = 0.0165, LIFT = 0.00062;
 export const netAt = x => NET + (POST - NET) * Math.min(1, Math.abs(x) / WIDE);
