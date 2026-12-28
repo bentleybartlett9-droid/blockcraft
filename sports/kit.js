@@ -8,7 +8,7 @@ export const canvas = (w, h, draw) => { const c = document.createElement('canvas
 export const tex = (w, h, draw, o = {}) => { const t = new THREE.CanvasTexture(canvas(w, h, draw)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return Object.assign(t, o); };
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), ease = (r, dt) => 1 - Math.exp(-r * dt), pick = a => a[Math.floor(Math.random() * a.length)];
 export const FONT = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif', FAT = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
-const SPORTS = [['cricket', 'Cricket'], ['bowling', 'Bowling'], ['tennis', 'Tennis']];
+const SPORTS = [['cricket', 'Cricket'], ['bowling', 'Bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball']];
 
 // o: { sport, title, key, fresh, look: { bg, ink, main, mainInk, soft, line, dark }, vr, screen, help }
 export function boot(o) {
