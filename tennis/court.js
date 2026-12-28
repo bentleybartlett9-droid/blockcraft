@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HALF, SIDE, SERVICE, WIDE, netAt } from './physics.js';
 import { tex, rnd } from '../sports/kit.js';
+import { earth } from '../sports/ground.js';
 import { bowl, roundRect, sky, adWall } from '../sports/stand.js';
 import { COUNTRY, COURTS_AT } from '../cricket/country.js';
 import { kit } from '../cricket/outback.js';
@@ -12,24 +13,43 @@ export const COURTS = {
   orroroo: { name: 'Orroroo', kind: 'Country hard court', country: true, line: 0xffffff, day: 1, hx: 8.7, hz: 16.9, back: 0x5f2228 },
   grass: { name: 'Lawn One', kind: 'Grass', court: 0x5c8f47, round: 0x55873f, line: 0xffffff, wall: '#1c4a2c', inks: ['#ffffff', '#e7dcff', '#ffffff'], seats: [0x2f5b3b, 0x356844], fans: [0x5a2f91, 0x1c6b3a], back: 0x2f6a45, day: 1, hx: 9.6, hz: 19.5 },
 };
-const speck = (base, n, dark, light, extra) => tex(512, 512, (g, W, H) => { g.fillStyle = base; g.fillRect(0, 0, W, H); for (let i = 0; i < n; i++) { g.fillStyle = Math.random() < 0.5 ? dark : light; const s = rnd(0.6, 2.2); g.fillRect(Math.random() * W, Math.random() * H, s, s); } extra?.(g, W, H); }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping });
-const ground = kind => kind === 'grass' ? speck('#e2e8d8', 9000, 'rgba(20,60,10,.22)', 'rgba(255,255,190,.24)', (g, W, H) => { for (let i = 0; i < 5200; i++) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '20,50,8' : '235,245,170'},.24)`; const x = Math.random() * W, y = Math.random() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-3, 3), y - rnd(4, 9)); g.stroke(); } })
-  : kind === 'clay' ? speck('#eae2da', 12000, 'rgba(70,20,0,.2)', 'rgba(255,230,205,.32)', (g, W, H) => { for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(120,50,20,${rnd(0.03, 0.09)})`; g.lineWidth = rnd(3, 16); g.beginPath(); const y = Math.random() * H; g.moveTo(0, y); g.bezierCurveTo(W / 3, y + rnd(-20, 20), W * 2 / 3, y + rnd(-20, 20), W, y); g.stroke(); } })
-    : speck('#ececec', 15000, 'rgba(0,0,0,.13)', 'rgba(255,255,255,.3)');
-
-// What a day of tennis does to a court: shoe streaks and ball smudges, sweeping on clay, bare patches on grass, and shade along the walls.
+// What each court is made of. uWorn is a picture of the wear: red is dark marks, green is pale ones, blue is damp or bare patches.
+const WALLS = 'float wall=min(uHalf.x-abs(gp.x),uHalf.y-abs(gp.y));c*=mix(.62,1.,smoothstep(-.2,1.9,wall));', WORN = 'vec4 w=texture2D(uWorn,gp/(uHalf*2.)+.5);';
+const LAID = {
+  // Painted acrylic with sand in it: rough close up, and it takes a soft shine from the lights far away.
+  hard: `${WORN}vec4 a=big(23.),b=fine(4.7),g=fine(.62);float in_=edge(inBox(gp,vec2(5.535,11.935)));c=mix(rgb(0x3f6b5e),rgb(0x355682),in_)*.92;
+    c*=.90+.20*a.r;c*=.95+.10*b.r;c*=.58+.84*g.g;c+=vec3(.02,.03,.035)*smoothstep(.62,.9,g.a);
+    float pale=w.g*(.7+.6*b.r);c=mix(c,c*.72+vec3(.085,.10,.115),clamp(pale,0.,1.)*.75);c=mix(c,c*.30,clamp(w.r*(.35+1.3*g.g),0.,1.));c=mix(c,rgb(0xb9c95a),w.b*.55*g.g*2.);
+    float F=pow(1.-clamp(toEye.y,0.,1.),4.);vec3 r=vec3(-toEye.x,toEye.y,-toEye.z);vec2 hit=gp+r.xz*(20.8/max(r.y,.05));float lamp=exp(-pow((abs(hit.x)-21.5)/7.5,2.))*smoothstep(27.,12.,abs(hit.y));
+    shine=vec3(.80,.90,1.)*(F*.17+lamp*(.012+.6*F))*(.80+.4*b.r)*(1.-.5*w.r);${WALLS}`,
+  // Crushed brick, watered and dragged: damp and dry patches, the faint curved lines of the mat, and grit.
+  clay: `${WORN}vec4 a=big(19.),b=fine(3.9),g=fine(.55),h=big(1.7);c=rgb(0xb5613c);
+    float damp=clamp((a.r-.5)*1.2+(b.r-.5)*.8+(h.r-.5)*.7+.5+w.b*.55-w.g*.4,0.,1.);c=mix(rgb(0xb4714e),rgb(0x8d4a32),damp);
+    vec2 q=vec2(abs(gp.x)-3.3,gp.y);float ring=length(q*vec2(1.,.42))+(b.r-.5)*.22,line=.5+.5*sin(ring*88.),near=1.-smoothstep(4.,13.,far);c*=1.+(line-.5)*.10*near*(.4+a.g)+.05*sin(ring*7.+a.r*3.);
+    c*=.70+.60*g.g;c*=.90+.20*h.r;c=mix(c,rgb(0xd09a78),smoothstep(.70,.92,g.a)*.42);c=mix(c,rgb(0x6d2c17),smoothstep(.30,.10,g.a)*.42);
+    c=mix(c,rgb(0x74321b),clamp(w.r*(.5+g.g),0.,1.)*.8);c=mix(c,rgb(0xcd9674),clamp(w.g*(.3+1.4*g.g),0.,1.)*.6);
+    float F=pow(1.-clamp(toEye.y,0.,1.),5.);shine=vec3(.42,.28,.2)*F*.22*(1.-damp*.5);${WALLS}`,
+  // Mown one way and then the other. The blades lean, so each band is lighter from one end and darker from the other.
+  grass: `${WORN}vec4 a=big(17.),b=fine(2.9),g=big(.42),h=fine(1.13);float band=gp.y/2.38+(b.r-.5)*.03,s=smoothstep(-.045,.045,(abs(fract(band*.5)-.5)-.25))*2.-1.;float lean=s*clamp(toEye.z*2.2,-1.,1.);
+    c=rgb(0x4d6f38)*(1.+.12*s+.12*lean);c=mix(c,c*vec3(1.20,1.08,.80),smoothstep(.48,.86,a.r)*.8);c=mix(c,c*vec3(.74,.86,.80),smoothstep(.52,.2,b.r)*.6);
+    c*=.52+.96*mix(g.b,h.b,.45);c*=.86+.28*g.g;c=mix(c,rgb(0x94a262),smoothstep(.66,.95,h.b)*.30);
+    float bare=clamp(w.b*(.45+1.1*b.r)*(.5+1.*h.r),0.,1.);vec3 dirt=mix(rgb(0xb29a62),rgb(0x8d7244),h.r)*(.68+.64*g.g);c=mix(c,dirt,bare);c=mix(c,rgb(0x3c4f22),w.r*.5);c=mix(c,rgb(0xb7a66c),w.g*.45*(.4+g.b));${WALLS}`,
+};
+// The wear itself: where people stand, slide and stop.
 function worn(C, id) {
   const w = C.hx * 2, l = C.hz * 2, S = 1536 / l; return tex(Math.round(w * S), 1536, (g, W, H) => {
-    g.clearRect(0, 0, W, H); const X = x => (x + C.hx) * S, Z = z => (z + C.hz) * S, blob = (x, z, r, c, a, sx = 1.7) => { g.save(); g.translate(X(x), Z(z)); g.scale(sx, 1); const q = g.createRadialGradient(0, 0, 0, 0, 0, r * S); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-r * S, -r * S, r * S * 2, r * S * 2); g.restore(); };
-    const near = () => { const s = Math.random() < 0.5 ? 1 : -1, k = Math.random(); return k < 0.72 ? [(rnd(-1, 1) + rnd(-1, 1)) * 2.6, s * (HALF + rnd(-0.6, 1.5))] : k < 0.86 ? [(rnd(-1, 1) + rnd(-1, 1)) * 2, s * rnd(2, 6)] : [rnd(-4, 4), s * rnd(2, 11)]; };
-    const streak = (n, c, a, len, wide) => { g.lineCap = 'round'; for (let i = 0; i < n; i++) { const [x, z] = near(), t = rnd(-0.7, 0.7) + (Math.random() < 0.7 ? 0 : 1.57), d = rnd(...len) * S; g.strokeStyle = `rgba(${c},${rnd(...a)})`; g.lineWidth = rnd(...wide) * S; g.beginPath(); g.moveTo(X(x), Z(z)); g.quadraticCurveTo(X(x) + Math.cos(t) * d * 0.5, Z(z) + Math.sin(t) * d * 0.5 + rnd(-3, 3), X(x) + Math.cos(t) * d, Z(z) + Math.sin(t) * d); g.stroke(); } };
-    if (id === 'hard') { for (const s of [1, -1]) { blob(0, s * (HALF + 0.4), 1.5, '255,255,255', 0.09, 2.6); blob(0, s * 6, 2.6, '255,255,255', 0.05, 1.5); } streak(260, '8,18,38', [0.1, 0.34], [0.12, 0.6], [0.015, 0.045]); streak(80, '225,235,250', [0.08, 0.22], [0.1, 0.45], [0.012, 0.03]); for (let i = 0; i < 260; i++) { const [x, z] = near(); blob(x * 1.2, z * rnd(0.5, 0.95), rnd(0.03, 0.06), '228,240,150', rnd(0.08, 0.22), 1); } }
-    else if (id === 'clay') { for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${i % 2 ? '255,214,180' : '95,38,14'},${rnd(0.04, 0.09)})`; g.lineWidth = rnd(0.25, 0.9) * S; const x = rnd(-C.hx, C.hx); g.beginPath(); g.moveTo(X(x), 0); g.bezierCurveTo(X(x + rnd(-2, 2)), H * 0.3, X(x + rnd(-2, 2)), H * 0.7, X(x + rnd(-1, 1)), H); g.stroke(); } for (const s of [1, -1]) { blob(0, s * (HALF + 0.5), 1.7, '92,38,16', 0.26, 2.3); blob(0, s * (HALF - 1), 1.6, '255,214,184', 0.12, 2.4); } streak(170, '88,34,12', [0.12, 0.34], [0.2, 1.1], [0.03, 0.09]); streak(110, '255,216,188', [0.08, 0.22], [0.2, 0.9], [0.02, 0.07]); for (let i = 0; i < 900; i++) { const [x, z] = near(); blob(x, z, rnd(0.03, 0.08), '84,32,12', rnd(0.1, 0.3), 0.6); } }
-    else { for (const s of [1, -1]) { blob(0, s * (HALF + 0.25), 0.95, '196,172,104', 0.5, 3.4); blob(0, s * (HALF - 0.7), 0.7, '176,160,92', 0.28, 3.2); blob(0, s * 5.4, 1.5, '188,176,104', 0.16, 1.6); } for (let i = 0; i < 1500; i++) { const [x, z] = near(); blob(x, z, rnd(0.03, 0.12), Math.random() < 0.6 ? '178,154,92' : '52,78,30', rnd(0.08, 0.3), rnd(0.6, 1.8)); } streak(90, '150,124,70', [0.1, 0.26], [0.15, 0.5], [0.02, 0.05]); }
-    // Darker where the walls stand.
-    for (const [x0, y0, x1, y1] of [[0, 0, 2 * S, 0], [W, 0, W - 2 * S, 0], [0, 0, 0, 2 * S], [0, H, 0, H - 2 * S]]) { const q = g.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, 'rgba(0,6,16,.42)'); q.addColorStop(1, 'rgba(0,6,16,0)'); g.fillStyle = q; g.fillRect(0, 0, W, H); }
-  });
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter'; const RED = '255,0,0', GREEN = '0,255,0', BLUE = '0,0,255';
+    const X = x => (x + C.hx) * S, Z = z => (z + C.hz) * S, blob = (x, z, r, c, a, sx = 1.7) => { g.save(); g.translate(X(x), Z(z)); g.scale(sx, 1); const q = g.createRadialGradient(0, 0, 0, 0, 0, r * S); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.5, `rgba(${c},${a * 0.45})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-r * S, -r * S, r * S * 2, r * S * 2); g.restore(); };
+    const near = () => { const s = Math.random() < 0.5 ? 1 : -1, k = Math.random(), x = (rnd(-1, 1) + rnd(-1, 1) + rnd(-1, 1)) * 1.9; return k < 0.8 ? [x, s * (HALF + rnd(-0.5, 0.9) + rnd(-0.4, 0.8))] : [x, s * (rnd(2, 6) + rnd(0, 4))]; };
+    const slide = (n, c, a, len, wide, along = 0.35) => { g.lineCap = 'round'; for (let i = 0; i < n; i++) { const [x, z] = near(), t = rnd(-along, along) + (Math.random() < 0.8 ? 0 : rnd(-1.2, 1.2)), d = rnd(...len) * S * (Math.random() < 0.5 ? -1 : 1), b = rnd(-0.2, 0.2) * Math.abs(d), q = rnd(...a), wd = rnd(...wide) * S; for (let k = 0; k < 8; k++) { const f = k / 8, at = v => [X(x) + Math.cos(t) * d * v - Math.sin(t) * b * v * (1 - v) * 4, Z(z) + Math.sin(t) * d * v + Math.cos(t) * b * v * (1 - v) * 4]; g.strokeStyle = `rgba(${c},${q * Math.sin((f + 0.12) * 2.7)})`; g.lineWidth = Math.max(0.7, wd * (1 - f * 0.55)); g.beginPath(); g.moveTo(...at(f)); g.lineTo(...at(f + 0.14)); g.stroke(); } } };
+    if (id === 'hard') { for (const s of [1, -1]) { blob(0, s * (HALF + 0.35), 1.3, GREEN, 0.42, 3); blob(0, s * 7.5, 2.4, GREEN, 0.16, 1.5); } slide(150, RED, [0.10, 0.34], [0.05, 0.22], [0.012, 0.03], 1.4); for (let i = 0; i < 340; i++) { const s = Math.random() < 0.5 ? 1 : -1; blob((rnd(-1, 1) + rnd(-1, 1)) * 2.4, s * (rnd(3, 11) + rnd(-2, 1)), rnd(0.03, 0.07), Math.random() < 0.3 ? BLUE : GREEN, rnd(0.10, 0.34), 1); } }
+    else if (id === 'clay') { for (const s of [1, -1]) { blob(0, s * (HALF + 0.6), 1.5, RED, 0.22, 3); blob(0, s * (HALF - 0.9), 1.5, GREEN, 0.24, 2.8); blob(0, s * 6, 3.2, GREEN, 0.16, 1.3); } blob(-6.4, 0, 1.4, RED, 0.3, 0.8); slide(150, RED, [0.10, 0.34], [0.25, 1.1], [0.05, 0.11]); slide(130, GREEN, [0.14, 0.42], [0.2, 0.9], [0.03, 0.07]); for (let i = 0; i < 1100; i++) { const [x, z] = near(); blob(x * 1.15, z, rnd(0.04, 0.1), Math.random() < 0.6 ? RED : GREEN, rnd(0.10, 0.34), rnd(0.5, 1.6)); } for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? 1 : -1; blob(rnd(-3.9, 3.9), s * rnd(1.5, HALF), rnd(0.05, 0.09), GREEN, rnd(0.3, 0.6), 1); } }
+    else { for (const s of [1, -1]) { blob(0, s * (HALF + 0.3), 0.95, BLUE, 0.85, 3.3); blob(1.2, s * (HALF + 0.15), 0.6, BLUE, 0.45, 2); blob(-1.3, s * (HALF + 0.2), 0.6, BLUE, 0.4, 2); blob(0, s * (HALF - 0.8), 0.9, GREEN, 0.35, 3); blob(0, s * 5.2, 1.9, GREEN, 0.25, 1.5); } blob(-6.4, 0, 1.2, BLUE, 0.35, 0.8); for (let i = 0; i < 1300; i++) { const [x, z] = near(); blob(x, z, rnd(0.04, 0.14), pickOf([RED, GREEN, BLUE, BLUE]), rnd(0.10, 0.36), rnd(0.6, 1.8)); } slide(60, BLUE, [0.12, 0.4], [0.15, 0.5], [0.03, 0.06], 1); }
+  }, { colorSpace: THREE.NoColorSpace, flipY: false });
 }
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+// The lines wear too: brick dust over tape on clay, chalk on blades of grass, paint with grit in it on a hard court.
+const LINES = { hard: 'c*=.86+.28*fine(.62).g;c=mix(c,rgb(0x7f97b5),smoothstep(.55,.85,big(2.3).r)*.35);', clay: 'vec4 b=big(1.9),g=fine(.55);c*=.80+.36*g.g;c=mix(c,rgb(0xc98360),clamp(smoothstep(.42,.78,b.r)*.62+smoothstep(.6,.8,g.g)*.3,0.,.8));', grass: 'vec4 b=big(1.6),g=big(.42);c*=.66+.62*g.b;c=mix(c,rgb(0x86a060),clamp(smoothstep(.60,.30,g.b)*.55+smoothstep(.55,.85,b.r)*.45,0.,.8));' };
 // The real courts beside Orroroo Oval, with the oval, the clubrooms, the pump track and the silos where they are in the town.
 const PLAY = 3, seatOf = kit({ sun: new THREE.Vector3(1, 1, 1) }).seat;
 function orroroo(G, renderer, time) {
@@ -40,14 +60,12 @@ function orroroo(G, renderer, time) {
   return () => kept.forEach(o => o.dispose?.());
 }
 export function buildCourt(id, { renderer, time, tv }) {
-  const C = COURTS[id], G = new THREE.Group(), day = C.day, country = !!C.country; let freed = null; const flat = (w, l, c, y, map, rx = w / 3, rz = l / 3) => { const g = new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2); if (map) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * rx, u.getY(i) * rz); } const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c, map })); m.position.y = y; m.receiveShadow = true; G.add(m); return m; };
-  const T = country ? null : ground(id); if (country) freed = orroroo(G, renderer, time); else flat(C.hx * 2 + 1, C.hz * 2 + 1, C.round, 0, T); if (id === 'hard') flat(10.97 + 0.1, HALF * 2 + 0.1, C.court, 0.003, T);
-  if (id === 'grass') { for (let i = -7; i < 7; i++) if (i % 2) flat(C.hx * 2, 2.8, 0x6a9c50, 0.002, T).position.z = i * 2.8 + 1.4;  }
-  if (!country) { const m = flat(C.hx * 2, C.hz * 2, 0xffffff, 0.0045, worn(C, id), 1, 1); m.material.transparent = true; m.material.depthWrite = false; m.material.polygonOffset = true; m.material.polygonOffsetFactor = -1; m.material.polygonOffsetUnits = -1; m.renderOrder = 1; }
+  const C = COURTS[id], G = new THREE.Group(), day = C.day, country = !!C.country; let freed = null; const flat = (w, l, c, y) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: c })); m.position.y = y; m.receiveShadow = true; G.add(m); return m; };
+  if (country) freed = orroroo(G, renderer, time); else { const m = flat(C.hx * 2 + 1, C.hz * 2 + 1, 0xffffff, 0), wear = worn(C, id); earth(m.material, 'tennis-' + id, LAID[id], { uWorn: { value: wear }, uHalf: { value: new THREE.Vector2(C.hx, C.hz) } }, 'uniform sampler2D uWorn;uniform vec2 uHalf;\n'); freed = () => wear.dispose(); }
   // Lines, 5 cm wide, the baselines a little more.
   const lp = [], li = [], rect = (x0, x1, z0, z1) => { const k = lp.length / 3; lp.push(x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1); li.push(k, k + 2, k + 1, k, k + 3, k + 2); }, D = 5.485, w = 0.05;
   for (const x of [SIDE, D]) for (const s of [1, -1]) rect(s * x - (s > 0 ? w : 0), s * x + (s > 0 ? 0 : w), -HALF, HALF); for (const s of [1, -1]) { rect(-D, D, s * HALF - (s > 0 ? 0.09 : 0), s * HALF + (s > 0 ? 0 : 0.09)); rect(-SIDE, SIDE, s * SERVICE - w / 2, s * SERVICE + w / 2); rect(-w / 2, w / 2, s * HALF - (s > 0 ? 0.2 : 0), s * HALF + (s > 0 ? 0 : 0.2)); } rect(-w / 2, w / 2, -SERVICE, SERVICE);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals(); const lm = new THREE.Mesh(lg, new THREE.MeshLambertMaterial({ color: C.line, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lm.position.y = 0.006; lm.receiveShadow = true; G.add(lm);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); lg.setIndex(li); lg.computeVertexNormals(); const lm = new THREE.Mesh(lg, new THREE.MeshLambertMaterial({ color: C.line, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); lm.position.y = 0.006; lm.receiveShadow = true; if (!country) earth(lm.material, 'line-' + id, LINES[id]); G.add(lm);
   // The net: a mesh you can see through, a white band, a strap in the middle and two posts.
   const n = 40, ng = new THREE.PlaneGeometry(WIDE * 2, 1, n, 1), np = ng.attributes.position, nu = ng.attributes.uv; for (let i = 0; i < np.count; i++) { const x = np.getX(i), up = np.getY(i) > 0; np.setY(i, up ? netAt(x) - 0.03 : 0.02); nu.setXY(i, (x + WIDE) / 0.36, up ? netAt(x) / 0.36 : 0); }
   const nt = tex(128, 128, g => { g.clearRect(0, 0, 128, 128); g.strokeStyle = 'rgba(16,18,20,.95)'; g.lineWidth = 3; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16, 128); g.moveTo(0, i * 16); g.lineTo(128, i * 16); g.stroke(); } }, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), net = new THREE.Mesh(ng, new THREE.MeshLambertMaterial({ map: nt, transparent: true, side: THREE.DoubleSide, depthWrite: false })); net.renderOrder = 3; net.castShadow = false; G.add(net);
