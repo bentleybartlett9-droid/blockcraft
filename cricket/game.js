@@ -14,6 +14,7 @@ import { openLink, findMatch, openHub, newCode, newTourCode, isTourCode } from '
 import { newTour, report, simGame, settle, table, waiting, readTour, roundName, isFinal, canTie, lastRound, cleanName, cleanTitle } from './tour.js';
 import { showdown } from '../sports/showdown.js';
 import { gloveHand } from '../sports/kit.js';
+import { readSticks, turnRig, TURN, turnWith, setTurnWith } from '../sports/stick.js';
 import { Timing } from './timing.js';
 import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
@@ -372,8 +373,8 @@ function drawMenu() {
       next('You bat', [['right', 'Right-handed'], ['left', 'Left-handed']], S.hand, v => setSide(v, S.ctrl)); next('Bat controller', [['left', 'Left controller'], ['right', 'Right controller']], holder(), v => setSide(S.hand, v)); next('Bat lean', [[-5, 'Back'], [0, `${S.lean}\u00b0, reset`], [5, 'Forward']], null, v => { S.lean = v ? clamp(S.lean + v, -30, 30) : 0; });
       next('Hold the bat with', [['one', 'One hand'], ['two', 'Two hands'], ['real', 'A real bat']], S.real?.on ? 'real' : S.two ? 'two' : 'one', v => { if (v === 'real') { page = 'realbat'; return; } S.two = v === 'two'; if (S.real) S.real = { ...S.real, on: false }; batFresh = false; });
       next('Vibration', [[0, 'Off'], [1, 'Gentle'], [2, 'Strong']], S.rumble, v => { S.rumble = v; feel({ quality: 1, batSpeed: 20 }); }); next('Ball tracking', yes, S.track, v => S.track = v); next('Replays', Object.entries(REPLAYS).map(([k, l]) => [+k, l]), S.replay, v => S.replay = v);
-      next('Spoken commentary', yes, S.voice, v => S.voice = v);
-      text('Push the joystick while batting to move where you stand. With two hands, hold the other', 44, y + 22, 27); text('controller next to the first when you take guard. Everything saves by itself in this browser.', 44, y + 56, 27);
+      next('Turn with the stick', Object.entries(TURN), turnWith(), v => setTurnWith(v)); next('Spoken commentary', yes, S.voice, v => S.voice = v);
+      text('Flick one stick sideways to turn, push the other to walk. With two hands on the bat, hold the', 44, y + 18, 26); text('other controller next to the first when you take guard. Everything saves by itself.', 44, y + 50, 26);
     }
   }
   menuTex.needsUpdate = true;
@@ -873,8 +874,8 @@ function bowlReady() {
 function bowlAim(dt) {
   const xr = renderer.xr.isPresenting; ringSign();
   if (xr) {
-    const h = batHand(); let ax = 0, ay = 0; for (const q of hands) { const a = q.src?.gamepad?.axes; if (a) { ax += a[2] || 0; ay += a[3] || 0; } }
-    if (Math.hypot(ax, ay) > 0.15) { aimRing.position.x = clamp(aimRing.position.x - ax * dt * 0.8, -1, 1); aimRing.position.z = clamp(aimRing.position.z - ay * dt * 4, -11, -0.9); }
+    const h = batHand(), ax = pads.all.x, ay = pads.all.z;
+    if (ax || ay) { aimRing.position.x = clamp(aimRing.position.x - ax * dt * 0.8, -1, 1); aimRing.position.z = clamp(aimRing.position.z - ay * dt * 4, -11, -0.9); }
     if (h) { h.grip.getWorldPosition(ball.position); ball.visible = true; }
   } else {
     if (!power) { ray.setFromCamera(mouse, camera); const d = ray.ray.direction, o = ray.ray.origin, t = -o.y / Math.min(-0.01, d.y); aimRing.position.x = clamp(o.x + d.x * t, -1, 1); aimRing.position.z = clamp(o.z + d.z * t, -11, -0.9); }
@@ -1079,11 +1080,13 @@ function glide(mx, mz) { // you, your bat and the swing it is in the middle of a
   for (const q of [pose.p, prev.p, bat.position, steady.p, steady.rp]) go(q); for (const h of past) { go(h.p); go(h.a.p); }
 }
 const keys = new Set(); addEventListener('keydown', e => { if (e.key.startsWith('Arrow') && e.target !== $('name')) { keys.add(e.key); e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
+let pads = { x: 0, z: 0, turn: 0, all: { x: 0, z: 0 } }, turned = 0; // the thumbsticks, and how far you have turned yourself with one
 function moveFeet(dt) {
+  if (renderer.xr.isPresenting) { pads = readSticks(hands, batHand(), dt); if (pads.turn && !menuOpen() && !/^(runup|ball|aim|cfly|cthrow|replay)$/.test(state)) { turned += turnRig(rig, camera, pads.turn); batFresh = false; feet.x = feet.z = 0; } }
   if (shuffled > 0 && (shuffled -= dt) <= 0) save(); const hands_ = catching(), on = !menuOpen() && !bowling() && !watching() && (hands_ ? /^c(ready|throw|fly)$|done/ : /^(guard|ready|runup|ball|done|wait)$/).test(state);
-  let x = 0, z = 0; if (on) { if (renderer.xr.isPresenting) for (const q of hands) { const a = q.src?.gamepad?.axes; if (a) { x += a[2] || 0; z += a[3] || 0; } } else { x = keys.has('ArrowRight') - keys.has('ArrowLeft'); z = keys.has('ArrowDown') - keys.has('ArrowUp'); } }
+  let x = 0, z = 0; if (on) { if (renderer.xr.isPresenting) { const c = hands_ ? 1 : Math.cos(turned), s = hands_ ? 0 : Math.sin(turned); x = pads.x * c + pads.z * s; z = pads.z * c - pads.x * s; } else { x = keys.has('ArrowRight') - keys.has('ArrowLeft'); z = keys.has('ArrowDown') - keys.has('ArrowUp'); } }
   // Nothing until the stick is really pushed, then the further the faster, and it takes a moment to get going and to stop.
-  const m = Math.hypot(x, z), k = m < 0.18 ? 0 : Math.min(1, (m - 0.18) / 0.72) ** 1.4 / m, top = hands_ === 'high' ? 3.2 : hands_ ? 1.9 : 1.35, u = 1 - Math.exp(-dt * (k ? 11 : 16)); feet.x += (x * k * top - feet.x) * u; feet.z += (z * k * top - feet.z) * u; if (!k && Math.hypot(feet.x, feet.z) < 0.02) feet.x = feet.z = 0;
+  const m = Math.hypot(x, z), k = m < 0.01 ? 0 : Math.min(1, m) ** 1.4 / m, top = hands_ === 'high' ? 3.2 : hands_ ? 1.9 : 1.35, u = 1 - Math.exp(-dt * (k ? 11 : 16)); feet.x += (x * k * top - feet.x) * u; feet.z += (z * k * top - feet.z) * u; if (!k && Math.hypot(feet.x, feet.z) < 0.02) feet.x = feet.z = 0;
   if (!on) { feet.x = feet.z = 0; return; }
   if (hands_) { // the way you are looking is forward
     const f = v1.set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(qa)), a = renderer.xr.isPresenting ? Math.atan2(-f.x, -f.z) : catchAt().yaw, mx = (feet.x * Math.cos(a) + feet.z * Math.sin(a)) * dt, mz = (feet.z * Math.cos(a) - feet.x * Math.sin(a)) * dt, lim = hands_ === 'high' ? 6 : 1.5, nx = clamp(roam.x + mx, -lim, lim), nz = clamp(roam.z + mz, -lim, lim);
@@ -1095,7 +1098,7 @@ function moveFeet(dt) {
 function recentre(turn = true) { // put the player's head at the batting crease, looking down the pitch (or just move them there, without turning the world)
   // Forward and up together give the way the head is turned, even when looking straight down at the bat.
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion); f.multiplyScalar(Math.max(0, u.y)).addScaledVector(u, -f.y); const yaw = Math.atan2(-f.x, -f.z);
-  const b = bowling(), end = endOf(), c = end === 'slips' || end === 'high' ? catchAt() : null, a = turn || rigEnd !== end ? -yaw + (b ? Math.PI : c ? c.yaw : 0) : rig.rotation.y; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); const w = watching() && state !== 'menu', at = state !== 'menu'; rig.position.set((c ? c.x : b ? bowlX() : w ? -off() * 2.3 : off() * ((at ? S.sx : 0) - 0.45)) - p.x, 0, (c ? c.z : b ? -19.4 : w ? 1.6 : (at ? S.sz : 0) - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = end; roam.x = roam.z = 0;
+  const b = bowling(), end = endOf(), c = end === 'slips' || end === 'high' ? catchAt() : null, fresh = turn || rigEnd !== end, a = fresh ? -yaw + (b ? Math.PI : c ? c.yaw : 0) : rig.rotation.y; if (fresh) turned = 0; rig.rotation.y = a; const p = camera.position.clone().applyAxisAngle(Y, a); const w = watching() && state !== 'menu', at = state !== 'menu'; rig.position.set((c ? c.x : b ? bowlX() : w ? -off() * 2.3 : off() * ((at ? S.sx : 0) - 0.45)) - p.x, 0, (c ? c.z : b ? -19.4 : w ? 1.6 : (at ? S.sz : 0) - 1.05) - p.z); rig.updateMatrixWorld(true); batFresh = false; rigEnd = end; roam.x = roam.z = 0;
 }
 const endOf = () => bowling() ? 'bowl' : state !== 'menu' && catching() || 'bat'; // which place on the ground you are in
 // ---- how the bat sits in the hand ----

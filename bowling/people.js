@@ -60,6 +60,12 @@ export class Bowler {
     // The recorded motion only writes joints that moved, so take our own bends off first.
     for (const [b, q] of this.raw) b.quaternion.copy(q); this.mixer.update(dt); for (const [b, q] of this.raw) q.copy(b.quaternion); const r = this.root; r.position.set(this.lane + this.x, -0.35 * this.low, this.z); r.rotation.y = this.turn; r.updateMatrixWorld(true); if (this.t >= 0) this.pose();
   }
+  // For the screen: you, standing where your head is with your hand where it is. side: 'L' or 'R'; hand may be null
+  mimic(dt, head, face, side, hand) {
+    this.t = -1; this.goal = null; this.x = head.x - Math.sin(face) * 0.06 - this.lane; this.z = head.z - Math.cos(face) * 0.06; this.turn = this.face = face; this.update(dt); if (!hand) return; const j = this.j, S = j[side + '_UpperArm'], E = j[side + '_Forearm'], H = j[side + '_Hand']; if (!S || !E || !H) return;
+    const s = at(S, new THREE.Vector3()), e = at(E, new THREE.Vector3()), l1 = s.distanceTo(e), l2 = e.distanceTo(at(H, a)), to = hand.clone().sub(s), d = Math.min((l1 + l2) * 0.995, Math.max(Math.abs(l1 - l2) + 0.02, to.length())); to.normalize(); const c = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), pole = new THREE.Vector3(-Math.sin(face) * 0.7, -0.8, -Math.cos(face) * 0.7); pole.addScaledVector(to, -pole.dot(to)).normalize();
+    aim(S, E, to.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(Math.max(0, 1 - c * c))).normalize()); aim(E, H, s.addScaledVector(to, d).sub(at(E, new THREE.Vector3())).normalize());
+  }
   pose() {
     const j = this.j, T = RUNUP, t = this.t, u = t / T, L = this.low, end = 1 - smooth((t - T - 0.9) / 0.6); F.set(Math.sin(this.turn), 0, Math.cos(this.turn)); R.set(-F.z, 0, F.x);
     if (L > 0.001) { // bend at the hips and get low, one foot sliding, the other out behind
