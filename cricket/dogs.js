@@ -102,7 +102,8 @@ export const reached = (before, now) => { let q = 0; for (const k of Object.keys
 const title = n => (n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n.at(-1) : n[0]) + ' time';
 const GATE = [[62, 25], [50, 74]]; // where they get through the fence: by the grandstand, and up near the sheds
 
-export function buildDogs(scene) {
+const VOICE = { Rover: 0.96, Rico: 1.1, Gloria: 1.24 }; // the smaller the dog, the higher the bark
+export function buildDogs(scene, yap = null) { // yap(how high, how loud): plays a bark
   const all = {}, G = new THREE.Group(), sky = words(); let D = null, on = null, t = 0, plan = null; G.visible = false; scene.add(G, sky);
   const me = { root: G, sign: sky, get on() { return !!on; }, get t() { return t; }, get lead() { return on && plan ? plan.lead : null; }, dogs: all,
     ready: () => carve().then(d => { D = d; for (const n of DOGS) if (!all[n]) { all[n] = build(n, d); G.add(all[n].root); } }).catch(e => console.warn('No dogs', e)),
@@ -123,6 +124,7 @@ export function buildDogs(scene) {
         if (playing) { const a = plan.play * 2.1 + i * Math.PI + lead.yaw, close = 1.15 + i * 0.35; chase(d, lead.x + Math.sin(a) * close, lead.z + Math.cos(a) * close, 3.4, dt); } else chase(d, lead.x - Math.sin(lead.yaw) * (1.1 + i * 0.7) + Math.cos(lead.yaw) * (i ? -0.7 : 0.5), lead.z - Math.cos(lead.yaw) * (1.1 + i * 0.7) - Math.sin(lead.yaw) * (i ? -0.7 : 0.5), lead.v + 1.6, dt);
         for (const o of on) if (o !== d) { const dx = d.x - o.x, dz = d.z - o.z, q = Math.hypot(dx, dz) || 0.01; if (q < 0.5) { d.x += dx / q * (0.5 - q); d.z += dz / q * (0.5 - q); } } d.bow = 0; });
       for (const d of on) pose(d, dt);
+      if (yap && (plan.yap = (plan.yap ?? 0.4) - dt) < 0) { const d = on[Math.floor(Math.random() * on.length)]; plan.burst = plan.burst > 0 ? plan.burst - 1 : 1 + Math.floor(Math.random() * 3); plan.yap = plan.burst ? 0.28 + Math.random() * 0.12 : (playing ? 1.2 : 2.5) + Math.random() * 3; yap(VOICE[d === all.Rover ? 'Rover' : d === all.Rico ? 'Rico' : 'Gloria'], Math.max(0.12, Math.min(0.75, 9 / (6 + Math.hypot(d.x, d.z - 9))))); }
       if (t > LONG + 6) me.stop();
     } };
   me.pose = pose; return me;

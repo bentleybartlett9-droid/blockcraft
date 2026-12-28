@@ -1,7 +1,11 @@
 # Sound credits
 
-All from freesound.org, all Creative Commons 0 (public domain). Cut and mixed with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
+All from freesound.org, all Creative Commons 0 (public domain). The real cricket recordings are cut with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
 
+- Cricket (Sport), batting and bowling in practice nets, by OroborosNZ: https://freesound.org/s/141249/ (ball on bat, ball on the pitch)
+- Cricket (Sport), in the crowd at a 20/20, by OroborosNZ: https://freesound.org/s/141250/ (crowd, roar, roar2, gasp)
+- single bark - small to medium dog by haulaway: https://freesound.org/s/630648/
+- Dog bark2.wav by MisterTood: https://freesound.org/s/9032/
 - Catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/813394/
 - Cricket ball bouncing on a bat.wav by GH0STY_XD: https://freesound.org/s/594342/
 - catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/816984/

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { boot, clamp, rnd, ease, pick, gloveHand, tex, FAT, FONT } from '../sports/kit.js';
 import { Squad } from '../cricket/players.js';
-import { sfx, speak } from '../cricket/audio.js';
+import { sfx, speak, alsoLoad } from '../cricket/audio.js';
 import { Trail } from '../cricket/trail.js';
 import * as P from './physics.js';
 import { feel } from '../sports/feel.js';
@@ -23,7 +23,7 @@ const GAMES = { // name, what it says on the button and as it starts, and what t
   smash: ['Smash', '12 high balls. Hit them down as hard as you can.', 'points'], balloons: ['Balloon pop', '60 seconds. Pop all you can. Gold ones count 3.', 'popped'], rally: ['Rally', 'How long can you both keep it going?', 'shots'], targets: ['Targets', '20 balls. Land them on the rings.', 'points'], free: ['Practice', 'Hit as many as you like.', ''] };
 const fed = m => ['targets', 'free', 'survival', 'balloons', 'smash'].includes(m), KING = ['ollie', 'marcus', 'nico', 'boris', 'viktor']; // fed: the machine feeds you the balls
 const LOOK = { bg: '#0c2246', ink: '#e4ff5c', main: '#d9f542', mainInk: '#0c2246', soft: '#2f63a8', line: '#d9f542', dark: '#081733', panel: 'rgba(9,25,56,.95)', button: '#2a5596' };
-const K = boot({ sport: 'tennis', title: 'Baseline VR', key: 'baseline-vr', look: LOOK, vr: 'Clear a space all round you, then step on to the court.', fresh: () => ({ hand: 'right', court: 'hard', foe: 'ollie', len: 'quick', level: 'own', racket: 'storm', move: 'glide', rumble: 1, voice: true, tilt: 0, best: {}, won: {}, lost: {}, cup: null, saved: null }) }), { S, scene, camera, rig } = K;
+alsoLoad('tennis'); const K = boot({ sport: 'tennis', title: 'Baseline VR', key: 'baseline-vr', look: LOOK, vr: 'Clear a space all round you, then step on to the court.', fresh: () => ({ hand: 'right', court: 'hard', foe: 'ollie', len: 'quick', level: 'own', racket: 'storm', move: 'glide', rumble: 1, voice: true, tilt: 0, best: {}, won: {}, lost: {}, cup: null, saved: null }) }), { S, scene, camera, rig } = K;
 window.__tennis = K; const surface = () => P.SURFACES[S.court], foeOf = id => FOES.find(f => f.id === id) || FOES[0], level = () => G.show ? G.show : S.level === 'own' ? (match ? foeOf(G.foe).level : 'club') : S.level, right = () => S.hand === 'left' ? -1 : 1, rival = () => harder(foeOf(G.foe), G.boost || 0), box = () => match ? match.box : G.box;
 
 // ---------- light, court and people ----------
@@ -221,7 +221,7 @@ function recentre() { if (!match && (G.mode === 'aces' || G.mode === 'smash')) {
 K.on('turn', () => { was.ok = false; hist.length = 0; }); K.on('recentre', recentre); K.on('enter', () => { if (K.state === 'title') { K.state = 'menu'; if (K.xr()) you.p.show(false); K.stand(0, 12.6, 0, true); home(); } }); K.on('leave', home); K.on('showdown', lv => begin('targets', { show: lv, max: 10 })); K.on('user', () => { held = ''; setRacket(); setCourt(); shown = ''; if (K.menuOpen()) K.draw(); });
 Object.defineProperties(K, Object.getOwnPropertyDescriptors({ umpire: () => umpire, G, begin, point, toss, tick, get ball() { return ball; }, get match() { return match; }, get foe() { return foe; }, get you() { return you; }, get plan() { return plan; }, get mineAt() { return mineAt; }, get live() { return live; }, get court() { return court; }, flat, home, tap, get clock() { return clockT; }, get shots() { return shots; }, fx, F, bag, struck, land, get best() { return best; } }));
 
-const [people, gl, gr] = await Promise.all([loadWith(['fielder1', 'fielder3', 'fielder4', 'fielder6', 'bowler', 'umpire']), gloveHand(0xe8b48f), gloveHand(0xe8b48f)]); gloves.left = gl; gloves.right = gr; gr.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.75; setCourt();
+const [people, gl, gr] = await Promise.all([loadWith(['fielder1', 'fielder3', 'fielder4', 'fielder6', 'bowler', 'umpire']), gloveHand(0xe8b48f), gloveHand(0xe8b48f)]); gloves.left = gl; gloves.right = gr; gl.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.75; setCourt();
 umpire = new Hitter(squad, { kind: 'umpire', kit: { shirt: 0x1d3f7a, pants: 0xd8cfb8, trim: 0x1d3f7a, cap: 0xf4f0e2, ink: '' }, racket: 'storm', bare: false }); umpire.stick.visible = false; umpire.p.pos.x = -6.3; umpire.p.pos.z = 0; umpire.p.home = { x: -6.3, z: 0 }; umpire.p.heading = Math.PI / 2; umpire.p.face = { x: 5, z: 0 }; umpire.p.setMode('idle');
 for (const [x, z, k] of [[-5.7, 1.1, 'fielder6'], [7.8, -18.6, 'fielder1'], [-7.8, -18.6, 'fielder4']]) { const p = squad.add({ kind: k, role: 'crew', x, z, shadow: false, kit: { shirt: 0xd9f542, pants: 0x18305c, trim: 0x18305c, cap: 0x18305c, ink: '' } }); p.root.scale.multiplyScalar(0.9); p.face = { x: 0, z: 0 }; crew.push({ p }); }
 hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); setRacket(); setFoe('ollie');

@@ -1,20 +1,21 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
-const rec = {}, lastPick = {}; let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed;
+const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
 let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus, under, ducked = false;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
   try { table = await (await fetch(new URL('sounds/hits.json', import.meta.url))).json(); } catch { table = {}; }
-  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain', 'team', 'team2'].map(get));
+  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'ooh', 'ooh2', 'aww', 'rain', 'team', 'team2', 'roar', 'roar2', 'gasp'].map(get));
+  for (const n of more) try { const u = new URL(`../sports/sounds/${n}`, import.meta.url).href, [t, b] = await Promise.all([fetch(u + '.json').then(r => r.json()), fetch(u + '.ogg').then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a))]); rec[n] = b; for (const k in t) { table[k] = t[k]; table[k].from = n; } } catch (e) { console.warn('Sound not loaded:', e.message); }
   const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
   if (rec.crowd) { bed.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5); crowd.gain.setTargetAtTime(0.012, ctx.currentTime, 0.5); loop('crowd', bed); }
   if (rec.rain) { rainG.disconnect(); loop('rain', rainBed); }
 }
 // One strike from the hits file, never the same take twice running, a touch different each time.
-function play(kind, vol, rate = 1, wet = 0, low = 0) {
-  const t = table[kind]; if (!ctx || !rec.hits || !t) return false;
+export function play(kind, vol, rate = 1, wet = 0, low = 0) {
+  const t = table[kind], from = rec[t?.from || 'hits']; if (!ctx || !from || !t) return false;
   let i = Math.floor(Math.random() * t.length); if (t.length > 1 && i === lastPick[kind]) i = (i + 1) % t.length; lastPick[kind] = i;
-  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = rec.hits; s.playbackRate.value = rate * (0.96 + Math.random() * 0.08); g.gain.value = vol;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = from; s.playbackRate.value = rate * (0.96 + Math.random() * 0.08); g.gain.value = vol;
   if (low) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = low; s.connect(f).connect(g); } else s.connect(g);
   out(g, wet); s.start(0, t[i][0], t[i][1]); return true;
 }
@@ -62,24 +63,24 @@ const wood = (base, ring, vol, wet, when = 0) => [[1, 1], [2.32, 0.6], [4.25, 0.
 export const sfx = {
   // Ball on bat. The harder and truer you hit it the bigger the crack; the toe and the shoulder thud; an edge snicks. Every bat has its own voice.
   bat(q, speed, edge = false, kind = {}) {
-    if (!ctx) return; const w = kind.weight || 1, v = Math.min(1, 0.42 + speed / 30), b = 410 / Math.sqrt(w), real = rec.hits && table.bat, t = ctx.currentTime, sweet = q > 0.55;
+    if (!ctx) return; const w = kind.weight || 1, v = Math.min(1, 0.42 + speed / 30), b = 410 / Math.sqrt(w), real = rec.hits && table.bat, crack = kind.baseball && table.crack ? 'crack' : 'bat', ours = real && crack === 'bat' ? 0.3 : 1, t = ctx.currentTime, sweet = q > 0.55;
     stands.gain.cancelScheduledValues(t); stands.gain.setTargetAtTime(0.3 * small, t, 0.01); stands.gain.setTargetAtTime(small, t + 0.22, 0.25); bus = middle;
     if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
     else if (sweet) {
-      const big = Math.max(0, (q - 0.55) / 0.45) * v; if (real) play('bat', v * 1.5, 1.05 / Math.sqrt(w), 0.5 + big * 0.5); burst(3600, 0.6, 0.012, v * (real ? 0.55 : 1.3), 'highpass', 0, 0.9); burst(1650, 1, 0.034, v * (real ? 0.4 : 0.9), 'bandpass', 0, 0.8);
-      wood(b, kind.w < 0.95 ? 0.07 : 0.11, v * (real ? 0.42 : 0.75), 0.7); tone(172 / Math.sqrt(w), 58, 0.15, v * 0.75 * Math.min(1.3, w), 'sine', 0, 0.25); if (big > 0.7) burst(1200, 0.7, 0.05, 0.3 * big, 'bandpass', 0.17, 0.9); // off the far stand
+      const big = Math.max(0, (q - 0.55) / 0.45) * v; if (real) play(crack, v * (crack === 'bat' ? 1.7 : 1.5), 1.02 / Math.sqrt(w), 0.4 + big * 0.5); burst(3600, 0.6, 0.012, v * ours * (real ? 0.55 : 1.3), 'highpass', 0, 0.9); burst(1650, 1, 0.034, v * ours * (real ? 0.4 : 0.9), 'bandpass', 0, 0.8); // a real hit on a real bat, with only a little weight put under it
+      wood(b, kind.w < 0.95 ? 0.07 : 0.11, v * ours * (real ? 0.42 : 0.75), 0.7); tone(172 / Math.sqrt(w), 58, 0.15, v * (ours < 1 ? 0.4 : 0.75) * Math.min(1.3, w), 'sine', 0, 0.25); if (big > 0.7) burst(1200, 0.7, 0.05, 0.3 * big, 'bandpass', 0.17, 0.9); // off the far stand
     } else { if (real) play('tap', v * 1.35, 0.7 / Math.sqrt(w), 0.2, 2300); burst(850, 0.9, 0.045, v * 0.7); wood(b * 0.6, 0.06, v * 0.5, 0.2); tone(118, 54, 0.12, v * 0.65); }
     if (kind.glass) sfx.clink(q); if (kind.bong) { if (!kind.glass) tone(330, 170, 0.09, v * 0.6, 'triangle', 0, 0.2); if (!kind.glass) burst(1900, 1.2, 0.03, v * 0.5); for (let i = 0; i < 9; i++) { const f = 150 + Math.random() * 170; tone(f, f * 1.9, 0.05 + Math.random() * 0.03, v * (0.34 - i * 0.022), 'sine', 0.07 + i * 0.05 + Math.random() * 0.02, 0.1); } } if (kind.bag) { for (let i = 0; i < 16; i++) burst(3200 + Math.random() * 5200, 1.6, 0.012 + Math.random() * 0.02, v * 0.3 * Math.random(), 'bandpass', Math.random() * 0.2); burst(300, 0.6, 0.11, v * 0.7, 'lowpass'); } // glass rings, a plastic bottle bonks and its water bubbles, a bag crinkles
     bus = master;
   },
   // Ball on strings: a hollow pop, higher and cleaner from the middle. Baseball: a crack of wood, or the thump of a glove.
-  strings(v, q = 1) { if (!ctx) return; const k = Math.min(1, 0.35 + v / 38); bus = middle; tone(330 + q * 130, 150, 0.075, k * 0.9, 'sine', 0, 0.35); tone(780 + q * 260, 520, 0.05, k * 0.3, 'triangle', 0, 0.3); burst(1500, 0.8, 0.022, k * 0.9, 'bandpass', 0, 0.35); burst(4200, 1, 0.009, k * 0.5, 'highpass'); if (q < 0.45) burst(520, 0.7, 0.06, k * 0.6); bus = master; },
+  strings(v, q = 1) { if (!ctx) return; const k = Math.min(1, 0.35 + v / 38); bus = middle; if (play('racket', k * 1.25, 0.94 + q * 0.1, 0.3)) { tone(170, 80, 0.07, k * 0.3); if (q < 0.45) burst(520, 0.7, 0.06, k * 0.4); bus = master; return; } tone(330 + q * 130, 150, 0.075, k * 0.9, 'sine', 0, 0.35); tone(780 + q * 260, 520, 0.05, k * 0.3, 'triangle', 0, 0.3); burst(1500, 0.8, 0.022, k * 0.9, 'bandpass', 0, 0.35); burst(4200, 1, 0.009, k * 0.5, 'highpass'); if (q < 0.45) burst(520, 0.7, 0.06, k * 0.6); bus = master; },
   rim(v) { if (!ctx) return; const k = Math.min(1, 0.4 + v / 40); bus = middle; tone(1240, 900, 0.07, k * 0.35, 'triangle', 0, 0.2); tone(2130, 1800, 0.05, k * 0.16, 'square', 0, 0.2); burst(2600, 2.2, 0.03, k * 0.9); tone(180, 90, 0.08, k * 0.4); bus = master; }, // off the frame
   burstPop() { if (!ctx) return; bus = middle; burst(1800, 0.5, 0.05, 1.1, 'bandpass', 0, 0.4); burst(5200, 0.8, 0.02, 0.7, 'highpass'); tone(420, 90, 0.06, 0.5); bus = master; }, // a balloon
   netcord() { burst(420, 0.8, 0.1, 0.4); tone(190, 120, 0.12, 0.2); },
   clink(q) { const f = 1900 + Math.random() * 250; [[1, 1, 0.34], [1.52, 0.55, 0.22], [2.63, 0.4, 0.16], [3.9, 0.2, 0.09]].forEach(([k, v, d]) => tone(f * k, f * k * 0.995, d * (0.6 + q * 0.6), v * 0.16, 'sine', 0.004, 0.5)); }, // glass
   tap() { if (play('tap', 0.16, 0.7, 0, 1800)) return; tone(160, 90, 0.05, 0.12); },
-  bounce() { if (play('bounce', 0.5)) return; tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },
+  bounce() { if (play('tbounce', 0.55) || play('bounce', 0.5)) return; tone(125, 48, 0.09, 0.45); burst(420, 0.8, 0.045, 0.35); burst(2600, 1, 0.015, 0.1); },
   stumps() { if (play('stumps', 1.1, 1.05, 0.5)) return; burst(3000, 0.7, 0.03, 0.9, 'highpass', 0, 0.6); for (let i = 0; i < 6; i++) wood(520 + Math.random() * 420, 0.09, 0.5 / (1 + i * 0.35), 0.5, i * (0.03 + Math.random() * 0.035)); wood(1500, 0.05, 0.22, 0.4, 0.33); wood(1700, 0.05, 0.16, 0.4, 0.45); },
   glove() { if (play('glove', 0.5, 0.9, 0.12)) return; burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },
   step() { if (play('step', 0.3)) return; burst(220, 0.9, 0.06, 0.2); burst(1400, 0.7, 0.03, 0.04); },
@@ -88,7 +89,7 @@ export const sfx = {
   cheer(level, dur) {
     if (ctx && rec.cheer && rec.claps) {
       const t = ctx.currentTime, g = bed.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.12 + level * 0.25, t, 0.2); g.setTargetAtTime(0.12, t + dur, 1.5);
-      if (level > 0.6) swell('cheer', level * 0.9, dur + 1.5, 0.05, 1.1); swell('claps', 0.25 + level * 0.45, dur + 1, level > 0.6 ? 0.5 : 0.1, 1); return;
+      if (level > 0.6) { roar ^= 1; if (swell(roar ? 'roar' : 'roar2', level * 1.05, dur + 3, 0, 1.4)) swell('cheer', level * 0.4, dur + 1, 0.15, 1.1); else swell('cheer', level * 0.9, dur + 1.5, 0.05, 1.1); } swell('claps', 0.25 + level * 0.45, dur + 1, level > 0.6 ? 0.5 : 0.1, 1); return;
     }
     if (!ctx) return; const t = ctx.currentTime, g = crowd.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.05 + level * 0.5, t, 0.16); g.setTargetAtTime(0.05, t + dur, 1.3);
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
@@ -97,7 +98,8 @@ export const sfx = {
   duck(on) { if (!ctx || on === ducked) return; ducked = on; under.gain.setTargetAtTime(on ? 0.4 : 1, ctx.currentTime, on ? 0.06 : 0.5); }, // the crowd drops back while your friend is talking
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
-  ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
+  bark(k = 1, vol = 0.5) { return play('bark', vol * 0.6, k, 0.5); }, // k: how high. A small dog yaps higher
+  ooh() { if (Math.random() < 0.4 && swell('gasp', 0.7, 2.6, 0, 0.7)) return; if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
   // Splitting wood.
   snap() { if (!ctx) return; bus = middle; burst(4200, 0.6, 0.02, 1.3, 'highpass', 0, 0.6); burst(1500, 1.1, 0.05, 1.1); wood(690, 0.05, 0.6, 0.3); for (let i = 0; i < 7; i++) burst(1800 + Math.random() * 3200, 1.8, 0.018, 0.5 * Math.random(), 'bandpass', 0.03 + Math.random() * 0.16); bus = master; },
   rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
