@@ -56,4 +56,10 @@ for (const [who, me] of [['poor', [0.6, 0.12]], ['fair', [1.2, 0.05]], ['good', 
   }
   console.log(who, 'ends at', tiers.join('/'), 'balls faced', (faced / seen).toFixed(0), 'won', (wins / seen).toFixed(2), 'goals', (goals / seen).toFixed(2), 'did not bat', (dnb / seen).toFixed(2), 'dropped', drops, 'average', (runs / N).toFixed(0));
 }
+{ // three players: an over each in turn, saved and loaded halfway, ties go to another over each
+  let ties = 0, short = 0; for (let k = 0; k < 400; k++) {
+    let g = new Game('trio', 'club', 'all', 'both', { names: ['Ann', 'Bob', 'Cy'] }), scr = g.start(), order = [], n = 0; const runs = {}, balls = {};
+    while (!g.over && n++ < 60) { const who = g.names[g.seat]; if (scr.title.startsWith('Tied')) ties++; order.push(who); if (n === 4) g = Game.load(g.save()); const m = g.innings; while (!m.done) { const w = Math.random() < 0.12, r = w ? 0 : [0, 1, 1, 2, 4, 6][Math.floor(Math.random() * 6)]; m.add({ runs: r, wicket: w, how: 'b' }); runs[who] = (runs[who] || 0) + r; balls[who] = (balls[who] || 0) + 1; } scr = g.next(); }
+    const top = Math.max(...Object.values(runs)); if (order.slice(0, 3).join() !== 'Ann,Bob,Cy' || !g.over || !scr.end || runs[scr.title.replace(' wins!', '')] !== top || Object.values(runs).filter(r => r === top).length !== 1) throw Error(JSON.stringify([order, runs, scr])); if (order.length < 6) short++; if (g.card.length !== 3 || g.card.some((c, i) => c.runs !== (runs[g.names[i]] || 0))) throw Error('cards ' + JSON.stringify(runs));
+  } console.log('three-way ok, ties', ties, 'finished early', short); if (!ties) throw Error('no ties seen'); }
 console.log('ALL OK');

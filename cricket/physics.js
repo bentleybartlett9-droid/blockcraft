@@ -109,14 +109,14 @@ export const STYLES = {
   seam: { name: 'Seam', kind: 'pace', speed: 1.01, balls: ['wobble', 'wobble', 'wobble', 'heavy', 'heavy', 'good', 'legcut', 'full'] },
   cutter: { name: 'Cutters', kind: 'pace', speed: 0.92, balls: ['legcut', 'legcut', 'offcut', 'offcut', 'slower', 'knuckle', 'yorker'] },
   death: { name: 'Yorkers and slower balls', kind: 'pace', speed: 1.04, balls: ['yorker', 'yorker', 'yorker', 'wideyork', 'wideyork', 'slower', 'knuckle', 'slowbounce'] },
-  off: { name: 'Off spin', kind: 'spin', speed: 1, balls: ['offbreak', 'offbreak', 'offbreak', 'offbreak', 'topspin', 'arm'] },
-  finger: { name: 'Finger spin', kind: 'spin', speed: 1.05, left: true, balls: ['finger', 'finger', 'finger', 'finger', 'under', 'arm'] },
-  leg: { name: 'Leg spin', kind: 'spin', speed: 0.93, turn: 1.15, balls: ['legbreak', 'legbreak', 'legbreak', 'googly', 'slider', 'topspin', 'flipper'] },
-  quick: { name: 'Fast spin', kind: 'spin', speed: 1.22, turn: 0.75, balls: ['legbreak', 'legbreak', 'googly', 'googly', 'flipper', 'topspin'] },
-  mystery: { name: 'Mystery spin', kind: 'spin', speed: 1.04, balls: ['offbreak', 'offbreak', 'doosra', 'carrom', 'carrom', 'flipper', 'topspin'] },
-  leftwrist: { name: 'Left-arm wrist spin', kind: 'spin', speed: 0.95, turn: 1.15, left: true, balls: ['wrist', 'wrist', 'wrist', 'wrongun', 'wrongun', 'topspin', 'flipper'] },
-  flight: { name: 'Flight and drift', kind: 'spin', speed: 0.93, turn: 1.1, balls: ['drifter', 'drifter', 'drifter', 'loop', 'loop', 'topspin', 'arm'] },
-  darts: { name: 'Flat darts', kind: 'spin', speed: 1.18, turn: 0.65, balls: ['offbreak', 'offbreak', 'skid', 'skid', 'arm', 'under'] },
+  off: { name: 'Off spin', kind: 'spin', speed: 1, balls: ['offbreak', 'offbreak', 'offbreak', 'offbreak', 'offbreak', 'offbreak', 'topspin', 'arm'] },
+  finger: { name: 'Finger spin', kind: 'spin', speed: 1.05, left: true, balls: ['finger', 'finger', 'finger', 'finger', 'finger', 'finger', 'under', 'arm'] },
+  leg: { name: 'Leg spin', kind: 'spin', speed: 0.93, turn: 1.15, balls: ['legbreak', 'legbreak', 'legbreak', 'legbreak', 'legbreak', 'googly', 'googly', 'slider', 'topspin', 'flipper'] },
+  quick: { name: 'Fast spin', kind: 'spin', speed: 1.22, turn: 0.95, balls: ['legbreak', 'legbreak', 'legbreak', 'googly', 'googly', 'googly', 'flipper', 'topspin'] },
+  mystery: { name: 'Mystery spin', kind: 'spin', speed: 1.04, balls: ['offbreak', 'offbreak', 'offbreak', 'doosra', 'doosra', 'carrom', 'carrom', 'carrom', 'flipper', 'topspin'] },
+  leftwrist: { name: 'Left-arm wrist spin', kind: 'spin', speed: 0.95, turn: 1.15, left: true, balls: ['wrist', 'wrist', 'wrist', 'wrist', 'wrongun', 'wrongun', 'wrongun', 'topspin', 'flipper'] },
+  flight: { name: 'Flight and drift', kind: 'spin', speed: 0.93, turn: 1.1, balls: ['drifter', 'drifter', 'drifter', 'drifter', 'loop', 'loop', 'loop', 'topspin', 'arm'] },
+  darts: { name: 'Flat darts', kind: 'spin', speed: 1.18, turn: 0.82, balls: ['offbreak', 'offbreak', 'offbreak', 'offbreak', 'offbreak', 'skid', 'under'] },
 };
 export const BOWLERS = { mix: 'Mixed', pace: 'Any pace', spin: 'Any spin', ...Object.fromEntries(Object.entries(STYLES).map(([k, s]) => [k, s.name])) };
 // Five bowlers for an innings, never the same again: quick and slow take turns, and no two bowl alike.
@@ -153,28 +153,28 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     if (type === 'wideyork') Object.assign(d, { name: 'Wide yorker', length: rnd(1.8, 2.4), line: off * rnd(0.42, 0.62) });
   } else {
     const type = pick(own?.balls || ['offbreak', 'offbreak', 'finger', 'finger', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper', 'arm']);
-    d = { name: 'Off break', speed: rnd(22, 25), length: rnd(3.5, 5.5), line: off * rnd(-0.08, 0.22), swing: 0, turn: -off * rnd(0.8, 1.8) };
-    if (type === 'legbreak') Object.assign(d, { name: 'Leg break', turn: off * rnd(0.9, 2), line: off * rnd(0, 0.35) });
-    if (type === 'googly') Object.assign(d, { name: 'Googly', turn: -off * rnd(0.8, 1.6) });
+    d = { name: 'Off break', speed: rnd(22, 25), length: rnd(3.5, 5.5), line: off * rnd(-0.08, 0.22), swing: 0, turn: -off * rnd(1.9, 3.3) };
+    if (type === 'legbreak') Object.assign(d, { name: 'Leg break', turn: off * rnd(2.1, 3.7), line: off * rnd(0, 0.35) });
+    if (type === 'googly') Object.assign(d, { name: 'Googly', turn: -off * rnd(1.9, 3.2) });
     if (type === 'arm') Object.assign(d, { name: 'Arm ball', turn: 0, speed: rnd(25, 27) });
-    if (type === 'finger') Object.assign(d, { name: 'Finger spinner', turn: off * rnd(0.7, 1.5), line: off * rnd(-0.03, 0.28), speed: rnd(22.5, 25) });
-    if (type === 'under') Object.assign(d, { name: 'Undercutter', turn: off * rnd(0, 0.3), line: off * rnd(-0.08, 0.12), speed: rnd(24.5, 26.5), lift: 0.8, keep: 0.92 });
+    if (type === 'finger') Object.assign(d, { name: 'Finger spinner', turn: off * rnd(1.8, 3), line: off * rnd(-0.03, 0.28), speed: rnd(22.5, 25) });
+    if (type === 'under') Object.assign(d, { name: 'Undercutter', turn: off * rnd(0.5, 1.1), line: off * rnd(-0.08, 0.12), speed: rnd(24.5, 26.5), lift: 0.8, keep: 0.92 });
     if (type === 'topspin') Object.assign(d, { name: 'Top spinner', turn: 0, length: rnd(4.2, 6), dip: 2.2, lift: 1.2 });
     if (type === 'flipper') Object.assign(d, { name: 'Flipper', turn: 0, speed: rnd(25.5, 27.5), length: rnd(4, 5.8), line: off * rnd(-0.06, 0.12), lift: 0.66, keep: 0.95 });
-    if (type === 'doosra') Object.assign(d, { name: 'Doosra', turn: off * rnd(0.7, 1.4), line: off * rnd(0, 0.28) });
-    if (type === 'carrom') Object.assign(d, { name: 'Carrom ball', turn: off * rnd(1, 1.9), line: off * rnd(0, 0.32), speed: rnd(21.5, 23.5) });
-    if (type === 'wrist') Object.assign(d, { name: 'Wrist spinner', turn: -off * rnd(0.9, 1.9), line: off * rnd(0.02, 0.32) });
-    if (type === 'wrongun') Object.assign(d, { name: "Wrong 'un", turn: off * rnd(0.8, 1.6), line: off * rnd(-0.05, 0.25) });
-    if (type === 'slider') Object.assign(d, { name: 'Slider', turn: off * rnd(0, 0.3), line: off * rnd(-0.06, 0.12), speed: rnd(24.5, 26.5), keep: 0.93, lift: 0.88 });
-    if (type === 'loop') Object.assign(d, { name: 'Looper', turn: -off * rnd(1, 1.9), speed: rnd(20, 22), length: rnd(3.6, 5), dip: 2.6, lift: 1.12 });
-    if (type === 'drifter') Object.assign(d, { name: 'Drifter', turn: -off * rnd(0.9, 1.7), swing: off * rnd(3, 5), line: off * rnd(0, 0.25) });
+    if (type === 'doosra') Object.assign(d, { name: 'Doosra', turn: off * rnd(1.8, 3), line: off * rnd(0, 0.28) });
+    if (type === 'carrom') Object.assign(d, { name: 'Carrom ball', turn: off * rnd(2.2, 3.6), line: off * rnd(0, 0.32), speed: rnd(21.5, 23.5) });
+    if (type === 'wrist') Object.assign(d, { name: 'Wrist spinner', turn: -off * rnd(2.1, 3.6), line: off * rnd(0.02, 0.32) });
+    if (type === 'wrongun') Object.assign(d, { name: "Wrong 'un", turn: off * rnd(1.9, 3.2), line: off * rnd(-0.05, 0.25) });
+    if (type === 'slider') Object.assign(d, { name: 'Slider', turn: off * rnd(0.5, 1.1), line: off * rnd(-0.06, 0.12), speed: rnd(24.5, 26.5), keep: 0.93, lift: 0.88 });
+    if (type === 'loop') Object.assign(d, { name: 'Looper', turn: -off * rnd(2.1, 3.4), speed: rnd(20, 22), length: rnd(3.6, 5), dip: 2.6, lift: 1.12 });
+    if (type === 'drifter') Object.assign(d, { name: 'Drifter', turn: -off * rnd(2, 3.2), swing: off * rnd(3, 5), line: off * rnd(0, 0.25) });
     if (type === 'skid') Object.assign(d, { name: 'Skidder', turn: 0, speed: rnd(25, 27), length: rnd(3.8, 5.4), line: off * rnd(-0.06, 0.14), lift: 0.8, keep: 0.95 });
   }
   d.kind = kind; d.left = !!own?.left; if (own) { d.speed *= own.speed; if (kind === 'spin') d.turn *= own.turn || 1; }
   d.keep ??= kind === 'spin' ? 0.82 : 0.9;
   // Spin slows down less than pace does on the easier levels, or it would be unplayably loopy, but it is always the slower of the two.
   d.speed *= kind === 'spin' ? mix(1, L.pace, 0.62) : L.pace;
-  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= mix(0.45, 1, L.pace);
+  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= mix(kind === 'spin' ? 0.62 : 0.45, 1, L.pace); if (kind === 'spin') d.line -= d.turn * 0.035; // it is still turning as it goes past the bat
   return d;
 }
 

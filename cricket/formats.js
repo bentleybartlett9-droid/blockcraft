@@ -13,6 +13,7 @@ export const MODES = {
   cup: { name: 'World cup', blurb: 'Win three T10 knockouts to lift the trophy.', balls: 60, rpb: 1.75, pw: 0.066, cup: true },
   five: { name: 'Five-over bash', blurb: 'Five overs each, five wickets, every ball played.', balls: 30, wickets: 5, rpb: 1.9, pw: 0.075, whole: true },
   duel: { name: 'Pass the bat', blurb: 'Two players, one headset. Two overs each.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, duel: true },
+  trio: { name: 'Three-way', blurb: 'Three players, one headset. Two overs each, an over at a time.', balls: 12, wickets: 3, rpb: 1.6, pw: 0.08, whole: true, duel: true, trio: true },
   chase: { name: 'Quick chase', blurb: '18 balls to win the match.', solo: true, balls: 18, wickets: 4, chase: true },
   sixes: { name: 'Six hitting', blurb: '12 balls to hit. How many can you clear?', solo: true, balls: 12 },
   targets: { name: 'Targets', blurb: 'Hit the ball through the glowing gate. 12 balls.', solo: true, balls: 12 },
@@ -120,27 +121,49 @@ export class Game {
     this.mode = mode; this.level = level; this.pace = pace; this.role = role; this.f = rules(mode, o.opt); this.card = []; this.round = 0; this.over = false; this.innings = null; this.ballsLeft = this.f.test ? 2700 : Infinity;
     this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; Object.assign(this, o); // o.opt: a length of your own. o.names: who is playing, when it is not simply you. o.person: the other side is a real one
   }
-  static load(d) { const g = Object.assign(Object.create(Game.prototype), d); g.f = rules(g.mode, g.opt); g.ballsLeft ??= Infinity; g.balls ??= Infinity; if (g.innings) { for (const k of ['maxBalls', 'maxWickets']) g.innings[k] ??= Infinity; g.innings = Object.assign(Object.create(Innings.prototype), g.innings); if (!g.innings.bats) g.deal(g.innings); } return g; }
+  static load(d) { const g = Object.assign(Object.create(Game.prototype), d); g.f = rules(g.mode, g.opt); g.ballsLeft ??= Infinity; g.balls ??= Infinity; if (g.innings) { for (const k of ['maxBalls', 'maxWickets']) g.innings[k] ??= Infinity; g.innings = Object.assign(Object.create(Innings.prototype), g.innings); if (!g.innings.bats) g.deal(g.innings); } if (g.seats) { g.seats = g.seats.map(n => Object.assign(Object.create(Innings.prototype), n)); g.innings = g.seats[g.seat]; } return g; }
   save() { const { f, ...d } = this; return JSON.parse(JSON.stringify(d)); } // Infinity is stored as null
   get solo() { return !!this.f.solo; }
   get bowling() { return !!this.innings && this.innings.who === 'foe' && !this.f.duel; }
   squad(who) {
-    const l = k => SQUAD[k].split(','); if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
+    const l = k => SQUAD[k].split(','); if (this.f.trio) { const s = l(who === 'foe' ? 'away' : 'you'); if (who === 'you') s[0] = this.names[this.seat]; return s; } if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
     if (who === 'foe') { const s = l(SQUAD[this.foe] ? this.foe : 'away'); if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l('you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
     const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
-  name(who) { return this.names ? this.names[who === 'you' ? 0 : 1] : who === 'you' ? this.me : this.foe; }
+  name(who) { return this.f.trio ? this.names[this.seat] : this.names ? this.names[who === 'you' ? 0 : 1] : who === 'you' ? this.me : this.foe; }
   total(who) { return this.card.filter(c => c.who === who).reduce((s, c) => s + c.runs, 0); }
   get day() { return this.f.test ? Math.min(5, Math.floor((2700 - this.ballsLeft) / 540) + 1) : 1; }
   get wear() { return this.f.test ? Math.min(1, (2700 - this.ballsLeft + (this.innings?.balls || 0)) / 2700) : Math.min(0.35, (this.card.length * 0.15) + (this.innings?.balls || 0) / 1500); }
   get powerplay() { const n = this.innings; return !!n && !this.solo && !this.f.test && !this.f.whole && n.balls < n.maxBalls * 0.3; }
   plays(who) { return this.f.duel || this.role === 'both' || (who === 'you') === (this.role === 'bat'); }
 
+  // ---- three players, an over at a time in turn. seats: an innings for each of them, and seat: who is in ----
+  trio() {
+    this.names ??= ['Player 1', 'Player 2', 'Player 3']; this.seats = this.names.map((_, i) => { this.seat = i; return this.deal(new Innings({ maxBalls: 6, cap: this.balls, maxWickets: this.f.wickets })); }); this.seat = 0; this.innings = this.seats[0];
+    return this.turn(`${this.names[0]} bats first. One over, then pass the headset on.`);
+  }
+  table() { return this.seats.map((n, i) => [this.names[i], n]).sort((a, b) => b[1].runs - a[1].runs); }
+  turn(sub, title) { const n = this.innings, who = this.names[this.seat]; return { title: title || `${who} to bat`, sub, lines: [this.seats.map((q, i) => `${this.names[i]} ${this.fmt({ runs: q.runs, wkts: q.wickets })}`).join('     '), n.wickets ? `${who} has ${n.maxWickets - n.wickets} wicket${n.maxWickets - n.wickets === 1 ? '' : 's'} left.` : `${n.maxWickets} wickets each over the whole match.`], go: 'Start batting' }; }
+  passOn() {
+    const s = this.seats, N = s.length, can = n => n.balls < n.cap && n.wickets < n.maxWickets; let title = '', j = [...Array(N)].map((_, k) => (this.seat + k + 1) % N).find(q => can(s[q]));
+    if (j === undefined) {
+      const top = Math.max(...s.map(n => n.runs)), tied = s.filter(n => n.runs === top); if (tied.length < 2) return this.trioEnd();
+      for (const n of tied) { n.cap = n.balls + 6; n.maxWickets = n.wickets + 2; n.on = n.on.map(i => n.bats[i].out ? n.in() : i); } j = s.indexOf(tied[0]); title = `Tied on ${top}! One more over each`;
+    }
+    const n = s[j], rest = s.filter(q => q !== n), last = n.balls + 6 >= n.cap && !rest.some(can), best = Math.max(...rest.map(q => q.runs)); if (last && n.runs > best) return this.trioEnd();
+    this.seat = j; this.innings = n; n.done = n.won = false; n.maxBalls = Math.min(n.cap, n.balls + 6); n.target = last ? best + 1 : null; const who = this.names[j], need = best + 1 - n.runs;
+    return this.turn(last ? `${who} needs ${need} to win from ${n.maxBalls - n.balls} balls.` : title ? `${who} goes first.` : `Pass the headset to ${who}. ${need > 1 ? `${need - 1} behind.` : need === 1 ? 'Level at the top.' : 'In front.'}`, title);
+  }
+  trioEnd() {
+    this.over = true; const T = this.table(), [[w, a], [, b]] = T, d = a.runs - b.runs; this.card = this.seats.map((n, i) => ({ who: 'you', n: this.names[i], runs: n.runs, wkts: n.wickets, balls: n.balls, ...this.sheet(n) }));
+    return { title: `${w} wins!`, sub: `By ${d} run${d === 1 ? '' : 's'}.`, lines: T.map(([n, q], i) => `${i + 1}.  ${n}: ${q.runs}/${q.wickets} from ${q.balls} balls. Fours ${q.fours}, sixes ${q.sixes}.`), win: true, end: true };
+  }
   // Begin. Returns a screen to show, or null to start at once.
   start() {
+    if (this.f.trio) return this.trio();
     if (this.solo) {
       const o = { who: this.f.bowl ? 'foe' : 'you', maxBalls: this.f.balls, maxWickets: this.f.wickets ?? Infinity };
       if (this.f.chase) o.target = Math.round(this.f.balls / 6 * LEVELS[this.level].rpo * (this.f.hard || 1) * rnd(0.85, 1.15)) + 1;
@@ -228,7 +251,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
   declare() { this.innings.done = true; this.innings.dec = true; }
   // The innings being played has ended. Returns the next screen.
   next() {
-    const n = this.innings;
+    const n = this.innings; if (this.f.trio) return this.passOn();
     if (this.solo) { this.over = true; return this.soloEnd(); }
     this.card.push({ who: n.who, runs: n.runs, wkts: n.wickets, balls: n.balls, dec: n.dec, ...this.sheet(n) }); if (this.f.test) this.ballsLeft -= n.balls;
     (this.played ??= []).push({ who: n.who, runs: n.made, wkts: n.lost - (n.runouts || 0), faced: n.faced });

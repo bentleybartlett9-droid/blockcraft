@@ -30,11 +30,16 @@ function openSave() { // the save of whoever is playing now
   for (const k of Object.keys(S)) delete S[k]; Object.assign(S, fresh(), loadSave()); for (const k of ['angle', 'twist', 'turn', 'grip', 'hold']) delete S[k]; if (!S.straight) { S.straight = true; S.twoRef = null; S.lean = 0; } // angles saved by older versions
   if (!S.everyBall) { S.everyBall = true; S.pace = 'all'; if (S.saved) S.saved.pace = 'all'; } // skipping overs used to be the default, and looked like runs and wickets out of nowhere
   S.career = upgradeCareer(S.career); if (S.savedCareer && S.savedCareer.role !== 'bat') S.savedCareer = null; // careers are for batters now
-  if (S.mine) { S.guest = setup(); Object.assign(S, S.mine); S.mine = null; } // closed while the second player was in
+  if (S.mine) { S[S.seat === 2 ? 'guest2' : 'guest'] = { ...setup(), id: S.seatId }; Object.assign(S, S.mine); S.mine = null; S.seat = 0; } // closed while the second player was in
   if (S.saved?.career) S.saved = null; // the old career only knew team totals
 }
 openSave(); const slot = g => g.career ? 'savedCareer' : g.tour !== undefined ? 'savedTour' : 'saved', kept = g => !g.solo || g.mode === 'own'; /* a career match, a tournament one and a quick one are kept apart. Practice is not kept */
-function guestBats(on) { if (!!on === !!S.mine) return; if (on) { S.mine = setup(); Object.assign(S, S.guest || S.mine); } else { S.guest = setup(); Object.assign(S, S.mine); S.mine = null; } bat.userData.set(S.bat); batFresh = false; save(); }
+const theirs = id => { const d = id === undefined ? {} : loadSave(id), f = fresh(); return d.hand ? Object.fromEntries(SETUP.map(k => [k, d[k] ?? f[k]])) : null; }; // how somebody with a save of their own likes to bat
+// Who has the bat: 0 (or false) whoever the save belongs to, 1 or 2 somebody else. id: that person's own save, if they have one.
+function guestBats(on, id) {
+  const i = +on || 0, at = S.mine ? S.seat || 1 : 0, box = n => n === 2 ? 'guest2' : 'guest'; if (i === at) return; if (at) S[box(at)] = { ...setup(), id: S.seatId }; else S.mine = setup();
+  if (i) { const g = S[box(i)], { id: was, ...set } = g || {}; Object.assign(S, g && was === id ? set : theirs(id) || (g ? set : S.mine)); S.seat = i; S.seatId = id; } else { Object.assign(S, S.mine); S.mine = null; S.seat = 0; } bat.userData.set(S.bat); batFresh = false; save();
+}
 let canSave = true; const save = () => { canSave = store(S); }; addEventListener('pagehide', save);
 const bowling = () => !!game?.bowling, lvl = () => game?.level ?? S.level, team = () => !!net && game?.mode === 'team', watching = () => team() && !!match?.striker && match.striker.p !== (net.host ? 0 : 1), off = () => (bowling() ? net?.side ?? 1 : watching() ? net.hand ?? 1 : S.hand === 'right' ? 1 : -1); // which way the batter's off side is: +1 for a right-hander
 let match = null, last = { speed: '', name: '' }, game = null, gate = null, caption = '';
@@ -147,13 +152,14 @@ function showOut(how, why, made, time) {
 const hudTex = tex(1024, 600, () => {}), hud = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.289), new THREE.MeshBasicMaterial({ map: hudTex, transparent: true, toneMapped: false })); hud.rotation.order = 'YXZ'; scene.add(hud);
 function need() {
   const m = match; if (!m) return ''; const md = game.mode, b = m.maxBalls - m.balls, bw = bowling(), who = game.f.duel ? `${game.name(m.who)} needs` : bw ? 'They need' : 'Need';
+  if (md === 'trio' && m.target === null) return game.seats.map((q, i) => q === m ? '' : `${game.names[i]} ${q.runs}`).filter(Boolean).join(', ') + `. ${b} to go`;
   if (md === 'nets') return 'Nets: play your shots'; if (md === 'bowlnets') return 'Nets: bowl away'; if (md === 'zones') return `Land it in the box. ${b} ball${b === 1 ? '' : 's'} left`; if (md === 'survival') return 'Do not get out'; if (md === 'rearguard') return `Survive ${b} more ball${b === 1 ? '' : 's'}`;
   if (game.f.test) return m.target !== null ? `${who} ${Math.max(0, m.target - m.runs)} to win` : `Day ${Math.min(5, Math.floor((2700 - game.ballsLeft + m.balls) / 540) + 1)}, ${Math.max(0, Math.floor(b / 6))} overs left`;
   if (b === Infinity) return m.target !== null ? `${who} ${Math.max(0, m.target - m.runs)} more. No limit on overs` : 'No limit on overs. Stay in!';
   return m.target !== null ? `${who} ${Math.max(0, m.target - m.runs)} from ${b} ball${b === 1 ? '' : 's'}` : `${b} ball${b === 1 ? '' : 's'} left${game.powerplay ? ', powerplay' : ''}`;
 }
 const oversOf = (b, set) => set === 5 ? `${b}` : `${Math.floor(b / 6)}.${b % 6}`;
-const teamName = who => !game ? '' : who === 'foe' ? game.foe : game.f.duel || game.many ? game.name('you') : game.side || 'Your team';
+const teamName = who => !game ? '' : game.f.duel ? game.name(who) : who === 'foe' ? game.foe : game.many ? game.name('you') : game.side || 'Your team';
 const BALLS = { W: '#e0303e', 4: '#1c9a5f', 6: '#8a4dff', Wd: '#c98a00' };
 // The television scoreboard: the total, both batters with runs and balls, the bowler's figures and this over.
 function board(g, H, foot) {
@@ -204,8 +210,8 @@ let card = null; // the innings open in the scorecard, or null
 const ptr = { x: 0, y: 0 }; let moving = null; // where you are pointing on the menu, and the fielder you are moving (null: the page for it is closed)
 let buttons = [], hover = -1, state = 'title', paused = false, result = null, page = 'play';
 const menuOpen = () => state === 'menu' || paused;
-const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'duel'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Practice: ['nets', 'bowlnets', 'zones', 'defend', 'wickets'], 'Your own': ['own', 'golden', 'tour'] };
-const BADGE = { own: ['SET', '#e0561f'], golden: ['1W', '#c79a1e'], tour: ['DRAW', '#7b3ff2'], t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], zones: ['SPOT', '#16a05a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
+const GROUPS = { Matches: ['t20', 'odi', 'test', 't10', 'five', 'hundred', 'super', 'cup', 'golden'], Challenges: ['sixes', 'chase', 'death', 'targets', 'boundary', 'express', 'spinweb', 'survival', 'rearguard'], Practice: ['nets', 'bowlnets', 'zones', 'defend', 'wickets', 'own'], 'With mates': ['duel', 'trio', 'tour'] };
+const BADGE = { own: ['SET', '#e0561f'], golden: ['1W', '#c79a1e'], tour: ['DRAW', '#7b3ff2'], t20: ['T20', '#7b3ff2'], odi: ['50', '#1f8fe0'], test: ['TEST', '#c0392f'], t10: ['T10', '#e0561f'], hundred: ['100', '#d61f7a'], super: ['S/O', '#e09a00'], cup: ['CUP', '#c79a1e'], duel: ['1v1', '#14997a'], trio: ['1v1v1', '#d61f7a'], sixes: ['6', '#7b3ff2'], chase: ['18', '#e0561f'], five: ['T5', '#0f9bb0'], death: ['DEATH', '#a3182b'], boundary: ['4+6', '#1c9a5f'], express: ['FAST', '#e09a00'], spinweb: ['SPIN', '#14997a'], rearguard: ['SAVE', '#4a63c9'], targets: ['+10', '#16a05a'], survival: ['1W', '#c0392f'], nets: ['BAT', '#1f8fe0'], bowlnets: ['BOWL', '#14997a'], zones: ['SPOT', '#16a05a'], defend: ['6', '#c0392f'], wickets: ['W', '#d61f7a'] };
 let group = Object.keys(GROUPS).find(k => GROUPS[k].includes(S.mode)) || 'Matches';
 function drawMenu() {
   const { g } = menuTex.userData; buttons = [];
@@ -234,7 +240,7 @@ function drawMenu() {
   if (moving !== null) fieldPage(g, text, btn);
   else if (card !== null && sheets.length) {
     card = clamp(card, 0, sheets.length - 1); const c = sheets[card], set = c.set || 6; wheel.on &&= !!c.shots?.length;
-    text(`${teamName(c.who)}  ${c.runs}/${c.wkts}`, 44, 60, 56, '#fff', 620, 900); text(`${oversOf(c.balls, set)} ${set === 5 ? 'balls' : 'overs'}`, 690, 62, 34, '#c9d4f4', 250);
+    text(`${c.n || teamName(c.who)}  ${c.runs}/${c.wkts}`, 44, 60, 56, '#fff', 620, 900); text(`${oversOf(c.balls, set)} ${set === 5 ? 'balls' : 'overs'}`, 690, 62, 34, '#c9d4f4', 250);
     if (sheets.length > 1) { btn(960, 20, 90, 74, '\u2039', 0, () => { card = Math.max(0, card - 1); }, 0, 56); text(`${card + 1} of ${sheets.length}`, 1110, 58, 30, '#fff', 110, 700, 'center'); btn(1170, 20, 90, 74, '\u203a', 0, () => { card++; }, 0, 56); } btn(1276, 20, 128, 74, 'Back', 0, () => { card = null; }, 1, 32);
     if (wheel.on) { shotMap(g, c, text, btn); menuTex.needsUpdate = true; return; } if (c.shots?.length) btn(950, 816, 446, 100, 'Shot map', 0, () => { wheel.on = true; wheel.who = -1; }, 0, 38);
     const N = c.bats.slice(-11), col = (l, x, y, s = 24, k = '#8fa3dc', wt = 700) => text(l, x, y, s, k, 90, wt, 'right');
@@ -501,6 +507,7 @@ let simNext = false, declareNext = false;
 function newMatch() {
   if (S.mode === 'tour') { page = 'tour'; toMenu(); return; } const o = { player: S.name }, q = S.goal;
   if (S.mode === 'own') Object.assign(o, { goal: q.runs, opt: { balls: q.overs ? q.overs * 6 : Infinity, wickets: q.wickets } }); if (S.mode === 'golden') o.opt = lengthOf(S.goldOvers, true);
+  if (MODES[S.mode].duel) { const U = users().sort((a, b) => b.on - a.on).slice(0, S.mode === 'trio' ? 3 : 2); o.ids = U.map(u => u.id); if (U[1]) S.guest = null; if (U[2]) S.guest2 = null; /* they bat the way their own save says */ o.names = U.map(u => u.name); while (o.names.length < (S.mode === 'trio' ? 3 : 2)) { let n = o.names.length + 1; while (o.names.includes(`Player ${n}`)) n++; o.names.push(`Player ${n}`); } } // the people with saves on this headset play first
   launch(new Game(S.mode, S.level, S.pace, S.role, o), S.ground);
 }
 function launch(g, ground) { result = null; tracker.fresh(); game = g; g.ground = ground; wipeBat(); toCrease(); if (kept(g)) S[slot(g)] = null; toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
@@ -509,7 +516,7 @@ const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
 function careerMatch() {
   const c = S.career, f = fixture(c, S.level); if (c.dropped) { const won = sitOut(c, f.foe, MODES[f.mode].name); save(); home(); page = 'career'; careerNote = `The side ${won ? 'won' : 'lost'} without you. You are back in for the next one.`; return; }
   careerNote = ''; launch(new Game(f.mode, f.level, S.pace, 'bat', { foe: f.foe, career: true, player: S.name || 'You', side: TIERS[c.tier], part: { pos: c.pos }, goals: c.goals }), f.ground); }
-const whoseBat = () => { const h = game?.hs, foe = match?.who === 'foe'; guestBats(!!game && !game.over && (h ? (foe && h[1] !== null ? h[1] : h[0]) > 0 : game.f.duel && foe)); }; // hs: which people a tournament match is between
+const whoseBat = () => { const h = game?.hs, foe = match?.who === 'foe'; if (game?.f.trio) { guestBats(game.over ? 0 : game.seat, game.ids?.[game.seat]); return; } guestBats(!!game && !game.over && (h ? (foe && h[1] !== null ? h[1] : h[0]) > 0 : game.f.duel && foe), h ? undefined : game?.ids?.[1]); }; // hs: which people a tournament match is between
 function begin(screen) { match = game.innings; whoseBat(); drawScore(); keep(); if (screen) { result = screen; toMenu(); } else toGuard(); }
 function resume(from = S.saved) { wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
 function keep() { if (game && !net && kept(game)) S[slot(game)] = !game.over && match ? game.save() : null; save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
@@ -592,7 +599,7 @@ function newBall() {
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' || game.mode === 'daily' ? 1 : 1.5;
-  const p = P.PITCHES[game.ground] || {}; d.turn *= d.kind === 'spin' ? p.turn || 1 : 1; d.swing *= p.swing || 1; d.keep *= p.keep || 1; const most = 11.5 * (bowling() ? 1 : P.LEVELS[lvl()].pace); d.swing = clamp(d.swing, -most, most); d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
+  const p = P.PITCHES[game.ground] || {}; d.turn = d.kind === 'spin' ? clamp(d.turn * (p.turn || 1), -5.2, 5.2) : d.turn; d.swing *= p.swing || 1; d.keep *= p.keep || 1; const most = 11.5 * (bowling() ? 1 : P.LEVELS[lvl()].pace); d.swing = clamp(d.swing, -most, most); d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
 function startRunup() { sameForAll(runIn); }
 function runIn() {
   if (team() && net.told < ballNo()) { if (T > 3 && !popup.visible) show(`Waiting for ${mateIn()}`, '', '#ffc93c', 2); return; }
@@ -807,7 +814,7 @@ function bowlAim(dt) {
 function pcBowlDown(button) { if (state !== 'aim') { return; } if (button === 2) { swapBall(); return; } power = { t: 0, v: 0 }; }
 function pcBowlUp() {
   if (state !== 'aim' || !power || paused) return; const v = power.v, err = (v - 0.85) * 1.6; power = null; meter(0);
-  const spin = S.ball === 'spin', mv = S.move || 0, L = 0.35 + 0.65 * v; bowlIt({ kind: S.ball, speed: spin ? 17 + 8 * v : 20 + 20 * L * v + 0, err: { up: err * 0.12 + rnd(-0.02, 0.02), side: rnd(-1, 1) * (0.01 + Math.abs(err) * 0.03) }, turn: spin ? [0.1, 1.7, -1.7][mv] * rnd(0.7, 1.1) : rnd(-0.3, 0.3), swing: spin ? 0 : [0, 7, -7][mv] * rnd(0.7, 1.1) });
+  const spin = S.ball === 'spin', mv = S.move || 0, L = 0.35 + 0.65 * v; bowlIt({ kind: S.ball, speed: spin ? 17 + 8 * v : 20 + 20 * L * v + 0, err: { up: err * 0.12 + rnd(-0.02, 0.02), side: rnd(-1, 1) * (0.01 + Math.abs(err) * 0.03) }, turn: spin ? [0.1, 3.2, -3.2][mv] * rnd(0.7, 1.1) : rnd(-0.3, 0.3), swing: spin ? 0 : [0, 7, -7][mv] * rnd(0.7, 1.1) });
 }
 function track(h, dt) { const p = new THREE.Vector3(), q = new THREE.Quaternion(); h.grip.updateWorldMatrix(true, false); h.grip.matrixWorld.decompose(p, q, v1); trackLog.push({ t: (trackLog.at(-1)?.t || 0) + dt, p, q }); if (trackLog.length > 14) trackLog.shift(); }
 function letGo() {
@@ -819,6 +826,7 @@ function sendBall(run) { if (net) net.send({ k: 'bowl', run, F: fielders.slice(0
 function bowlIt(o, from) { // o: kind, speed, turn, swing, and either err or the hand's direction
   D = { kind: o.kind, speed: o.speed, length: Math.max(0.9, -aimRing.position.z), line: aimRing.position.x, turn: o.turn, swing: o.swing, keep: o.kind === 'spin' ? 0.82 : 0.9, round: S.round }; condition(D); aimRing.visible = false; popup.visible = false;
   const go = pos => {
+    if (game.mode === 'zones') for (let k = 0, want = D.line; k < 3; k++) { const b = P.newDelivery(pos, P.solveDelivery(pos, D).vel, D); for (let i = 0; i < 1200 && !b.bounced; i++) P.stepDelivery(b, 1 / 400); D.line += want - b.p.x; } // here the ring is where it lands, however much it turns
     D.release = pos; const ideal = P.solveDelivery(pos, D), v = ideal.vel; let e = o.err;
     if (!e) { const up = d => Math.asin(clamp(d.y / Math.hypot(d.x, d.y, d.z), -1, 1)), side = d => Math.atan2(d.x, d.z); e = { up: up(o.dir) - up(v), side: side(o.dir) - side(v) }; }
     const n = NERVE[lvl()]; D.length = clamp(D.length - clamp(e.up, -0.5, 0.5) * 9 * n, 0.9, 13.5); D.line = clamp(D.line + clamp(e.side, -0.5, 0.5) * 5 * n, -2, 2);
