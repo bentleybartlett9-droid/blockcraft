@@ -20,6 +20,7 @@ import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
 import { Squad, loadPeople } from './players.js';
 import { buildDogs, reached, RUNS } from './dogs.js';
+import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
 import { STARS } from './stars.js';
@@ -35,7 +36,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {} }), S = {};
+const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, book: null, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {} }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SPORTS = [['bowling', 'Ten-pin bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball'], ['tabletennis', 'Table tennis'], ['darts', 'Darts']];
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
@@ -553,12 +554,15 @@ function boards() {
   else if (c) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw), w = catching() === 'slips' ? 1 : -1; hud.position.set(c.x + w * x * k - z * s, 0.8, c.z - w * x * s - z * k); hud.rotation.set(-0.15, c.yaw - w * a, 0); }
   else { hud.position.set(-o * x, 0.8, -1 - z); hud.rotation.set(-0.15, o * a, 0); tracker.board.position.set(o * x, 0.8, -1 - z); tracker.board.rotation.set(-0.15, -o * a, 0); }
 }
-let setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
+// What the other side has worked out about whoever is batting. With several people on one headset, each has their own page.
+let books = {}; const NOT_LEARNT = /nets|pick|targets|zones|round|sixes|daily|slips|high/;
+function mind() { if (!game || !match || net || bowling() || catching() || game.dayNo !== undefined || NOT_LEARNT.test(game.mode)) return null; if (game.f.duel || game.f.trio) return books[match.who + (game.seat ?? '')] ??= learn.book(null); return S.book = learn.book(S.book); }
+let setMen = null, setTold = '', setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
 function setField(kind) {
   const m = match, rate = m && m.balls > 5 ? m.runs / m.balls : 0, tests = game?.f.test || /survival|rearguard|spinweb/.test(game?.mode);
-  if (!m || m !== setFor || m.balls === 0 || m.atBreak) { const back = m === setFor && setStyle === 'defend'; setFor = m; setStyle = tests ? (rate > 1.1 ? 'balanced' : 'attack') : rate > (back ? 1.2 : 1.7) ? 'defend' : 'balanced'; }
+  if (!m || m !== setFor || m.balls === 0 || m.atBreak) { const back = m === setFor && setStyle === 'defend'; setFor = m; setStyle = tests ? (rate > 1.1 ? 'balanced' : 'attack') : rate > (back ? 1.2 : 1.7) ? 'defend' : 'balanced'; setMen = null; }
   const style = bowling() ? S.field : setStyle; let deep = game && !tests && !game.solo ? (game.powerplay ? 2 : 5) : 9;
-  fieldOf(style, bowling() ? kind : 'pace').forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; if (yard().r && r > 10) r = 10 + (r - 10) * 0.36; const h = fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }, q = P.radius(h), m = P.FIELD.r - 3; if (q > m) { h.x *= m / q; h.z = P.FIELD.cz + (h.z - P.FIELD.cz) * m / q; } });
+  const q = mind(), usual = fieldOf(style, bowling() ? kind : 'pace'); if (q) setMen ??= learn.field(q, lvl(), usual, deep); (q ? setMen.F : usual).forEach(([a, r], i) => { if (r > 40 && --deep < 0) r = 29; const t = a * Math.PI / 180; if (yard().r && r > 10) r = 10 + (r - 10) * 0.36; const h = fielders[i].home = { x: off() * Math.sin(t) * r, z: -Math.cos(t) * r }, q = P.radius(h), m = P.FIELD.r - 3; if (q > m) { h.x *= m / q; h.z = P.FIELD.cz + (h.z - P.FIELD.cz) * m / q; } });
   keeper.home = { x: off() * 0.25, z: kind === 'pace' ? 4 + 7 * (bowling() ? 0.75 : P.LEVELS[lvl()].pace) : 1.7 };
 }
 const bowlX = () => S.round ? -0.78 : 0.6; // which side of the stumps you bowl from
@@ -579,7 +583,7 @@ function newMatch() {
   launch(new Game(S.mode, S.level, S.pace, S.role, o), S.ground);
 }
 const JUST_US = /tour|versus|team|career|boss|show|sixes/;
-function launch(g, ground, sure) { result = null; if (!sure && kept(g) && slot(g) === 'saves' && S.saves.length >= MAX_SAVES) { if (game) home(); full = () => launch(g, ground, true); sureSave = ''; page = 'saves'; toMenu(); return; } giveBack(); g.him = !g.career && !g.f.duel && !g.f.trio && !g.names && !JUST_US.test(g.mode) && S.clones ? nameOf(myLook().who) : null; tracker.fresh(); game = g; g.ground = ground; wipeBat(); toCrease(); if (kept(g)) putBy(g, null); toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
+function launch(g, ground, sure) { result = null; if (!sure && kept(g) && slot(g) === 'saves' && S.saves.length >= MAX_SAVES) { if (game) home(); full = () => launch(g, ground, true); sureSave = ''; page = 'saves'; toMenu(); return; } giveBack(); g.him = !g.career && !g.f.duel && !g.f.trio && !g.names && !JUST_US.test(g.mode) && S.clones ? nameOf(myLook().who) : null; tracker.fresh(); game = g; g.ground = ground; books = {}; setTold = ''; if (!g.solo) S.book = learn.newMatch(S.book); wipeBat(); toCrease(); if (kept(g)) putBy(g, null); toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
 const playStage = i => { rung = i; const g = stage(i, S.level); launch(g, g.ground); };
 sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: id => { switchUser(id); page = 'showdown'; }, save, hand: h => { if (h) { Object.assign(S, h.hand ? h : { hand: h, ctrl: null, twoRef: null }); batFresh = false; save(); } return { hand: S.hand, ctrl: S.ctrl, twoRef: S.twoRef }; }, play: (lv, seed) => { const g = showGame(seed, lv); launch(g, g.ground); }, draw: () => { if (menuOpen() && !paused) drawMenu(); }, open: () => { page = 'showdown'; if (menuOpen()) drawMenu(); }, home: () => { page = 'play'; } });
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
@@ -666,7 +670,7 @@ function newBall() {
   if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
   fielders.forEach(f => { f.back = null; }); if (catching()) { catchReady(); return; } bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trail.cut(); swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
-  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', facing().st); lightParts();
+  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : null; if (!D) { const q = mind(), make = () => P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', facing().st); D = q ? learn.choose(q, lvl(), off(), make) : make(); } lightParts();
   if (match.balls === 0 || match.atBreak || (lvl() === 'insane' && Math.random() < 0.3)) roundNow = !/sixes|pick/.test(game.mode) && Math.random() < 0.3; D.round = roundNow;
   bowler.mirror(D.left); umpire.home.x = -Math.sign(action(D).x) * 0.9; // the umpire keeps out of the way of the run-up
   if (game.mode === 'express') D.speed *= 1.22 + match.balls * 0.012; if (game.mode === 'spinweb') D.turn *= 1.6;
@@ -677,8 +681,9 @@ function newBall() {
   const st = action(D), b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 6);
   names(); for (const f of [...fielders, umpire]) if (f !== bowler) { f.back = stepBack(f); goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6); }
   state = 'ready'; T = 0; taps = 0; drawScore();
-  const q = match.bowler, own = P.STYLES[facing().st], newOne = q && own && !met.startsWith(q.n + own.name); callBetween(newBat ? 'newbat' : newOne && match.balls && odds(0.6) ? own.kind === 'spin' ? 'bowl.spin' : own.speed > 1.05 ? 'bowl.quick' : 'bowl.pace' : ''); if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
-  else if (q && own && met !== q.n + own.name + roundNow) { const same = met.startsWith(q.n + own.name); met = q.n + own.name + roundNow; show(q.n, same ? `Now ${roundNow ? 'round' : 'over'} the wicket` : `${own.name}${roundNow ? ', round the wicket' : ' from the far end'}`, '#fff', 1.7); }
+  let shift = ''; { const m = mind() && setMen, i = m ? m.moved.find(i => !setTold.includes(`${m.F[i]}`)) : undefined; if (i !== undefined) { shift = placeName(m.F[i]).toLowerCase(); setTold = m.moved.map(j => `${m.F[j]}`).join(' '); } }
+  const q = match.bowler, own = P.STYLES[facing().st], newOne = q && own && !met.startsWith(q.n + own.name); callBetween(newBat ? 'newbat' : shift && box.has('field') ? 'field' : newOne && match.balls && odds(0.6) ? own.kind === 'spin' ? 'bowl.spin' : own.speed > 1.05 ? 'bowl.quick' : 'bowl.pace' : ''); if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
+  else if (q && own && met !== q.n + own.name + roundNow) { const same = met.startsWith(q.n + own.name); met = q.n + own.name + roundNow; show(q.n, same ? `Now ${roundNow ? 'round' : 'over'} the wicket` : `${own.name}${roundNow ? ', round the wicket' : shift ? '' : ' from the far end'}${shift ? `. They move a man to ${shift}` : ''}`, '#fff', shift ? 2.6 : 1.7); }
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' || game.dayNo !== undefined ? 1 : 1.5;
@@ -778,6 +783,7 @@ function celebrate(r) {
 function finish(r, big, small, color = '#fff', wait = 3) {
   state = 'done'; const wicket = r.wicket, bw = bowling();
   if (net && !net.owner) return; // the batter's headset keeps the score
+  const pupil = !r.wide && D && mind(); if (pupil) learn.note(pupil, D, off(), { runs: r.runs || 0, wicket: r.wicket && !r.runout && r.how !== 'hw', missed: !hitInfo, a: hitInfo ? Math.atan2(hitInfo.v.x * off(), -hitInfo.v.z) * 180 / Math.PI : undefined, far: r.runs >= 4 });
   if (worthReplay(r)) { replay.until(r.runs === 6 ? 1.3 : r.runs === 4 ? 0.7 : 1.1); replay.of = { kind: r.wicket ? 'out' : r.runs === 6 ? 'six' : 'four', big, small: r.runs === 6 ? `${small}` : small }; if (!r.wicket) wait = 2.6; } else { replay.drop(); replay.of = null; }
   if (bw && !net && !striker.hidden && !wicket) after(0.4, batterBack);
   if (bw && !net && game.mode !== 'zones' && !r.wide) { if (quickest) small = `Your fastest yet: ${last.speed}!`; else if (hitInfo) small = `Your ball ${last.speed}. ${small}`; match.hat = wicket ? (match.hat || 0) + 1 : 0; if (wicket) { buzz(1, 280); after(0.35, () => buzz(0.7, 160)); } }
@@ -807,7 +813,7 @@ function callBall(r, big, three) {
   const w = where(); if (r.runs === 6) { const far = path?.carry || 0, side = /straight/.test(w) ? 'six.straight' : /pull|flick|sweep/.test(w) ? 'six.leg' : /drive|cut/.test(w) ? 'six.off' : ''; return go([yard().r ? 'six.yard' : far > 98 ? 'six.big' : side && odds(0.4) ? side : 'six'], 3, 'x.six', 0.5); }
   if (r.runs === 4) return go([w && (w === 'edge' || odds(0.55)) && box.has(`four.${w}`) ? `four.${w}` : 'four'], 2, w === 'edge' ? '' : 'x.four', 0.45);
   const seen = missed && tracker.info?.verdict || ''; if (seen.startsWith('Going over')) return go(['miss.over'], 1, 'x.miss', 0.3);
-  if (missed) { if (missed < 0.12) return go(['miss.close'], 2, 'x.miss', 0.4); const v = D?.speed * 3.6 || 0; if (v > 137.5 && odds(0.5)) return go([odds(0.5) ? `fast.${Math.min(150, Math.round(v / 5) * 5)}` : 'miss.quick'], 1); return go([D?.kind === 'spin' && Math.abs(D.turn || 0) > 2.4 && odds(0.6) ? 'miss.spin' : 'miss'], 1, 'x.miss', 0.35); }
+  if (missed) { const wise = mind() && learn.trouble(mind(), D, off()) > 0.5 && odds(0.35) && box.has('x.learn'); if (wise) return go(['miss'], 1, 'x.learn', 1); if (missed < 0.12) return go(['miss.close'], 2, 'x.miss', 0.4); const v = D?.speed * 3.6 || 0; if (v > 137.5 && odds(0.5)) return go([odds(0.5) ? `fast.${Math.min(150, Math.round(v / 5) * 5)}` : 'miss.quick'], 1); return go([D?.kind === 'spin' && Math.abs(D.turn || 0) > 2.4 && odds(0.6) ? 'miss.spin' : 'miss'], 1, 'x.miss', 0.35); }
   if (r.runs) { if (odds(quiet ? 0.25 : 0.6)) go([r.runs === 1 ? 'one' : r.runs === 2 ? 'two' : 'three'], r.runs > 2 ? 1 : 0); return; }
   if (odds(quiet ? 0.2 : 0.45)) go(['dot'], 0, 'x.dot', 0.3);
 }

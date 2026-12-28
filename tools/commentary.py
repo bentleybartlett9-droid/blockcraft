@@ -78,6 +78,8 @@ L = {
  'round': (0, ['He is coming round the wicket.'.replace('He is', 'Now'),]),
  'idle': (0, ['> Not a cloud in the sky. What a place to watch cricket.', '> Somebody in the stand is on their third pie.', '> The pitch looks good. There are runs in it.', '> That grass looks magnificent.', '> Fielders on their toes now.', '> I had a bat once. My brother broke it.', '> You have to love this game.']),
  'rain': (0, ['Here comes the rain, and the covers are coming on.']),
+ 'field': (0, ['There is a change in the field. They have worked out where the runs are coming from.', 'The captain is moving a fielder.', 'A little tweak to the field here.']),
+ 'x.learn': (0, ['> The bowler has worked this batter out.', '> They have done their homework.', '> Same trick again. Why would you stop?']),
  'x.close': (1, ['> This is getting very tight.', '> I can hardly watch.', '> One big hit changes everything here.']),
  'last': (2, ['This is the last ball! Everybody is up!']),
  'win': (3, ['That is it! They have won it! What a game!', 'It is all over, and what a win that is!']),
