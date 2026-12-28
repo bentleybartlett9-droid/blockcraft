@@ -10,7 +10,7 @@ const THROW = 33;
 export function plan(b0, sharp = 0.7) {
   const b = { ...b0 }, pts = [{ t: 0, x: b.x, y: b.y, z: b.z, n: 0 }]; let n = 0, first = null, over = null, top = 0, fair = null, t = 0;
   for (let i = 1; t < 14; i++) { t += DT; const r0 = Math.hypot(b.x, b.z), w = step(b, DT), r = Math.hypot(b.x, b.z), a = angle(b.x, b.z); top = Math.max(top, b.y); if (w === 'bounce' && !first) { first = { x: b.x, z: b.z, t }; n = 1; if (r > BASE) fair ??= fairAt(b.x, b.z); }
-    if (!over && Math.abs(a) < Math.PI / 4 + 0.004 && r > fence(a) && r0 <= fence(a) && b.y >= WALL) over = { t, y: b.y, bounced: n > 0, a }; if (fair === null && r > BASE && n) fair = fairAt(b.x, b.z); if (i % 6 === 0 || w) pts.push({ t, x: b.x, y: b.y, z: b.z, n }); if (Math.hypot(b.vx, b.vy, b.vz) < 0.25 && b.y < 0.1) break; if (r > 210 || (r > 60 && b.z > 25)) break; }
+    if (!over && Math.abs(a) < Math.PI / 4 + 0.004 && r > fence(a) && r0 <= fence(a) && b.y >= WALL) over = { t, y: b.y, bounced: n > 0, a }; if (fair === null && r > BASE && n) fair = fairAt(b.x, b.z); if (i % 6 === 0 || w) pts.push(w ? { t, x: b.x, y: b.y, z: b.z, n, w } : { t, x: b.x, y: b.y, z: b.z, n }); if (Math.hypot(b.vx, b.vy, b.vz) < 0.25 && b.y < 0.1) break; if (r > 210 || (r > 60 && b.z > 25)) break; }
   if (over) fair ??= true; fair ??= fairAt(b.x, b.z); const o = { pts, first, top, over, fair, dist: first ? Math.hypot(first.x, first.z) : Math.hypot(b.x, b.z) };
   if (over && !over.bounced) { o.dist = landing(b0); return Object.assign(o, { type: 'homer', bases: 4, end: over.t }); }
   // Who can get to it first?

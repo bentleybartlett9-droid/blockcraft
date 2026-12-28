@@ -98,7 +98,10 @@ export const sfx = {
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   ooh() { if (swell(Math.random() < 0.5 ? 'ooh' : 'ooh2', 0.6, 2.2, 0, 0.5)) return; if (!ctx) return; const t = ctx.currentTime; for (const f of [310, 620]) { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f * 1.35, t); b.frequency.exponentialRampToValueAtTime(f * 0.8, t + 1); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.18); g.gain.exponentialRampToValueAtTime(0.001, t + 1.3); s.connect(b).connect(g); out(g, 0.3); s.start(t, Math.random()); s.stop(t + 1.4); } },
+  // Splitting wood.
+  snap() { if (!ctx) return; bus = middle; burst(4200, 0.6, 0.02, 1.3, 'highpass', 0, 0.6); burst(1500, 1.1, 0.05, 1.1); wood(690, 0.05, 0.6, 0.3); for (let i = 0; i < 7; i++) burst(1800 + Math.random() * 3200, 1.8, 0.018, 0.5 * Math.random(), 'bandpass', 0.03 + Math.random() * 0.16); bus = master; },
   rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };
+export const wires = () => ctx && ctx.state === 'running' ? { ctx, noise, out: under || master } : null; // for noises made somewhere else
 // Spoken commentary, where the browser has a voice.
 export function speak(text, on) { try { if (!on || !ctx || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.12; const vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang === 'en-AU') || vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang?.startsWith('en')) || null; speechSynthesis.speak(u); } catch { /* no voice */ } }
