@@ -29,7 +29,7 @@ const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp
 // ---------- settings ----------
 const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {} }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
-const SPORTS = [['bowling', 'Ten-pin bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball']];
+const SPORTS = [['bowling', 'Ten-pin bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball'], ['tabletennis', 'Table tennis']];
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 let sd = null; // a Showdown across the four sports: see ../sports/showdown.js
 function openSave() { // the save of whoever is playing now
@@ -315,7 +315,7 @@ function drawMenu() {
       btn(44, 816, 440, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); btn(498, 816, 898, 100, S.mode === 'tour' ? 'Tournament' : 'Play', 0, newMatch, 1, 58);
     } else if (page === 'campaign') campaignPage(g, text, btn, plate, wrap);
     else if (page === 'daily') dailyPage(text, btn);
-    else if (page === 'sports') { text('Other sports', 44, 210, 56); SPORTS.forEach(([k, n], i) => { btn(44, 260 + i * 176, MW - 88, 150, n, 0, () => { save(); location.href = `../${k}/`; }, 0, 60); }); btn(44, 816, 400, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); }
+    else if (page === 'sports') { text('Other sports', 44, 210, 56); SPORTS.forEach(([k, n], i) => { btn(44 + (i % 2) * ((MW - 72) / 2), 260 + (i >> 1) * 176, (MW - 104) / 2, 160, n, 0, () => { save(); location.href = `../${k}/`; }, 0, 54); }); btn(44, 816, 400, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); }
     else if (page === 'world') worldPage(g, text, btn);
     else if (page === 'realbat') realPage(text, btn);
     else if (page === 'career') {
