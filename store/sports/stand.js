@@ -1,0 +1,60 @@
+// A stadium for any shape of field: terraces, people, roof, screens and sky. Shared by tennis and baseball.
+import * as THREE from 'three';
+import { crowdTexture } from '../cricket/scenery.js';
+import { tex, canvas, rnd } from './kit.js';
+
+// A closed path round the field, as points with the way out at each one. hx, hz: half sizes. r: how round the corners are.
+export function roundRect(hx, hz, r, n = 9, side = 7) {
+  const p = []; for (const [cx, cz, a0] of [[hx - r, hz - r, 0], [r - hx, hz - r, 90], [r - hx, r - hz, 180], [hx - r, r - hz, 270]]) { for (let i = 0; i <= n; i++) { const a = (a0 + 90 * i / n) * Math.PI / 180; p.push({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, nx: Math.cos(a), nz: Math.sin(a) }); } }
+  const out = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length], far = Math.hypot(b.x - a.x, b.z - a.z), k = far > 6 ? side : 1; for (let j = 0; j < k; j++) out.push({ x: a.x + (b.x - a.x) * j / k, z: a.z + (b.z - a.z) * j / k, nx: a.nx, nz: a.nz }); }); out.push({ ...out[0] }); return out;
+}
+// Any path of points, with the way out worked out from its neighbours.
+export function pathOf(pts, closed = false) { const n = pts.length; return pts.map(([x, z], i) => { const a = pts[closed ? (i + n - 1) % n : Math.max(0, i - 1)], b = pts[closed ? (i + 1) % n : Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return { x, z, nx: dz / l, nz: -dx / l }; }).concat(closed ? [] : []); }
+
+let people = null;
+export function crowdMaterial(o) {
+  people ??= crowdTexture(); const U = { map: { value: people }, uT: { value: 0 }, uE: { value: 0 }, full: { value: o.full ?? 0.9 }, day: { value: o.day ?? 1 }, seatA: { value: new THREE.Color(o.seats[0]) }, seatB: { value: new THREE.Color(o.seats[1] ?? o.seats[0]) }, fanA: { value: new THREE.Color(o.fans?.[0] ?? 0x2355dd) }, fanB: { value: new THREE.Color(o.fans?.[1] ?? 0xd32b3a) }, fans: { value: o.fans ? 0.3 : 0.08 }, look: { value: 0 } };
+  const m = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: 'attribute vec4 seat;varying vec4 s;void main(){s=seat;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform sampler2D map;uniform float uT,uE,full,day,fans,look;uniform vec3 seatA,seatB,fanA,fanB;varying vec4 s;
+    const float WILD[8]=float[8](51.,55.,59.,63.,16.,20.,24.,28.);
+    void main(){float c=floor(s.x),fx=fract(s.x),row=floor(s.z+.5),h=fract(sin(c*12.9898+row*78.233)*43758.5453),h2=fract(h*57.31),h3=fract(h*193.7),h4=fract(h2*71.9),h5=fract(h3*37.7),al=1.;vec3 o;
+      if(mod(c,28.)<2.){if(s.y>.10)discard;o=mix(vec3(.30,.31,.33),vec3(.62,.55,.2),step(.085,s.y));}
+      else if(h>full){if(abs(fx-.5)>.43||s.y>.36||(s.y>.30&&abs(fx-.5)>.34))discard;o=mix(seatA,seatB,step(.5,fract(sin(row*3.7+floor(c/28.)*9.1)*517.3)))*(.35+s.y*2.1);}
+      else{float go=smoothstep(h4*.7,h4*.7+.12,uE*1.1-.04),sc=.9+.14*h3,hop=abs(sin(uT*(5.+3.*h)+h*6.283))*.055*go+.10*go,clap=step(h5*.6,uE)*floor(uT*5.+h*4.),who=floor(h2*32.),top=step(.5,fract(h5*7.3+(floor(uT*(.05+.07*h)+h4*9.)+clap)*.618));
+        if(go>.5&&fract(uT*(.3+.4*h)+h4)>.25){float k=WILD[int(h5*7.99)];top=step(31.5,k);who=k-32.*top;}
+        float x=(fx-.5)/sc+.5+(h4-.5)*.10+look*.05+sin(uT*(.5+h)+h*40.)*.02,y=(s.y-hop)/sc;if(x<.02||x>.98||y>.985)discard;y=max(y,.012);
+        vec2 dx=dFdx(s.xy)*vec2(1./32.,.5),dy=dFdy(s.xy)*vec2(1./32.,.5);vec4 t=textureGrad(map,vec2((who+x)/32.,y*.5+top*.5),dx,dy);al=clamp((t.a-.45)/max(fwidth(t.a),.08)+.5,0.,1.);if(al<.02)discard;vec3 p=t.rgb;
+        vec3 w=h4<.24?vec3(.80,.79,.76):h4<.34?vec3(.05,.06,.075):h4<.42?vec3(.24,.27,.31):h4<.50?vec3(.03,.07,.21):h4<.60?vec3(.08,.27,.60):h4<.70?vec3(.86,.52,.05):h4<.77?vec3(.03,.27,.12):h4<.85?vec3(.56,.04,.04):h4<.92?vec3(.40,.58,.74):vec3(.78,.32,.10);
+        float bay=fract(sin(floor(c/28.)*17.7+floor(row/9.)*5.1)*917.6),side=fract(h3*91.3);if(side<fans*(bay<.5?1.9:.3))w=fanA;else if(side>1.-fans*(bay<.5?.3:1.9))w=fanB;
+        float m=max(0.,min(p.r,p.b)-p.g);p=p-vec3(m,0.,m)+w*m*1.6;p=p*p*.56+p*.56;o=p*(.78+.32*h3)*(.18+.9*smoothstep(.16,.55,s.y));
+        o+=(1.-day)*vec3(4.)*step(.9996-uE*.002,fract(h*917.3+floor(uT*8.+h2*8.)*.618))*smoothstep(.16,.02,length(vec2(fx-.5,(s.y-.55)*1.6)));}
+      gl_FragColor=vec4(o*s.w*mix(vec3(.62,.67,.80),vec3(1.12,1.07,1.),day),al);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` }); return m;
+}
+// o: { path, wall (height), tiers: [{ out, y, rows, rise, deep }], seats: [colour, colour], roof: { from, to, y, up }, day, full, fans, open(i): leave a gap here }
+export function bowl(o) {
+  const G = new THREE.Group(), P = o.path, day = o.day ?? 1, pos = [], col = [], ix = [], cp = [], cs = [], ci = [], c1 = new THREE.Color(), sun = o.sun || { x: 0.5, z: 0.4 };
+  const at = (p, d) => [p.x + p.nx * d, p.z + p.nz * d], lit = p => day ? 0.86 + 0.26 * Math.max(-1, Math.min(1, -(p.nx * sun.x + p.nz * sun.z) * 1.5)) : 0.72; // the side facing the sun
+  const quad = (a, b, d0, y0, d1, y1, colour, k0 = 1, k1 = k0) => { const i = pos.length / 3; for (const [p, d, y, k] of [[a, d0, y0, k0], [b, d0, y0, k0], [b, d1, y1, k1], [a, d1, y1, k1]]) { const [x, z] = at(p, d); pos.push(x, y, z); c1.set(colour).multiplyScalar(k * lit(p)); col.push(c1.r, c1.g, c1.b); } ix.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+  let id = 0, top = 0, back = 0; o.tiers.forEach((t, ti) => { const rise = t.rise ?? 0.44, deep = t.deep ?? 0.82, under = o.tiers[ti + 1]; for (let r = 0; r < t.rows; r++) { const d = t.out + r * deep, y = t.y + r * rise, dark = under && d > under.out - 1.5 ? Math.max(0.36, 1 - (d - under.out + 1.5) * 0.09) : o.roof && d > o.roof.from ? Math.max(0.6, 1 - (d - o.roof.from) * 0.05) : 1; let run = 0; id++;
+    for (let i = 0; i < P.length - 1; i++) { if (o.open?.(P[i], P[i + 1], ti)) continue; const a = P[i], b = P[i + 1]; quad(a, b, d, y - rise, d, y, o.riser ?? 0x747b84, 0.42 * dark, 0.7 * dark); quad(a, b, d, y, d + deep, y, o.riser ?? 0x747b84, 0.75 * dark, 0.4 * dark);
+      const q = d + deep * 0.42, [ax, az] = at(a, q), [bx, bz] = at(b, q), n = Math.hypot(bx - ax, bz - az) / 0.5, k = cp.length / 3; cp.push(ax, y, az, bx, y, bz, bx, y + 1.9, bz, ax, y + 1.9, az); const s = lit(a) * dark, u = run + ti * 400; cs.push(u, 0, id, s, u + n, 0, id, lit(b) * dark, u + n, 1, id, lit(b) * dark, u, 1, id, s); ci.push(k, k + 1, k + 2, k, k + 2, k + 3); run += n; } top = Math.max(top, y); back = Math.max(back, d + deep); }
+    const y0 = t.y - rise, d0 = t.out; for (let i = 0; i < P.length - 1; i++) { if (o.open?.(P[i], P[i + 1], ti)) continue; if (ti) { quad(P[i], P[i + 1], d0 - 0.05, y0 - 1.1, d0 - 0.05, y0 + 0.9, o.front ?? 0x1c2738, 0.9, 1.1); quad(P[i], P[i + 1], d0 - 0.05, y0 - 1.1, d0 + t.rows * deep, y0 - 1.1, 0x2a2f38, 0.35, 0.2); } const last = t.y + (t.rows - 1) * rise, dn = t.out + t.rows * deep; quad(P[i], P[i + 1], dn, last, dn, last + (under ? 2.6 : 2.2), 0x50565f, 0.5, 0.3); } });
+  if (o.roof) { const r = o.roof; for (let i = 0; i < P.length - 1; i++) { if (o.open?.(P[i], P[i + 1], 9)) continue; const a = P[i], b = P[i + 1]; quad(a, b, r.from, r.y + (r.up || 0), r.to, r.y, r.under ?? 0x9aa1a9, day ? 0.62 : 0.4, 0.3); quad(a, b, r.from, r.y + (r.up || 0) + 0.5, r.to, r.y + 0.5, r.over ?? 0xe8ebee, 1); quad(a, b, r.from, r.y + (r.up || 0), r.from, r.y + (r.up || 0) + 0.5, r.edge ?? 0xffffff, day ? 1 : 2.2); if (i % 4 === 0) { const [x0, z0] = at(a, r.to - 0.6); const q = pos.length / 3; for (const [dx, y] of [[-0.12, 0], [0.12, 0], [0.12, r.y], [-0.12, r.y]]) { pos.push(x0 - a.nz * dx, y, z0 + a.nx * dx); col.push(0.3, 0.32, 0.35); } ix.push(q, q + 1, q + 2, q, q + 2, q + 3); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; G.add(m);
+  const c = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); c.setAttribute('seat', new THREE.Float32BufferAttribute(cs, 4)); c.setIndex(ci); const cm = crowdMaterial(o), crowd = new THREE.Mesh(c, cm); crowd.frustumCulled = false; G.add(crowd);
+  // The wall round the field, with whatever is painted on it going round and round.
+  if (o.wall) { const wp = [], wu = [], wi = []; let run = 0; P.forEach((p, i) => { if (i) run += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z); wp.push(p.x, 0, p.z, p.x, o.wall, p.z); wu.push(run / o.repeat, 0, run / o.repeat, 1); if (i && !o.open?.(P[i - 1], p, -1)) { const k = i * 2; wi.push(k - 2, k, k - 1, k, k + 1, k - 1); } }); const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(wu, 2)); w.setIndex(wi); w.computeVertexNormals(); const wm = new THREE.Mesh(w, new THREE.MeshLambertMaterial({ map: o.paint, side: THREE.DoubleSide })); wm.receiveShadow = true; G.add(wm); G.userData.wall = wm; }
+  G.userData.crowd = cm.uniforms; G.userData.top = top; G.userData.back = back; G.userData.free = () => G.traverse(n => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose(); } }); return G;
+}
+// Sky, clouds, sun or stars.
+export function sky(o = {}) {
+  const t = tex(2048, 1024, (g, W, H) => { const q = g.createLinearGradient(0, 0, 0, H); if (o.night) { q.addColorStop(0, '#03050d'); q.addColorStop(0.75, '#0b1330'); q.addColorStop(1, '#27305a'); } else if (o.dusk) { q.addColorStop(0, '#1d3b78'); q.addColorStop(0.55, '#7d86b4'); q.addColorStop(0.82, '#eeb48c'); q.addColorStop(1, '#ffdcae'); } else { q.addColorStop(0, '#1c5fb8'); q.addColorStop(0.55, '#5b9fe0'); q.addColorStop(1, '#cfe6f6'); } g.fillStyle = q; g.fillRect(0, 0, W, H);
+    if (o.night) { for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.8})`; g.fillRect(Math.random() * W, Math.random() * H * 0.85, 1.4, 1.4); } return; }
+    for (let i = 0; i < (o.clouds ?? 15); i++) { const cx = Math.random() * W, cy = rnd(0.42, 0.9) * H, s = rnd(30, 95) * (cy / H), puff = canvas(1, 1); void puff; for (let k = 0; k < 46; k++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()), x = cx + Math.cos(a) * d * s * 2.6, y = cy + Math.sin(a) * d * s * 0.5 - Math.random() * s * 0.3, r = s * rnd(0.25, 0.7); for (const ox of [-W, 0, W]) { const c = g.createRadialGradient(x + ox, y, 0, x + ox, y, r); c.addColorStop(0, o.dusk ? 'rgba(255,226,205,.16)' : 'rgba(255,255,255,.2)'); c.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = c; g.fillRect(x + ox - r, y - r, r * 2, r * 2); } } } });
+  t.wrapS = THREE.RepeatWrapping; const m = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.53), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false })); m.renderOrder = -5; m.position.y = -8; m.userData.free = () => { t.dispose(); m.geometry.dispose(); m.material.dispose(); }; return m;
+}
+// Adverts for things that do not exist, all along a wall.
+export const ADS = ['KOOKA FIZZ', 'WATERHOLE BANK', 'ROO TYRES', 'BIG BREKKIE', 'DINGO AIR', 'WOMBAT WATER', 'SNAG CITY', 'EMU EXPRESS', 'PLATYPUS PIES', 'QUOKKA PHONE'];
+export const adWall = (bg, inks, title, h = 1.1, len = 44) => { const t = tex(4096, 104, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); const L = [title, ...ADS.slice(0, 4), title, ...ADS.slice(4, 8)], w = W / L.length; L.forEach((s, i) => { g.fillStyle = inks[s === title ? 0 : i % inks.length]; g.font = `${s === title ? 'italic 900' : '800'} 58px "Arial Narrow", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, w * (i + 0.5), H / 2 + 3, w - 60); }); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, W, 5); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, H - 8, W, 8); }); t.wrapS = THREE.RepeatWrapping; t.userData = { h, len }; return t; };

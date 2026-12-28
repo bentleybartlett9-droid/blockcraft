@@ -122,9 +122,23 @@ U = {
  'darts': (1, {**{str(n): f'{words(n).capitalize()}{"!" if n >= 100 else "."}' for n in range(1, 180)}, '0': 'No score.', 'One hundred and eighty': 'One hundred, and, eighty!', 'Bust': 'Bust!', 'Game shot': 'Game shot!', 'You win': 'You win!', "you're up": "You're up."}),
 }
 HOW = {'M C G': 'M.C.G.', 'S C G': 'S.C.G.', 'Orroroo': 'Orra-roo'} # how to spell it so the voice says it properly
+# The headset shop's copy has no real grounds in it, so these are said there instead. tools/store.py puts them in.
+SHOP = {
+ 'at.mcg': (1, ['Welcome to the Great Southern, the biggest stage in the country.', 'The famous old Great Southern, and it is filling up nicely.']),
+ 'at.scg': (1, ['Welcome to the Harbour Ground, one of the prettiest grounds of them all.']),
+ 'at.adelaide': (1, ['Welcome to Cathedral Oval. The old scoreboard is up on the hill, and the sun is out.']),
+ 'at.gabba': (1, ['Welcome to the Furnace. Pace and bounce here today.']),
+ 'at.hobart': (0, ['Welcome to River Oval. There is a bit of a breeze coming off the water.']),
+ 'at.perth': (1, ['Welcome to the Cauldron. This pitch is quick, so watch your fingers.']),
+ 'at.eden': (1, ['Welcome to the Garden of Noise. You can hardly hear yourself think!']),
+ 'at.lords': (0, ['Welcome to the Old Slope. Mind the hill, it runs right across the ground.']),
+ 'dog.3': (3, ['Rover, Rico and Gloria time! All three of them! You won\'t see this anywhere else!']),
+}
 def clips(): # which file, key, what the screen says, what the voice is given, who says it, how excited
     for k, (e, ls) in L.items():
         for t in ls: x = t.startswith('> '); t = easy(t[2:] if x else t); yield 'cricket', k, t, t, 'x' if x else 'c', min(e, 1) if x else e
+    for k, (e, ls) in SHOP.items():
+        for t in ls: t = easy(t); yield 'shop', k, t, t, 'c', e
     for g, (e, m) in U.items():
         for k, t in m.items(): yield g, re.sub(r"[^a-z0-9' ]", '', k.lower()), k, t, 'c' if g in ('baseball', 'darts') else 'x', e
 FEEL = {'c': {0: (.5, .5), .5: (.55, .45), 1: (.65, .42), 2: (.85, .37), 3: (1.0, .33)}, 'x': {0: (.5, .5), .5: (.55, .5), 1: (.65, .45)}} # (how much feeling, how closely it keeps to the pace of the sample)
@@ -160,7 +174,7 @@ def pack(work, only=()):
         if not os.path.exists(out): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f + '.wav', '-af', f'loudnorm=I=-17:TP=-2:LRA=11,aresample=24000,{MIC}', '-ac', '1', '-ar', '24000', '-c:a', 'libopus', '-b:a', '40k', '-application', 'audio', out], check=True)
         return open(out, 'rb').read()
     for g in only or ('cricket', *U):
-        cs = [c for c in clips() if c[0] == g]; at = 0; idx = {}; where = 'cricket/sounds/calls' if g == 'cricket' else f'sports/calls/{g}'; os.makedirs(os.path.dirname(where), exist_ok=True)
+        cs = [c for c in clips() if c[0] == g]; at = 0; idx = {}; where = 'cricket/sounds/calls' if g == 'cricket' else 'tools/shop' if g == 'shop' else f'sports/calls/{g}'; os.makedirs(os.path.dirname(where), exist_ok=True)
         with ThreadPoolExecutor(4) as pool, open(where + '.bin', 'wb') as out:
             for c, d in zip(cs, pool.map(small, cs)): out.write(d); idx.setdefault(c[1], []).append([at, len(d), c[2]]); at += len(d)
         json.dump(idx, open(where + '.json', 'w'), separators=(',', ':')); print(g, len(cs), 'clips', at // 1024, 'KB')

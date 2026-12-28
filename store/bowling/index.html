@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/192.png">
+<title>Head Pin VR</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#11324d;color:#f5dfbb;font-family:system-ui,sans-serif;overscroll-behavior:none}
+canvas{display:block}#view{touch-action:none;position:fixed;inset:0}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px;background:#0a1626e0}
+#start h1{font-size:clamp(40px,9vw,84px);margin:0;font-style:italic;font-weight:900;letter-spacing:-.02em;color:#f5dfbb;text-shadow:.05em .05em 0 #f2542d}
+#start p{margin:0;max-width:32em;line-height:1.5}
+button{font:700 21px system-ui;padding:16px 32px;border:0;border-radius:10px;background:#f0a202;color:#11243a;cursor:pointer;text-decoration:none}
+#start button.alt{background:#0e9594;color:#fff}#sport{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:14px;background:#1d4668}#sport a{font:700 20px system-ui;padding:12px 22px;border-radius:9px;color:#fff;text-decoration:none}#sport a[aria-current]{background:#f0a202;color:#11243a}
+#start button:disabled{opacity:.45;cursor:default}
+#start input{font:600 18px system-ui;padding:10px 14px;margin-left:8px;border:0;border-radius:8px;width:10em}
+[hidden]{display:none!important}
+#hud{position:fixed;inset:0;pointer-events:none}
+#sheet{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;width:min(calc(100vw - 76px),560px)}#sheet canvas{width:100%;height:auto;border-radius:8px}#sheet .toon{display:none}#sheet.tv{left:50%;transform:translateX(-50%);width:min(94vw,120vh,820px)}#sheet.tv canvas{display:none}#sheet.tv .toon{display:block;border:3px solid #f0a202;box-sizing:border-box}#hud.tv #say{top:auto;bottom:22%}#hud.tv #menu{z-index:2}
+#menu{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;pointer-events:auto;padding:0;width:52px;height:52px;background:#11324dcc;color:#f5dfbb;font-size:15px}
+#say{position:absolute;left:0;right:0;top:36%;text-align:center;transition:opacity .25s;opacity:0;text-shadow:0 3px 14px #000}#say b{display:block;font:italic 900 clamp(44px,11vw,104px)/1 system-ui;letter-spacing:-.02em}#say span{font:600 clamp(17px,3.4vw,26px)/1.35 system-ui;color:#fff}
+#tip{position:absolute;left:0;right:0;bottom:calc(86px + env(safe-area-inset-bottom));text-align:center;font:600 17px/1.4 system-ui;color:#fff;text-shadow:0 1px 6px #000;padding:0 20px}
+#spin{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;background:#0a1626d0;border-radius:30px;padding:12px 20px;pointer-events:auto;font:600 15px system-ui;white-space:nowrap}#spin input{width:min(44vw,240px);accent-color:#f0a202;height:28px}
+@media (min-aspect-ratio:1/1){#spin{left:auto;right:max(16px,env(safe-area-inset-right));transform:none}#tip{bottom:24px;right:380px;text-align:left;padding-left:24px}#sheet:not(.tv){width:min(42vw,560px)}}
+</style>
+<script type="importmap">
+{"imports":{
+"three":"../lib/three/three.js",
+"three/addons/":"../lib/three/addons/"}}
+</script>
+<script type="module" src="../lib/start.js"></script>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud" hidden>
+  <div id="sheet"></div><button id="menu" aria-label="Menu">Menu</button>
+  <div id="say"><b></b><span></span></div><div id="tip"></div>
+  <label id="spin"><span>Hook left</span><input type="range" min="-1" max="1" step="0.05" value="0" aria-label="Spin"><span>Hook right</span></label>
+</div>
+<div id="start">
+  <nav id="sport" aria-label="Pick a sport"><a href="../cricket/">Cricket</a><a href="./" aria-current="page">Bowling</a><a href="../tennis/">Tennis</a><a href="../baseball/">Baseball</a><a href="../tabletennis/">Table tennis</a><a href="../darts/">Darts</a></nav>
+  <h1>Head Pin VR</h1>
+  <p id="msg">Opening the lanes…</p>
+  <label>Who is playing? <input id="name" maxlength="12" autocomplete="off" placeholder="On the scoreboard"></label>
+  <button id="vr" disabled>Play in VR</button>
+  <button id="pc" class="alt" disabled>Play on this screen</button>
+</div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

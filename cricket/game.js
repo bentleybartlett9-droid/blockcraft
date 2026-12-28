@@ -23,6 +23,7 @@ import { buildDogs, reached, RUNS } from './dogs.js';
 import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
+import { STORE, mainMenu } from '../sports/edition.js';
 import { buildLouisTime, streak, STREAK } from './louistime.js';
 import { buildCovers } from './covers.js';
 import { STARS } from './stars.js';
@@ -114,7 +115,7 @@ const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defens
 const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
-const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim(), bat: () => (lent || S.bat === 'saturday') && bat.visible && !bowling() ? bat : null, sniff: T => { sfx.sniff(T); for (let i = 0; i < T * 8; i++) setTimeout(() => buzz(0.22, 50), i * 125); } }); // for two hundred, at any ground
+const bagTime = buildBagTime({ scene, squad, yell: (w, vol) => { if (sfx.yell(w ? 'bagwho' : 'bagtime', vol)) box.hush(0.1); }, load: () => assets.models.tarrant || fetchHim(), bat: () => !STORE && (lent || S.bat === 'saturday') && bat.visible && !bowling() ? bat : null, sniff: T => { sfx.sniff(T); for (let i = 0; i < T * 8; i++) setTimeout(() => buzz(0.22, 50), i * 125); } }); // for two hundred, at any ground
 const louisTime = buildLouisTime({ scene, squad, load: () => assets.models.louis || fetchHim('louis'), bark: (k, vol) => sfx.bark(k, vol) }); // for three boundaries in a row, at any ground
 const covers = buildCovers({ scene, squad }); let dusk = 1, holdUp = null; // dusk: how much light is left. holdUp: rain or bad light has stopped the game
 const calm = () => { covers.stop(); holdUp = null; heavy(false); };
@@ -330,7 +331,7 @@ function drawMenu() {
       const tabs = K(GROUPS); tabs.forEach((k, i) => btn(44 + i * 121, 134, 114, 70, k, k === group, () => { group = k; if (k === 'Tarrant') fetchHim(); }, 0, 23)); btn(894, 134, 196, 70, `Name: ${users().find(u => u.on).name}`, 0, () => { sureUser = null; page = 'users'; }, 0, 25); youUp.button(draws(), 1098, 124, 298, 88, () => pickYou('play'));
       GROUPS[group].forEach((k, i) => tile(44 + (i % 3) * 454, 218 + Math.floor(i / 3) * 177, 440, 166, k)); if (group === 'Tarrant') { btn(498, 268, 898, 78, `You are ${nameOf(myLook().who)}. Change your player`, 0, () => pickYou('play'), 0, 34); if (bossPic.complete && bossPic.naturalWidth) { g.save(); g.beginPath(); g.roundRect(44, 398, 340, 340, 24); g.clip(); g.fillStyle = '#ee3fa0'; g.fillRect(44, 398, 340, 340); g.drawImage(bossPic, 44, 398, 340, 340); g.restore(); } [STARS.tarrant.ABOUT, 'He bowls every ball: fast, then spin, then very fast.', 'You have three wickets each. Get him out three times.', `Always a step harder than your own setting: ${P.LEVELS[bossLevel(S.level)].name}.`, S.boss ? `You have beaten him ${S.boss[0]} time${S.boss[0] === 1 ? '' : 's'}. He has won ${S.boss[1]}.` : 'Nobody has beaten him yet.'].forEach((l, i) => text(l, 420, 430 + i * 62, i ? 34 : 40, i === 4 ? '#ffc93c' : !i ? '#ff8fd0' : '#e4e9f2', 960, 600)); }
       [...K(L)].forEach((k, i, a) => btn(214 + i * 158, 752, 150, 54, L[k].name, S.level === k, () => { S.level = k; save(); }, 0, 28)); text('Difficulty', 44, 781, 31, '#ffc93c', 160, 800); btn(1004, 752, 150, 54, 'Bag time', 0, () => showOff(), 1, 27); btn(1162, 752, 150, 54, 'Louis time', 0, () => showOff('louis'), 1, 27); [B.name, G.name].forEach((l, i) => text(l, 1396, 768 + i * 27, 23, '#9fb0e2', 200, 600, 'right'));
-      const row = [...(sv ? [S.saves.length > 1 ? [`Saved (${S.saves.length})`, () => { page = 'saves'; full = null; sureSave = ''; }, 0, 38] : [`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { page = 'sports'; }, 0, 36], [sd.on ? 'Carry on Showdown' : 'Showdown', () => sd.show(), 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
+      const row = [...(sv ? [S.saves.length > 1 ? [`Saved (${S.saves.length})`, () => { page = 'saves'; full = null; sureSave = ''; }, 0, 38] : [`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Match options', () => { page = 'setup'; }, 0, 36], ['Daily 12', () => { page = 'daily'; pal = { typed: '', note: '' }; }, 0, 36], ['Leaderboards', () => openBoards(), 0, 34], ['Other sports', () => { if (STORE) { save(); mainMenu(); } else page = 'sports'; }, 0, 36], [sd.on ? 'Carry on Showdown' : 'Showdown', () => sd.show(), 0, 36], ['Play', newMatch, 1, 58]], w = (MW - 88 - 14 * (row.length - 1)) / row.length; row.forEach(([l, f, big, s], i) => btn(44 + i * (w + 14), 816, w, 100, l, 0, f, big, s));
     } else if (page === 'setup') { // and how to play it
       const [tag, col] = BADGE[S.mode], W = 440, at = [...Array(9)].map((_, i) => [44 + (i % 3) * 454, 262 + Math.floor(i / 3) * 172, W]); let i = 0; const next = (...a) => cycle(...at[i++], ...a), set = k => v => { S[k] = v; };
       plate(44, 138, 150, 92, col, col, 14); text(tag, 119, 186, 40, '#fff', 138, 900, 'center'); text(m.name, 216, 164, 46, '#fff', 1100, 900); text(m.blurb, 216, 212, 28, '#c9d4f4', 1150);
@@ -351,6 +352,7 @@ function drawMenu() {
       btn(44, 816, 440, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); btn(498, 816, 898, 100, S.mode === 'tour' ? 'Tournament' : 'Play', 0, newMatch, 1, 58);
     } else if (page === 'campaign') campaignPage(g, text, btn, plate, wrap);
     else if (page === 'daily') dailyPage(text, btn);
+    else if (page === 'sports' && STORE) { save(); mainMenu(); }
     else if (page === 'sports') { text('Other sports', 44, 210, 56); SPORTS.forEach(([k, n], i) => { btn(44 + (i % 2) * ((MW - 72) / 2), 260 + (i >> 1) * 176, (MW - 104) / 2, 160, n, 0, () => { save(); location.href = `../${k}/`; }, 0, 54); }); btn(44, 816, 400, 100, 'Back', 0, () => { page = 'play'; }, 0, 38); }
     else if (page === 'world') worldPage(g, text, btn);
     else if (page === 'realbat') realPage(text, btn);
@@ -604,7 +606,7 @@ function keep() { if (game && !net && kept(game)) putBy(game, !game.over && matc
 let lent = false, showing = 0; const giveBack = () => { showing++; if (lent) { lent = false; bat.userData.set(S.bat); } };
 function showOff(who = 'bag') {
   if (who === 'louis') { launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; const mine = ++showing, go = () => { if (mine !== showing || !game) return; if (!louisTime.man) { after(0.5, go); return; } popup.visible = false; romp = LOUIS; letOn(); after(8, () => { if (mine === showing && game) { state = 'guard'; toGuard(); } }); }; show('Here he comes', '', '#ffc93c', 1e9); louisTime.ready(); after(1.2, go); return; }
-  launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; lent = true; bat.userData.set('saturday'); const mine = showing, here = () => mine === showing && game; show('Here he comes', 'Hold the bat out flat in front of you', '#ffc93c', 1e9); bagTime.ready();
+  launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; lent = !STORE; if (lent) bat.userData.set('saturday'); const mine = showing, here = () => mine === showing && game; show('Here he comes', STORE ? 'He has lost his kit bag' : 'Hold the bat out flat in front of you', '#ffc93c', 1e9); bagTime.ready();
   const on = () => { if (!here()) return; if (!bagTime.man) { after(0.5, on); return; } popup.visible = false; romp = 200; letOn(); after(13, () => { if (!here()) return; giveBack(); state = 'guard'; toGuard(); }); }; after(1.6, on);
 }
 // Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
@@ -1582,7 +1584,7 @@ $('start').onclick = async e => {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
     renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
     $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
-    let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
+    let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button
     s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; whoShows(); });
   } catch (e) { $('msg').textContent = `VR could not start: ${e.message}`; }

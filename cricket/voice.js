@@ -1,7 +1,8 @@
 // Talking to a friend while you play. The sound goes straight between the two headsets, set up over the link the match already has. Nothing is recorded.
+import { STORE } from '../sports/edition.js';
 const MIC = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } };
 const setup = () => window.peerjs?.util?.defaultConfig || { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-export const canTalk = () => !!(navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
+export const canTalk = () => !STORE && !!(navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
 // 'granted', 'denied' or 'prompt'. Some browsers will not say.
 export const micAllowed = async () => { try { return (await navigator.permissions.query({ name: 'microphone' })).state; } catch { return 'prompt'; } };
 // Asks for the microphone, then lets go of it straight away. Returns '' if that is allowed, or why not.
