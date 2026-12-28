@@ -14,14 +14,14 @@ export function releaseFrom(log, kind) {
   let hand = 0; for (let i = 0; i + 2 < seg.length + 1; i++) hand = Math.max(hand, sp(mean(seg.slice(i, i + 2))));
   const dir = mean(seg.slice(-3)); if (hand < 2.5 || dir.z < 0.5) return null;
   const roll = Math.abs(dir.wz) < 2 ? 0 : dir.wz - Math.sign(dir.wz) * 2, spin = kind === 'spin';
-  return { kind, hand, speed: spin ? clamp(15.5 + hand * 0.95, 17, 27) : clamp(15 + hand * 2, 19, 41), dir, turn: spin ? clamp(-roll * 0.2, -2.3, 2.3) : 0, swing: spin ? 0 : clamp(-roll * 0.4, -4.5, 4.5) };
+  return { kind, hand, speed: spin ? clamp(15.5 + hand * 0.95, 17, 27) : clamp(15 + hand * 2, 19, 41), dir, turn: spin ? clamp(-roll * 0.2, -2.3, 2.3) : 0, swing: spin ? 0 : clamp(-roll * 0.75, -8.5, 8.5) };
 }
 
 const SKILL = { rookie: 0.42, club: 0.58, pro: 0.74, legend: 0.88, insane: 0.97 };
 // d: the delivery with .arrive. want: runs a ball they are after. field: [{x, z}]. The batter is right-handed, off side is +x.
 export function faceBall(d, level, want, field) {
   const skill = SKILL[level], a = clamp(want / 2.2, 0.1, 1), x = d.arrive.x, y = d.arrive.y, L = d.length, short = L > 7.8, full = L < 4.6;
-  const move = d.kind === 'spin' ? Math.abs(d.turn) / 2.2 : Math.abs(d.swing) / 4.5 + Math.abs(d.turn) * 0.2, quick = Math.max(0, (d.speed - 20) / 20);
+  const move = d.kind === 'spin' ? Math.abs(d.turn) / 2.2 : Math.abs(d.swing) / 8.5 + Math.abs(d.turn) * 0.2, quick = Math.max(0, (d.speed - 20) / 20);
   // How good is this ball? Yorkers, a good length and movement near the stumps all trouble the batter.
   const spot = L < 2.4 ? 0.85 : L < 4.2 ? 0.15 : L < 7.4 ? 0.65 : L < 8.8 ? 0.25 : 0.5, line = Math.exp(-Math.pow((x - 0.1) / 0.32, 2)), good = clamp(0.2 * quick + 0.45 * spot * line + 0.35 * move * (0.4 + 0.6 * line), 0, 1);
   if (Math.abs(x) > 1.05 || y > 2.1) return { contact: false, clip: 'leave' };

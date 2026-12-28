@@ -40,7 +40,7 @@ export const PITCHES = {
 export function stepDelivery(b, dt) {
   const s = len(b.v), k = DRAG * s;
   // In the air: a seamer swings late, a spinner drifts the other way first and then dips.
-  const late = b.bounced ? 0 : clamp((b.p.z + 18.5) / 7.5, 0.15, 1.7), rip = b.bounced || !b.spun ? 0 : b.turn;
+  const late = b.bounced ? 0 : clamp((b.p.z + 17) / 6.2, 0.12, 2), rip = b.bounced || !b.spun ? 0 : b.turn;
   b.v.x += (-k * b.v.x + late * b.swing - 0.4 * rip) * dt;
   b.v.y += (-G - k * b.v.y - (0.45 * Math.abs(rip) + (b.bounced ? 0 : b.dip)) * late) * dt;
   b.v.z += -k * b.v.z * dt;
@@ -87,14 +87,14 @@ export function solveDelivery(release, d) {
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
-// pad: extra reach of the bat (m). guide: how much the ball follows your swing. mercy: chance that a ball heading for the stumps is bowled past them instead. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
+// pad: extra reach of the bat (m). guide: how much the ball follows your swing. spare: chance that a ball heading for the stumps is bowled past them instead. mercy: chance that a hit in the air is not caught. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
 // help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, early: 0.085, carry: 0.53, help: 1.18 },
-  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, early: 0.065, carry: 0.51, help: 1.13 },
-  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, early: 0.035, carry: 0.56, help: 1.07 },
-  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, early: 0, carry: 0.64, help: 1.05 },
-  insane: { name: 'Insane', pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, early: 0, carry: 0.68, help: 1.03 },
+  rookie: { name: 'Rookie', pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, spare: 0.62, early: 0.085, carry: 0.53, help: 1.18 },
+  club:   { name: 'Club',   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, spare: 0.52, early: 0.065, carry: 0.51, help: 1.13 },
+  pro:    { name: 'Pro',    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, spare: 0.4, early: 0.035, carry: 0.56, help: 1.07 },
+  legend: { name: 'Legend', pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, spare: 0.24, early: 0, carry: 0.64, help: 1.05 },
+  insane: { name: 'Insane', pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, spare: 0.1, early: 0, carry: 0.68, help: 1.03 },
 };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.
@@ -135,21 +135,21 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     kind = 'pace';
   } else if (kind === 'pace') {
     let type = pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']); if (type === 'slowbounce' && L.pace < 0.7) type = 'slower';
-    d = { name: 'Good length', speed: rnd(35, 39), length: rnd(5.5, 7.5), line: off * rnd(-0.05, 0.3), swing: 0, turn: rnd(-0.4, 0.4) };
+    d = { name: 'Good length', speed: rnd(35, 39), length: rnd(5.5, 7.5), line: off * rnd(-0.05, 0.3), swing: off * rnd(-2.2, 2.8), turn: rnd(-0.4, 0.4) };
     if (type === 'full') Object.assign(d, { name: 'Full ball', length: rnd(3, 4.5) });
-    if (type === 'out') Object.assign(d, { name: 'Outswinger', swing: off * 4, length: rnd(4, 6), line: off * rnd(0.05, 0.4) });
-    if (type === 'in') Object.assign(d, { name: 'Inswinger', swing: -off * 4, length: rnd(4, 6), line: off * rnd(-0.08, 0.15) });
+    if (type === 'out') Object.assign(d, { name: 'Outswinger', swing: off * rnd(6.8, 8.6), length: rnd(4, 6), line: off * rnd(0.05, 0.4) });
+    if (type === 'in') Object.assign(d, { name: 'Inswinger', swing: -off * rnd(6.8, 8.6), length: rnd(4, 6), line: off * rnd(-0.08, 0.15) });
     if (type === 'yorker') Object.assign(d, { name: 'Yorker', length: rnd(1.7, 2.2), line: off * rnd(-0.08, 0.12) });
     if (type === 'bouncer') Object.assign(d, { name: 'Bouncer', length: rnd(9, 10.5), speed: rnd(36, 40), line: off * rnd(0.05, 0.3) });
     if (type === 'slower') Object.assign(d, { name: 'Slower ball', speed: rnd(27, 30), length: rnd(4, 6) });
     if (type === 'slowbounce') Object.assign(d, { name: 'Slower bouncer', speed: rnd(28, 31), length: rnd(8.5, 10), line: off * rnd(0, 0.3) });
     if (type === 'legcut') Object.assign(d, { name: 'Leg cutter', speed: rnd(32, 35), length: rnd(4.5, 6.5), line: off * rnd(0.02, 0.32), turn: off * rnd(0.9, 1.6) });
     if (type === 'offcut') Object.assign(d, { name: 'Off cutter', speed: rnd(32, 35), length: rnd(4.5, 6.5), line: off * rnd(-0.08, 0.18), turn: -off * rnd(0.9, 1.6) });
-    if (type === 'reverse') Object.assign(d, { name: 'Reverse swinger', swing: -off * 5.5, length: rnd(2.2, 3.4), line: off * rnd(-0.08, 0.1) });
+    if (type === 'reverse') Object.assign(d, { name: 'Reverse swinger', swing: -off * rnd(8.8, 10.5), length: rnd(2.2, 3.4), line: off * rnd(-0.08, 0.1) });
     if (type === 'across') Object.assign(d, { name: 'Angled across', length: rnd(5, 7), line: off * rnd(0.15, 0.42) });
-    if (type === 'heavy') Object.assign(d, { name: 'Heavy ball', length: rnd(6.8, 8.2), line: off * rnd(-0.03, 0.26), lift: 1.14 });
+    if (type === 'heavy') Object.assign(d, { name: 'Heavy ball', length: rnd(6.8, 8.2), line: off * rnd(-0.03, 0.26), lift: 1.14, swing: off * rnd(-1, 1) });
     if (type === 'wobble') Object.assign(d, { name: 'Wobble seam', length: rnd(5, 6.8), line: off * rnd(-0.02, 0.26), turn: pick([-1, 1]) * rnd(0.7, 1.5) });
-    if (type === 'knuckle') Object.assign(d, { name: 'Knuckle ball', speed: rnd(26, 29), length: rnd(3.5, 5.5), dip: 1.6, swing: pick([-1, 1]) * rnd(0.6, 1.8) });
+    if (type === 'knuckle') Object.assign(d, { name: 'Knuckle ball', speed: rnd(26, 29), length: rnd(3.5, 5.5), dip: 1.6, swing: pick([-1, 1]) * rnd(1.6, 3.8) });
     if (type === 'wideyork') Object.assign(d, { name: 'Wide yorker', length: rnd(1.8, 2.4), line: off * rnd(0.42, 0.62) });
   } else {
     const type = pick(own?.balls || ['offbreak', 'offbreak', 'finger', 'finger', 'legbreak', 'legbreak', 'googly', 'topspin', 'flipper', 'arm']);
@@ -167,7 +167,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null) {
     if (type === 'wrongun') Object.assign(d, { name: "Wrong 'un", turn: off * rnd(0.8, 1.6), line: off * rnd(-0.05, 0.25) });
     if (type === 'slider') Object.assign(d, { name: 'Slider', turn: off * rnd(0, 0.3), line: off * rnd(-0.06, 0.12), speed: rnd(24.5, 26.5), keep: 0.93, lift: 0.88 });
     if (type === 'loop') Object.assign(d, { name: 'Looper', turn: -off * rnd(1, 1.9), speed: rnd(20, 22), length: rnd(3.6, 5), dip: 2.6, lift: 1.12 });
-    if (type === 'drifter') Object.assign(d, { name: 'Drifter', turn: -off * rnd(0.9, 1.7), swing: off * rnd(1.4, 2.6), line: off * rnd(0, 0.25) });
+    if (type === 'drifter') Object.assign(d, { name: 'Drifter', turn: -off * rnd(0.9, 1.7), swing: off * rnd(3, 5), line: off * rnd(0, 0.25) });
     if (type === 'skid') Object.assign(d, { name: 'Skidder', turn: 0, speed: rnd(25, 27), length: rnd(3.8, 5.4), line: off * rnd(-0.06, 0.14), lift: 0.8, keep: 0.95 });
   }
   d.kind = kind; d.left = !!own?.left; if (own) { d.speed *= own.speed; if (kind === 'spin') d.turn *= own.turn || 1; }

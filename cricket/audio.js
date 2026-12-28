@@ -74,6 +74,8 @@ export const sfx = {
   },
   // Ball on strings: a hollow pop, higher and cleaner from the middle. Baseball: a crack of wood, or the thump of a glove.
   strings(v, q = 1) { if (!ctx) return; const k = Math.min(1, 0.35 + v / 38); bus = middle; tone(330 + q * 130, 150, 0.075, k * 0.9, 'sine', 0, 0.35); tone(780 + q * 260, 520, 0.05, k * 0.3, 'triangle', 0, 0.3); burst(1500, 0.8, 0.022, k * 0.9, 'bandpass', 0, 0.35); burst(4200, 1, 0.009, k * 0.5, 'highpass'); if (q < 0.45) burst(520, 0.7, 0.06, k * 0.6); bus = master; },
+  rim(v) { if (!ctx) return; const k = Math.min(1, 0.4 + v / 40); bus = middle; tone(1240, 900, 0.07, k * 0.35, 'triangle', 0, 0.2); tone(2130, 1800, 0.05, k * 0.16, 'square', 0, 0.2); burst(2600, 2.2, 0.03, k * 0.9); tone(180, 90, 0.08, k * 0.4); bus = master; }, // off the frame
+  burstPop() { if (!ctx) return; bus = middle; burst(1800, 0.5, 0.05, 1.1, 'bandpass', 0, 0.4); burst(5200, 0.8, 0.02, 0.7, 'highpass'); tone(420, 90, 0.06, 0.5); bus = master; }, // a balloon
   netcord() { burst(420, 0.8, 0.1, 0.4); tone(190, 120, 0.12, 0.2); },
   clink(q) { const f = 1900 + Math.random() * 250; [[1, 1, 0.34], [1.52, 0.55, 0.22], [2.63, 0.4, 0.16], [3.9, 0.2, 0.09]].forEach(([k, v, d]) => tone(f * k, f * k * 0.995, d * (0.6 + q * 0.6), v * 0.16, 'sine', 0.004, 0.5)); }, // glass
   tap() { if (play('tap', 0.16, 0.7, 0, 1800)) return; tone(160, 90, 0.05, 0.12); },

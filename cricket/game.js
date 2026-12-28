@@ -592,7 +592,7 @@ function newBall() {
 }
 // A worn pitch turns more and sometimes keeps low; cloud helps the ball swing.
 function condition(d) { const w = game.wear; d.turn *= 1 + w * 1.1; if (Math.random() < w * 0.1) { d.keep *= 0.84; d.low = true; } d.swing *= S.weather === 'sun' || game.mode === 'daily' ? 1 : 1.5;
-  const p = P.PITCHES[game.ground] || {}; d.turn *= d.kind === 'spin' ? p.turn || 1 : 1; d.swing *= p.swing || 1; d.keep *= p.keep || 1; d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
+  const p = P.PITCHES[game.ground] || {}; d.turn *= d.kind === 'spin' ? p.turn || 1 : 1; d.swing *= p.swing || 1; d.keep *= p.keep || 1; const most = 11.5 * (bowling() ? 1 : P.LEVELS[lvl()].pace); d.swing = clamp(d.swing, -most, most); d.lift = (d.lift || 1) * (p.lift || 1) * (p.bumps ? 1 + rnd(-p.bumps, p.bumps) : rnd(0.98, 1.02)); }
 function startRunup() { sameForAll(runIn); }
 function runIn() {
   if (team() && net.told < ballNo()) { if (T > 3 && !popup.visible) show(`Waiting for ${mateIn()}`, '', '#ffc93c', 2); return; }
@@ -601,8 +601,8 @@ function runIn() {
   // Pose the bowler at the release point once, to find exactly where the ball will leave the hand.
   bowler.bowl(0, st); bowler.update(0, 0, null); bowler.settle(); bowler.mixer.update(0); D.release = bowler.hand();
   let sol = P.solveDelivery(D.release, D);
-  if (game.mode === 'daily') { if (Math.random() < P.LEVELS[lvl()].mercy && Math.abs(D.line) < 0.12) { D.line += off() * 0.18; sol = P.solveDelivery(D.release, D); } } // the same shift for everyone
-  else if (Math.random() < P.LEVELS[lvl()].mercy) for (let i = 0; i < 5 && P.onStumps(D.release, D, sol.vel); i++) { D.line += off() * 0.09; sol = P.solveDelivery(D.release, D); }
+  if (game.mode === 'daily') { if (Math.random() < P.LEVELS[lvl()].spare && Math.abs(D.line) < 0.12) { D.line += off() * 0.18; sol = P.solveDelivery(D.release, D); } } // the same shift for everyone
+  else if (Math.random() < P.LEVELS[lvl()].spare) for (let i = 0; i < 5 && P.onStumps(D.release, D, sol.vel); i++) { D.line += off() * 0.09; sol = P.solveDelivery(D.release, D); }
   D.vel = sol.vel; D.arrive = sol.arrive;
   T = -st.time; state = 'runup'; sendBall(1);
   bowler.bowl(T, st); // back to his mark at once, or he is seen at the crease for a moment
@@ -807,7 +807,7 @@ function bowlAim(dt) {
 function pcBowlDown(button) { if (state !== 'aim') { return; } if (button === 2) { swapBall(); return; } power = { t: 0, v: 0 }; }
 function pcBowlUp() {
   if (state !== 'aim' || !power || paused) return; const v = power.v, err = (v - 0.85) * 1.6; power = null; meter(0);
-  const spin = S.ball === 'spin', mv = S.move || 0, L = 0.35 + 0.65 * v; bowlIt({ kind: S.ball, speed: spin ? 17 + 8 * v : 20 + 20 * L * v + 0, err: { up: err * 0.12 + rnd(-0.02, 0.02), side: rnd(-1, 1) * (0.01 + Math.abs(err) * 0.03) }, turn: spin ? [0.1, 1.7, -1.7][mv] * rnd(0.7, 1.1) : rnd(-0.3, 0.3), swing: spin ? 0 : [0, 3.6, -3.6][mv] * rnd(0.7, 1.1) });
+  const spin = S.ball === 'spin', mv = S.move || 0, L = 0.35 + 0.65 * v; bowlIt({ kind: S.ball, speed: spin ? 17 + 8 * v : 20 + 20 * L * v + 0, err: { up: err * 0.12 + rnd(-0.02, 0.02), side: rnd(-1, 1) * (0.01 + Math.abs(err) * 0.03) }, turn: spin ? [0.1, 1.7, -1.7][mv] * rnd(0.7, 1.1) : rnd(-0.3, 0.3), swing: spin ? 0 : [0, 7, -7][mv] * rnd(0.7, 1.1) });
 }
 function track(h, dt) { const p = new THREE.Vector3(), q = new THREE.Quaternion(); h.grip.updateWorldMatrix(true, false); h.grip.matrixWorld.decompose(p, q, v1); trackLog.push({ t: (trackLog.at(-1)?.t || 0) + dt, p, q }); if (trackLog.length > 14) trackLog.shift(); }
 function letGo() {
