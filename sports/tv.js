@@ -37,13 +37,13 @@ export class TV {
   // hide: things that are only for your own eyes. show: things only the television sees.
   draw(hide = [], show = []) {
     const r = this.renderer, all = [...hide, ...this.screens].filter(Boolean), was = all.map(m => m.visible), old = r.getRenderTarget(), xr = r.xr.enabled, auto = r.shadowMap.autoUpdate, seen = show.map(m => m.visible); all.forEach(m => { m.visible = false; }); show.forEach(m => { m.visible = true; });
-    r.xr.enabled = false; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); this.cost = { calls: r.info.render.calls, tris: r.info.render.triangles }; r.setRenderTarget(old); r.xr.enabled = xr; r.shadowMap.autoUpdate = auto;
+    r.xr.enabled = false; r.shadowMap.autoUpdate = !!this.shade; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, this.cam); this.cost = { calls: r.info.render.calls, tris: r.info.render.triangles }; r.setRenderTarget(old); r.xr.enabled = xr; r.shadowMap.autoUpdate = auto;
     all.forEach((m, i) => { m.visible = was[i]; }); show.forEach((m, i) => { m.visible = seen[i]; }); this.drawn++; if (this.drawn === 2 || this.drawn === 12) this.check(); this.picture(null);
   }
   // Some headsets may not manage a picture made this way and leave it black. Look once or twice, and make it the plain way if so.
   check() { if (this.plain) return; const { width: w, height: h } = this.rt, r = this.renderer, px = new Uint8Array(w * 8 * 4); let top = 0; try { for (const y of [0.25, 0.5, 0.75]) { r.readRenderTargetPixels(this.rt, 0, Math.floor(h * y), w, 8, px); for (let i = 0; i < px.length; i += 4) top = Math.max(top, px[i], px[i + 1], px[i + 2]); } } catch { return; } if (top > 12) return; this.plain = true; this.rt.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h); this.mat.uniforms.map.value = this.rt.texture; this.mat.uniforms.dark.value = 1; }
-  picture(tex) { // tex: show this instead, such as a replay
-    const live = !tex; if (tex && tex !== this.held) { this.held = this.other.map = tex; this.other.needsUpdate = true; } for (const s of this.screens) { s.userData.glass.material = live ? this.mat : this.other; s.userData.tag.visible = live; } }
+  picture(tex) { // tex: show this instead. A replay hands over a material of its own
+    const live = !tex, film = tex?.isMaterial; if (tex && !film && tex !== this.held) { this.held = this.other.map = tex; this.other.needsUpdate = true; } for (const s of this.screens) { s.userData.glass.material = live ? this.mat : film ? tex : this.other; s.userData.tag.visible = live; } }
 }
 // In a headset your own body is never drawn. This puts it where your head and hands are, for the television.
 // o: { head, yaw, p, q (the racket or bat in your hand, as the game has it), H (how hands sit on the handle), two }
