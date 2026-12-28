@@ -149,18 +149,19 @@ def record(models, refs, whisper, work, part, parts):
             if best is None or q > best[0]: best = (q, x, t)
             if q > (.93 if n > 2 else .8): break
         q, x, t = best; k = 120; x = x.copy(); x[:k] *= np.linspace(0, 1, k); x[-1200:] *= np.linspace(1, 0, 1200); sf.write(f + '.part.wav', x, m.sr); os.replace(f + '.part.wav', f + '.wav'); print(f'{q:.2f}|{go + 1}|{len(x) / m.sr:.1f}|{e}{w}|{said}|{t.strip()}', flush=True)
-def pack(work):
+def pack(work, only=()):
     from concurrent.futures import ThreadPoolExecutor
     def small(c):
         f = name(work, *c[3:]); out = f + '.ogg'
         if not os.path.exists(out): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f + '.wav', '-af', f'loudnorm=I=-17:TP=-2:LRA=11,aresample=24000,{MIC}', '-ac', '1', '-ar', '24000', '-c:a', 'libopus', '-b:a', '40k', '-application', 'audio', out], check=True)
         return open(out, 'rb').read()
-    for g in ('cricket', *U):
+    for g in only or ('cricket', *U):
         cs = [c for c in clips() if c[0] == g]; at = 0; idx = {}; where = 'cricket/sounds/calls' if g == 'cricket' else f'sports/calls/{g}'; os.makedirs(os.path.dirname(where), exist_ok=True)
         with ThreadPoolExecutor(4) as pool, open(where + '.bin', 'wb') as out:
             for c, d in zip(cs, pool.map(small, cs)): out.write(d); idx.setdefault(c[1], []).append([at, len(d), c[2]]); at += len(d)
         json.dump(idx, open(where + '.json', 'w'), separators=(',', ':')); print(g, len(cs), 'clips', at // 1024, 'KB')
 if __name__ == '__main__':
     if sys.argv[1] == 'list': [print(*c, sep=' | ') for c in clips()]
-    elif sys.argv[1] == 'pack': pack(sys.argv[2])
+    elif sys.argv[1] == 'left': print(*(' | '.join(map(str, c)) for c in clips() if c[0] in sys.argv[3:] and not os.path.exists(name(sys.argv[2], *c[3:]) + '.wav')), sep='\n')
+    elif sys.argv[1] == 'pack': pack(sys.argv[2], sys.argv[3:])
     else: record(sys.argv[2], {'c': sys.argv[3], 'x': sys.argv[4]}, sys.argv[5], sys.argv[6], int(sys.argv[7]), int(sys.argv[8]))
