@@ -42,6 +42,8 @@ export function isIn(x, z, end, box = 'court') {
   const e = R * 0.9; if (Math.sign(z) !== end || Math.abs(x) > SIDE + e) return false; const d = Math.abs(z); if (box === 'court') return d <= HALF + e;
   return d <= SERVICE + e && x * boxSide(end, box) >= -e;
 }
+// How far inside the lines it came down, in metres, to the edge of the ball. Less than nothing is out. Only for a ball in the right half.
+export function margin(x, z, end, box = 'court') { const e = R * 0.9, d = Math.abs(z), side = SIDE + e - Math.abs(x), long = (box === 'court' ? HALF : SERVICE) + e - d; return Math.min(side, long, box === 'court' ? 9 : x * boxSide(end, box) + e); }
 export const boxSide = (end, box) => (box === 'deuce' ? 1 : -1) * end; // the sign of x inside that service box, in the half `end`
 // The speed to hit a ball with so that it lands on a spot. T: how long it should take. spin: rad/s forward, or backward if it is negative.
 export function solve(from, to, T, spin = 0, s) {
