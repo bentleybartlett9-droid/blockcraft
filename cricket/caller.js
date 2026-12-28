@@ -12,7 +12,7 @@ const text = L => L.map(l => l[2]).join(' ').replace(/(^|[.!?] )([a-z])/g, (m, a
 export function call(kinds, { rank = 1, gap = 0, on = true, after = false } = {}) {
   const lines = kinds.filter(Boolean).map(pick).filter(Boolean); if (!lines.length) return ''; const words = text(lines); if (!on || !ready()) return words;
   const busy = live || queue.length; if (busy && rank === 0) return ''; if (busy && !after) { if (rank < (live?.rank ?? 0)) return words; hush(0.12); }
-  lines.forEach((l, i) => queue.push({ l, rank, gap: i ? 0.02 : gap, id: ++seq, buf: open(l) })); if (queue.length > 7) queue.length = 7; next(); return words;
+  lines.forEach((l, i) => queue.push({ l, rank, gap: i ? 0.14 : gap, id: ++seq, buf: open(l) })); if (queue.length > 7) queue.length = 7; next(); return words;
 }
 const open = l => booth.open(bytes.slice(l[0], l[0] + l[1])).catch(() => null);
 async function next() {

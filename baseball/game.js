@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { boot, clamp, rnd, ease, pick, gloveHand, FAT, FONT } from '../sports/kit.js';
 import { Squad } from '../cricket/players.js';
 import { hero, loadWith, kitOf, hatOf, myLook } from '../sports/hero.js';
-import { sfx, speak, wires } from '../cricket/audio.js';
+import { sfx, wires } from '../cricket/audio.js';
+import { load as umpires, speak } from '../sports/umpire.js';
 import { Trail } from '../cricket/trail.js';
 import * as P from './physics.js';
 import { plan, MEN, BASES } from './field.js';
@@ -244,4 +245,4 @@ Object.defineProperties(K, Object.getOwnPropertyDescriptors({ G, begin, tick, ta
 
 const [people, gl, gr] = await Promise.all([loadWith(['fielder1', 'fielder3', 'fielder4', 'fielder6']), gloveHand(0x15337a), gloveHand(0x15337a)]); gloves.left = gl; gloves.right = gr; gl.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.7; setPark(); const T0 = TEAMS[0].kit;
 pitcher = new Pitcher(squad, { kind: 'fielder1', kit: T0, x: 0, z: -P.MOUND + 0.25, lift: 0.24 }); men[0] = pitcher.p; ['fielder4', 'fielder6', 'fielder3', 'fielder4', 'fielder6', 'fielder1', 'fielder3'].forEach((k, i) => { const m = MEN[i + 1], p = squad.add({ kind: k, role: 'nine', x: m.x, z: m.z, shadow: i < 4, kit: T0 }); giveMitt(p); men[i + 1] = p; }); catcher = new Catcher(squad, { kind: 'fielder6', kit: T0, z: 1.75 }); men[8] = catcher.p; ump = new Umpire(squad, { kind: 'fielder3', x: 0.3, z: 2.95 }); for (let i = 0; i < 4; i++) { const p = squad.add({ kind: ['fielder6', 'fielder4', 'fielder1', 'fielder3'][i], role: 'runner', x: 0, z: 4, kit: HOME }); p.print('Home', 10 + i * 7); p.show(false); runs.push({ p, way: [], v: 7 }); }
-hero(K, { squad: () => squad, dress: dressYou, you: (sq, l) => posed(bats(sq, l)), foe: pitches }); dressYou(myLook()); void home; K.run(tick); await K.ready();
+hero(K, { squad: () => squad, dress: dressYou, you: (sq, l) => posed(bats(sq, l)), foe: pitches }); dressYou(myLook()); void home; K.run(tick); await K.ready(); umpires('baseball');

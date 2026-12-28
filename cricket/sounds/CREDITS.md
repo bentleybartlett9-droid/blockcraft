@@ -38,7 +38,7 @@ The fielding team yelling (team, team2) is layered from these, also Creative Com
 
 ## Commentary
 
-calls.bin holds the two commentators. They are computer voices, not real people: Kokoro-82M by hexgrad (Apache 2.0), https://huggingface.co/hexgrad/Kokoro-82M, run with sherpa-onnx (Apache 2.0). The words are our own. Made with tools/commentary.py.
+calls.bin holds the two commentators, and ../../sports/calls/ holds the umpires in the other sports. They are computer voices reading our own words. The voice maker is Chatterbox by Resemble AI (MIT), https://github.com/resemble-ai/chatterbox. The voices are based on speakers p374 and p326 of the VCTK Corpus by Junichi Yamagishi, Christophe Veaux and Kirsten MacDonald, University of Edinburgh (CC BY 4.0), https://doi.org/10.7488/ds/2645, as shared by Kyutai at https://huggingface.co/kyutai/tts-voices. The speakers never said these lines and have nothing to do with this game. Made with tools/commentary.py.
 
 ## Bag time
 

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { boot, clamp, rnd, ease, pick, gloveHand, tex, FAT, FONT } from '../sports/kit.js';
 import { Squad } from '../cricket/players.js';
-import { sfx, speak, alsoLoad } from '../cricket/audio.js';
+import { sfx, alsoLoad } from '../cricket/audio.js';
+import { load as umpires, speak } from '../sports/umpire.js';
 import { Trail } from '../cricket/trail.js';
 import { clicks } from '../sports/clicks.js';
 import { feel } from '../sports/feel.js';
@@ -210,4 +211,4 @@ Object.defineProperties(K, Object.getOwnPropertyDescriptors({ G, begin, toss, ti
 
 const [people, gl, gr] = await Promise.all([loadWith(['fielder3', 'fielder6', 'bowler', 'spinner', 'umpire', 'fielder1']), gloveHand(0xe0a986, 1.12), gloveHand(0xe0a986, 1.12)]); gloves.left = gl; gloves.right = gr; gl.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.7;
 for (const [x, z, k, r] of [[-3.35, 0, 'umpire', 0.94], [3.35, 0.2, 'fielder1', 0.94]]) { const p = squad.add({ kind: k, role: 'crew', x, z, shadow: false, kit: { shirt: 0x1d3f7a, pants: 0x20262e, trim: 0xffffff, cap: 0x1d3f7a, ink: '' } }); p.root.scale.multiplyScalar(r); p.face = { x: 0, z: 0 }; crew.push({ p }); }
-hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); setRoom(); setBat(); setFoe('reg'); K.run(tick); await K.ready();
+hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); setRoom(); setBat(); setFoe('reg'); K.run(tick); await K.ready(); umpires('tabletennis');

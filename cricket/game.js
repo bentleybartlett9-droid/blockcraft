@@ -624,7 +624,7 @@ function endInnings() {
   if (bossOn() && result.end) { S.boss ??= [0, 0]; S.boss[result.win ? 0 : 1]++; save(); if (result.win) { fireworks(); result.lines.push(`Beaten him ${S.boss[0]} time${S.boss[0] === 1 ? '' : 's'}.`); } else result.lines.push('He is having a puff about it. Go again?'); }
   if (game.mode === 'campaign') { stageResult(S.campaign, game, result); save(); }
   if (game.over && game.career) result.lines = [...careerResult(S.career, game), ...game.sum()];
-  if (game.over && game.tour !== undefined) tourDone(); if (result.win) { fireworks(); sfx.cheer(1, 4); world.excite.value = 1; } if (result.end) tell([/champion/i.test(result.title) ? 'champ' : /tie|drawn/i.test(result.title) ? 'tie' : result.win ? 'win' : result.win === false || /lost|beaten|got home/i.test(result.title) ? 'lose' : 'innings'], { rank: 3, after: true, gap: 0.3 }); else if (!result.restart) tell([n.wickets >= 10 ? 'allout' : 'innings', ...total(n), game.innings?.target ? 'chase' : ''], { rank: 2, after: true, gap: 0.3 });
+  if (game.over && game.tour !== undefined) tourDone(); if (result.win) { fireworks(); sfx.cheer(1, 4); world.excite.value = 1; } if (result.end) tell([/champion/i.test(result.title) ? 'champ' : /tie|drawn/i.test(result.title) ? 'tie' : result.win ? 'win' : result.win === false || /lost|beaten|got home/i.test(result.title) ? 'lose' : 'innings'], { rank: 3, after: true, gap: 0.3 }); else if (!result.restart) tell([n.wickets >= 10 ? 'allout' : 'innings', game.innings?.target ? 'chase' : ''], { rank: 2, after: true, gap: 0.3 });
   match = game.over || result.restart ? n : game.innings; if (result.restart) guestBats(false); else whoseBat(); if (result.restart) { game.innings = null; putBy(game, game.save()); save(); } else keep(); popup.visible = false; aimRing.visible = false; toMenu();
 }
 // Career: the others play while you wait at the far end or in the pavilion.
@@ -796,7 +796,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
 // ---------- the commentators ----------
 const one = a => a[Math.floor(Math.random() * a.length)], odds = p => Math.random() < p;
 const tell = (kinds, o = {}) => { const t = box.call(kinds, { ...o, on: S.voice }); if (t && !o.after) { caption = t; drawScore(); } return t; };
-const total = m => m.runs <= 250 && m.wickets < 10 ? [`n${m.runs}`, `w${m.wickets}`] : []; // "forty-five, for two"
+let passed = 0; const score = m => { const t = Math.floor(m.runs / 50) * 50; if (t < passed) passed = 0; if (t > passed) { passed = t; if (box.has(`team.${t}`)) return `team.${t}`; } return m.wickets && odds(0.3) && box.has(`down.${m.wickets}`) ? `down.${m.wickets}` : ''; }; // how the innings is going, in one whole sentence
 const REGION = [[/edge/i, 'edge'], [/straight/i, 'straight'], [/off drive|cover|punch/i, 'drive'], [/cut|square drive/i, 'cut'], [/pull|hook/i, 'pull'], [/sweep/i, 'sweep'], [/flick|on drive|midwicket/i, 'flick']], where = () => REGION.find(([re]) => re.test(hitInfo?.shot || ''))?.[1];
 // What they say about a ball. The caller first, then sometimes the expert.
 function callBall(r, big, three) {
@@ -807,7 +807,7 @@ function callBall(r, big, three) {
   const w = where(); if (r.runs === 6) { const far = path?.carry || 0, side = /straight/.test(w) ? 'six.straight' : /pull|flick|sweep/.test(w) ? 'six.leg' : /drive|cut/.test(w) ? 'six.off' : ''; return go([yard().r ? 'six.yard' : far > 98 ? 'six.big' : side && odds(0.4) ? side : 'six'], 3, 'x.six', 0.5); }
   if (r.runs === 4) return go([w && (w === 'edge' || odds(0.55)) && box.has(`four.${w}`) ? `four.${w}` : 'four'], 2, w === 'edge' ? '' : 'x.four', 0.45);
   const seen = missed && tracker.info?.verdict || ''; if (seen.startsWith('Going over')) return go(['miss.over'], 1, 'x.miss', 0.3);
-  if (missed) { if (missed < 0.12) return go(['miss.close'], 2, 'x.miss', 0.4); const v = Math.round(D?.speed * 3.6 || 0); if (v > 138 && odds(0.5)) return go(odds(0.5) ? ['thatwas', `n${v}`, 'kph'] : ['miss.quick'], 1); return go([D?.kind === 'spin' && Math.abs(D.turn || 0) > 2.4 && odds(0.6) ? 'miss.spin' : 'miss'], 1, 'x.miss', 0.35); }
+  if (missed) { if (missed < 0.12) return go(['miss.close'], 2, 'x.miss', 0.4); const v = D?.speed * 3.6 || 0; if (v > 137.5 && odds(0.5)) return go([odds(0.5) ? `fast.${Math.min(150, Math.round(v / 5) * 5)}` : 'miss.quick'], 1); return go([D?.kind === 'spin' && Math.abs(D.turn || 0) > 2.4 && odds(0.6) ? 'miss.spin' : 'miss'], 1, 'x.miss', 0.35); }
   if (r.runs) { if (odds(quiet ? 0.25 : 0.6)) go([r.runs === 1 ? 'one' : r.runs === 2 ? 'two' : 'three'], r.runs > 2 ? 1 : 0); return; }
   if (odds(quiet ? 0.2 : 0.45)) go(['dot'], 0, 'x.dot', 0.3);
 }
@@ -815,8 +815,8 @@ function callBall(r, big, three) {
 let hello = null, told = '';
 function callBetween(fresh) {
   if (!S.voice || !match || catching() || game.mode === 'zones') return; const m = match, chase = m.target && m.maxBalls < Infinity ? { runs: m.target - m.runs, balls: m.maxBalls - m.balls } : null, lead = [];
-  if (hello !== game) { hello = game; told = `${m.balls}`; if (box.talking() && m.balls) return; lead.push([odds(0.7) && box.has(`at.${game.ground}`) ? `at.${game.ground}` : 'hello']); const s = !bowling() && myWho(); if (s && box.has(`who.${s}`)) lead.push([`who.${s}`]); else if (!bowling() && !lead[1] && ODD.test(S.bat) && odds(0.6)) lead.push(['odd.bat']); }
-  else if (told !== `${m.balls}` && m.atBreak && m.balls) { told = `${m.balls}`; lead.push(['over', ...total(m)]); if (chase && chase.runs > 0 && chase.runs <= 250 && chase.balls <= 60) lead.push(['need', `n${chase.runs}`, 'morefrom', `n${chase.balls}`, 'balls']); else if (odds(0.35)) lead.push(['x.over']); }
+  if (hello !== game) { hello = game; passed = Math.floor(m.runs / 50) * 50; told = `${m.balls}`; if (box.talking() && m.balls) return; lead.push([odds(0.7) && box.has(`at.${game.ground}`) ? `at.${game.ground}` : 'hello']); const s = !bowling() && myWho(); if (s && box.has(`who.${s}`)) lead.push([`who.${s}`]); else if (!bowling() && !lead[1] && ODD.test(S.bat) && odds(0.6)) lead.push(['odd.bat']); }
+  else if (told !== `${m.balls}` && m.atBreak && m.balls) { told = `${m.balls}`; lead.push(['over']); const how = score(m); if (chase && box.has(`need.${chase.runs}`) && box.has(`left.${chase.balls}`)) lead.push([`need.${chase.runs}`, `left.${chase.balls}`]); else if (how) lead.push([how]); else if (odds(0.35)) lead.push(['x.over']); }
   else if (chase && chase.balls === 1 && chase.runs > 0 && chase.runs <= 6) lead.push(['last']); else if (chase && chase.balls <= 12 && chase.runs > 0 && chase.runs <= chase.balls * 2 && odds(0.3)) lead.push(['x.close']);
   else if (fresh) lead.push([fresh]); else if (idle > 7 && odds(0.35)) lead.push(['idle']);
   if (fresh && lead.length === 1 && lead[0][0] !== fresh) lead.push([fresh]); lead.slice(0, 3).forEach((k, i) => box.call(k, { rank: 1, gap: i ? 0.4 : 0.2, after: true }));

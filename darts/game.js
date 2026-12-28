@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { boot, clamp, rnd, ease, pick, gloveHand, tex, FAT, FONT } from '../sports/kit.js';
 import { Squad } from '../cricket/players.js';
-import { sfx, speak } from '../cricket/audio.js';
+import { sfx } from '../cricket/audio.js';
+import { load as umpires, speak } from '../sports/umpire.js';
 import { Trail } from '../cricket/trail.js';
 import { clicks } from '../sports/clicks.js';
 import { feel } from '../sports/feel.js';
@@ -204,4 +205,4 @@ function recentre(turn = true) { K.stand(0, 0.08, 0, turn); hist.length = 0; }
 K.on('turn', () => { hist.length = 0; }); K.on('recentre', () => recentre()); K.on('enter', () => { if (K.state === 'title') { K.state = 'menu'; K.stand(0, 0.08, 0, true); home(); } }); K.on('leave', home); K.on('showdown', lv => begin('high', { show: lv, who: [{ ...self(), n: K.sd.name() }] })); K.on('user', () => { setRoom(); shown = ''; if (K.menuOpen()) K.draw(); });
 Object.defineProperties(K, Object.getOwnPropertyDescriptors({ G, begin, tick, home, hist, mine, balloons, release, dot, board, seats, get stuck() { return stuck; }, get flights() { return flights; }, get foe() { return foe; }, get rules() { return G.R; }, get hall() { return hall; } }));
 
-const [people, gl, gr] = await Promise.all([loadWith(['fielder3', 'fielder6', 'bowler', 'fielder1', 'umpire']), gloveHand(0xe0a986, 0.85), gloveHand(0xe0a986, 0.85)]); gloves.left = gl; gloves.right = gr; gl.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.7; setRoom(); setDart(S.dart); hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); K.run(tick); await K.ready();
+const [people, gl, gr] = await Promise.all([loadWith(['fielder3', 'fielder6', 'bowler', 'fielder1', 'umpire']), gloveHand(0xe0a986, 0.85), gloveHand(0xe0a986, 0.85)]); gloves.left = gl; gloves.right = gr; gl.scale.x = -1; squad = new Squad(scene, people); squad.blobs.material.opacity = 0.7; setRoom(); setDart(S.dart); hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); K.run(tick); await K.ready(); umpires('darts');

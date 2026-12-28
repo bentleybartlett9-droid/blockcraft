@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { boot, clamp, rnd, ease, pick, gloveHand, tex, FAT, FONT } from '../sports/kit.js';
 import { Squad } from '../cricket/players.js';
-import { sfx, speak, alsoLoad } from '../cricket/audio.js';
+import { sfx, alsoLoad } from '../cricket/audio.js';
+import { load as umpires, speak } from '../sports/umpire.js';
 import { Trail } from '../cricket/trail.js';
 import * as P from './physics.js';
 import { feel } from '../sports/feel.js';
@@ -235,4 +236,4 @@ const [people, gl, gr] = await Promise.all([loadWith(['fielder1', 'fielder3', 'f
 umpire = new Hitter(squad, { kind: 'umpire', kit: { shirt: 0x1d3f7a, pants: 0xd8cfb8, trim: 0x1d3f7a, cap: 0xf4f0e2, ink: '' }, racket: 'storm', bare: false }); umpire.stick.visible = false; umpire.p.pos.x = -6.3; umpire.p.pos.z = 0; umpire.p.home = { x: -6.3, z: 0 }; umpire.p.heading = Math.PI / 2; umpire.p.face = { x: 5, z: 0 }; umpire.p.setMode('idle');
 for (const [x, z, k] of [[-5.7, 1.1, 'fielder6'], [7.8, -18.6, 'fielder1'], [-7.8, -18.6, 'fielder4']]) { const p = squad.add({ kind: k, role: 'crew', x, z, shadow: false, kit: { shirt: 0xd9f542, pants: 0x18305c, trim: 0x18305c, cap: 0x18305c, ink: '' } }); p.root.scale.multiplyScalar(0.9); p.face = { x: 0, z: 0 }; crew.push({ p }); }
 hero(K, { squad: () => squad, dress: dressYou, you: playerOf, foe: rivalOf }); dressYou(myLook()); setRacket(); setFoe('ollie');
-K.run(tick); await K.ready(); void pick;
+K.run(tick); await K.ready(); umpires('tennis'); void pick;
