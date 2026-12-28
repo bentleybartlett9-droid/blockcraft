@@ -136,7 +136,8 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
     },
     // A flat screen: the game's own camera becomes the television's.
     through(camera, aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); hold(true); badge(); tracer(); tag.visible = true; camera.position.copy(cam.position); camera.quaternion.copy(cam.quaternion); camera.fov = cam.fov; camera.updateProjectionMatrix(); },
-    as(kind) { you?.p.show(false); you = kind ? bodies[kind] ??= new Body(squad, info?.kit || kit, kind) : self; }, // whose body stands where you stood
+    get now() { return you.p.kind; },
+    as(kind) { if (you.p.kind === (kind || 'batter')) return; you.p.show(false); you = kind ? bodies[kind] ??= new Body(squad, info?.kit || kit, kind) : self; }, // whose body stands where you stood
     away() { tag.visible = tail.mesh.visible = came.mesh.visible = false; ball.scale.setScalar(1); you.p.show(false); bat.userData.gloves.visible = true; }, // back to your own eyes, while paused or when it is done
     // A headset: draw the television's view on to the big screen, with your own bat put back in your hand afterwards.
     odd: 0,

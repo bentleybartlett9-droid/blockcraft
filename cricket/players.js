@@ -6,9 +6,10 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { starOf } from './stars.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
 
-const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat'], REGULARS = KINDS.slice(0, -4), HIS = { test: k => !!starOf(k) };
+const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat'], REGULARS = KINDS.slice(0, -4), PICKED = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire'], HIS = { test: k => !!starOf(k) };
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
 const FACE = { fielder1: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
+for (const k of PICKED) { KINDS.push(k + 'bat'); FACE[k + 'bat'] = FACE[k] || k; if (CUT[k]) CUT[k + 'bat'] = CUT[k]; } // you, dressed to bat
 const HAIR = new Set(['fielder2', 'fielder3', 'spinner', 'keeper']);
 const LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', 'squat', 'cheer', 'four', 'bat', 'stance']);
 // Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
@@ -45,6 +46,14 @@ function skin(map) {
   return m;
 }
 
+// Hand somebody the batter's bat, gloves and strokes: the same bones by name, so the gear moves with them.
+function borrow(to, from) {
+  const bones = {}, id = n => n.name.replace(/ /g, '_'), take = []; to.scene.traverse(n => { if (n.isBone) bones[id(n)] = n; }); to.scene.updateMatrixWorld(true);
+  from.scene.traverse(n => { if (n.isSkinnedMesh && /^(Willow|Grip|Glove|Pad|Strap|Metal)$/.test(n.material.name)) take.push(n); });
+  for (const n of take) { const m = new THREE.SkinnedMesh(n.geometry, n.material); m.name = n.name; m.bind(new THREE.Skeleton(n.skeleton.bones.map(b => bones[id(b)] || bones.Bip01_Pelvis), n.skeleton.boneInverses.map(q => q.clone())), n.bindMatrix.clone()); to.scene.add(m); }
+  to.animations = from.animations;
+}
+
 export async function loadPeople(want = REGULARS) { // want: only these, for a game that does not need them all
   const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
@@ -56,8 +65,8 @@ export async function loadPeople(want = REGULARS) { // want: only these, for a g
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
   for (const k of ['tarrant', 'louis']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), ...await starOf(k).extra(n => image(n, true), file) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(FOR.map(async k => { const g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : k) + '.glb')); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
-    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else dressUp(g.scene, k, models[k].clips); }));
+  await Promise.all(FOR.map(async k => { const own = !HIS.test(k) && /bat$/.test(k) && k !== 'bat', g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : own ? k.slice(0, -3) : k) + '.glb')); if (own) borrow(g, await L.loadAsync(file('batter.glb'))); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else if (own) { dressUp(g.scene, k.slice(0, -3), models[k].clips); dressUp(g.scene, 'batter', models[k].clips, 'hair'); } else dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }
 
@@ -133,7 +142,8 @@ export class Player {
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
   }
   kit(k) {
-    if (HIS.test(this.kind) && (/bat$/.test(this.kind) || this.role === 'bowler')) k = starOf(this.kind).KIT; // stars wear their own clothes at the cricket
+    this.asked = k;
+    if (HIS.test(this.kind) && (/bat$/.test(this.kind) || /bowler|you/.test(this.role))) k = starOf(this.kind).KIT; // stars wear their own clothes at the cricket
     if (!this.skin) { // a shirt of their own, for the name on the back
       const c = document.createElement('canvas'); c.width = 256; c.height = 512; this.paper = new THREE.CanvasTexture(c); Object.assign(this.paper, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
       this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) starOf(this.kind).legs(this.skin, this.squad.assets.tex[this.kind].leg);
