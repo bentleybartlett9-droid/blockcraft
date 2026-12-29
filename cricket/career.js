@@ -8,7 +8,7 @@ export const TIERS = ['Village league', 'City league', 'State league', 'National
 const SEASON = [['t10', 't10', 't20', 't10', 't20', 't10', 't20', 't10', 't20'], ['t20', 't10', 't20', 'odi', 't20', 't10', 't20', 't10', 't20'], ['t20', 'odi', 't20', 'test', 't20', 't10', 't20', 'odi', 't20'], ['odi', 't20', 'test', 'odi', 'test', 't20', 'odi', 't20', 'test']];
 const VENUES = [['village', 'orroroo', 'brokenhill', 'village', 'orroroo', 'brokenhill', 'village', 'orroroo', 'brokenhill', 'adelaide'], ['brokenhill', 'adelaide', 'arena', 'orroroo', 'scg', 'hobart', 'perth', 'arena', 'brokenhill', 'gabba'], ['gabba', 'adelaide', 'scg', 'hobart', 'mcg', 'perth', 'arena', 'gabba', 'scg', 'mcg'], ['perth', 'lords', 'eden', 'gabba', 'mcg', 'scg', 'adelaide', 'hobart', 'perth', 'lords']];
 // The second time round it is somewhere else, in another format, and no more five-day Tests.
-const turn = i => i < SIDES ? i : (i - SIDES + 4) % SIDES, modeAt = c => { const m = c.match >= ROUNDS ? 't20' : SEASON[c.tier][turn(c.match)]; return m === 'test' && c.match >= SIDES ? 't20' : m; }, placeAt = c => VENUES[c.tier][c.match >= ROUNDS ? SIDES : turn(c.match)];
+const turn = i => i < SIDES ? i : (i - SIDES + 4) % SIDES, modeAt = c => { if (c.tests) return 'test'; const m = c.match >= ROUNDS ? 't20' : SEASON[c.tier][turn(c.match)]; return m === 'test' && c.match >= SIDES ? 't20' : m; }, placeAt = c => VENUES[c.tier][c.match >= ROUNDS ? SIDES : turn(c.match)];
 const HOME = 'Australia', FOES = [...LEAGUES, NATIONS.filter(n => n !== HOME)]; // all 50 clubs, and then the world
 const EASY = [['medium', 'off', 'swing', 'leg', 'medium'], null, null, null]; // village bowling is village bowling
 const PAR = { t10: 14, t20: 20, odi: 30, test: 50 }, ORDER = [1.15, 1.15, 1.05, 0.9, 0.75]; // a fair match in runs, and less is asked further down
@@ -108,8 +108,11 @@ export function upgradeCareer(c, saved) { // older careers: keep the runs and th
   n.before = Object.keys(STRENGTHS).filter(k => has(n, k)); n.use = n.before.slice(0, 1);
   honours(n); n.news = { head: 'A NEW SEASON', sub: 'There is a league to win now, and a shop to spend those coins in.' }; return n;
 }
+// A career can be all Test cricket: two innings each, every match, the final too. You can change your mind between matches. The goals for both kinds are kept, so changing back and forth never gets you easier ones.
+export function playTests(c, on) { if (!!c.tests === !!on) return; const was = modeAt(c); c.tests = !!on; if (modeAt(c) !== was) { const back = c.spare, now = c.goals; c.goals = back || newGoals(c); c.spare = now; } }
 // Two goals a match: one for runs, and one for how you make them.
 export function newGoals(c) {
+  delete c.spare;
   const mode = modeAt(c), n = Math.max(10, Math.round(PAR[mode] * ORDER[c.pos] * rnd(0.75, 1.15) * (c.tier ? 1 : 0.8) / 5) * 5);
   return [{ k: 'runs', n, coins: 40 }, pick([{ k: 'fours', n: Math.max(2, Math.round(n / 10)), coins: 35 }, { k: 'sixes', n: Math.max(1, Math.round(n / 22)), coins: 40 },
     mode === 'test' ? { k: 'balls', n: pick([40, 50, 60]), coins: 40 } : { k: 'rate', n: pick(mode === 'odi' ? [90, 100, 110] : [120, 130, 140]), coins: 35 }])];
@@ -165,7 +168,7 @@ function turnPage(c, out, won) { // on to the next match, the final, or a new se
 }
 export const coinsFor = c => 25 + c.tier * 10; // for a win
 export function careerResult(c, game) { // returns lines to add to the result screen, and keeps the same in c.last
-  const m = myMatch(game), res = Math.sign(game.res || 0), won = res > 0, out = [], f = fixture(c, 'club'), off = { b: 0, r: 0, w: 0 }, b = BALLS[c.ball] || BALLS.match, pay = []; f.foe = game.foe;
+  const m = myMatch(game), res = Math.sign(game.res || 0), f = fixture(c, 'club'), won = res > 0 || (f.final && !res && place(c) === 1), out = [] /* a drawn final goes to the side that came top */, off = { b: 0, r: 0, w: 0 }, b = BALLS[c.ball] || BALLS.match, pay = []; f.foe = game.foe;
   for (const q of [...(game.main?.card || []), ...(game.main ? [] : game.card)]) for (const w of q.bowl || []) if (w.me && w.n === VINCE) for (const k in off) off[k] += w.me[k];
   c.rival.b += off.b; c.rival.runs += off.r; c.rival.outs += off.w; const give = (n, why) => { if (n) { c.coins += n; pay.push([why, n]); } };
   c.played++; if (won) c.won++; let firsts = [];
@@ -177,10 +180,10 @@ export function careerResult(c, game) { // returns lines to add to the result sc
   const goals = c.goals.map(g => { const ok = goalDone(g, m) >= g.n; if (ok) { c.goalsMet++; give(g.coins, 'Goal met'); } return { t: goalText(g), ok, coins: g.coins }; });
   if (c.dare) { const ok = m.inns.some(i => i.r >= c.dare.n); if (ok) give(c.dare.win, 'You said it in the paper'); else { const n = Math.min(c.coins, c.dare.lose); c.coins -= n; if (n) pay.push(['You said it in the paper', -n]); } }
   const score = m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'} (${i.b})`).join(' and ') : 'did not bat'; c.news = press(c, f, m, won, mark, off);
-  c.log = [`${won ? 'Beat' : res < 0 ? 'Lost to' : 'Drew with'} ${game.foe}, ${f.final ? FINALS[c.tier] : game.f.name}: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'}`).join(' and ') : 'did not bat'}`, ...c.log].slice(0, 6);
+  c.log = [`${res > 0 ? 'Beat' : res < 0 ? 'Lost to' : 'Drew with'} ${game.foe}, ${f.final ? FINALS[c.tier] : game.f.name}: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'}`).join(' and ') : 'did not bat'}`, ...c.log].slice(0, 6);
   const at = c.pos; if (c.form >= 60) c.pos = Math.max(1, c.pos - 1); else if (c.form < 32) c.pos = Math.min(LAST_POS, c.pos + 1); // a run of matches moves you up or down the order
   if (c.pos !== at) out.push(c.pos < at ? c.pos === 1 ? 'You move up to open the batting.' : `You move up the order: ${ordinal(c.pos).toLowerCase()} next.` : `You drop down the order: ${ordinal(c.pos).toLowerCase()} next.`);
-  if (!f.final) round(c, res); const had = Object.keys(STRENGTHS).filter(k => c.before?.includes(k)); if (c.tier > 0 && c.form < 20 && c.match < ROUNDS - 1) { c.dropped = true; out.push('You are dropped for the next match.'); }
+  if (f.final && won && !res) out.push('A draw, so the trophy goes to the side that came top. That is you!'); if (!f.final) round(c, res); const had = Object.keys(STRENGTHS).filter(k => c.before?.includes(k)); if (c.tier > 0 && c.form < 20 && c.match < ROUNDS - 1) { c.dropped = true; out.push('You are dropped for the next match.'); }
   const move = turnPage(c, out, won), first = honours(c), now = Object.keys(STRENGTHS).filter(k => has(c, k)); firsts = now.filter(k => !had.includes(k)); c.before = now; if (firsts.length && c.use.length < slots(c)) c.use = [...c.use, firsts[0]];
   const total = pay.reduce((a, q) => a + q[1], 0); c.last = { score, mark, star, won, res, foe: game.foe, goals, pay, total, form: [was, c.form], out, trophies: first, strengths: firsts.map(k => STRENGTHS[k].name), vince: off.b ? { ...off } : null, move, final: f.final, news: c.news };
   return [`You: ${score}. Rated ${mark} out of 10.`, ...goals.map(g => `${g.ok ? '\u2713' : '\u2717'} Goal: ${g.t}`), `${s(total, 'coin')} earned. Form: ${formWord(c.form).toLowerCase()}.`, ...out];

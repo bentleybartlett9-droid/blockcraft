@@ -35,7 +35,7 @@ import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
 import { buildYou, nameOf } from './you.js';
 import { Game, MODES, bestKey, PARTS, partOf, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, myMatch, goalText, goalDone, bossLevel } from './formats.js';
 import { CLUBS, NATIONS, INFO as SIDES, kitsFor, barsFor, teamPage, drawShirt } from './teams.js';
-import { TIERS, clubOf, BALLS as KIT_BALLS, VINCE, newCareer, upgradeCareer, fixture, careerResult, sitOut, gear } from './career.js';
+import { TIERS, clubOf, BALLS as KIT_BALLS, VINCE, newCareer, playTests, upgradeCareer, fixture, careerResult, sitOut, gear } from './career.js';
 import { careerPage, careerOver, goTab } from './careerpage.js';
 import { startAudio, sfx } from './audio.js';
 import * as box from './caller.js';
@@ -50,7 +50,7 @@ const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', l
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 let sd = null; // a Showdown across the four sports: see ../sports/showdown.js
-const MAX_CAREERS = 5, careerName = c => c?.name || S.name || 'You';
+let testsOn = false; const MAX_CAREERS = 5, careerName = c => c?.name || S.name || 'You';
 // Put one career away and get out another.
 function swapCareer(i) { const q = S.careers[i]; if (!q) return; const was = S.career && { c: S.career, m: S.savedCareer }; if (was) S.careers[i] = was; else S.careers.splice(i, 1); S.career = q.c; S.savedCareer = q.m; save(); }
 function dropCareer(i) { if (i < 0) { S.career = S.savedCareer = null; if (S.careers.length) swapCareer(0); } else S.careers.splice(i, 1); save(); }
@@ -421,8 +421,9 @@ function paintMenu() {
       else {
       text('You bat', 44, 542, 34, '#8b96aa', 200, 700); [['right', 'Right-handed'], ['left', 'Left-handed']].forEach(([v, l], i) => btn(250 + i * 577, 500, 565, 84, l, S.hand === v, () => setSide(v, S.ctrl)));
       text('Bat held in', 44, 638, 34, '#8b96aa', 200, 700); [['left', 'Left controller'], ['right', 'Right controller']].forEach(([v, l], i) => btn(250 + i * 577, 596, 565, 84, l, holder() === v, () => setSide(S.hand, v)));
-      text(`Next, you choose between two clubs that want you.${S.career ? ' Your other careers are kept.' : ''}`, 44, 746, 32, '#b6bfd0');
-      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { if (S.career) { if (S.careers.length >= MAX_CAREERS - 1) { page = 'career'; return; } S.careers.unshift({ c: S.career, m: S.savedCareer }); } const n = draft.trim(); if (!S.name) S.name = n; S.savedCareer = null; S.career = newCareer(); S.career.name = n || S.name; goTab('next'); save(); page = 'career'; }, 1);
+      text('Matches', 44, 732, 34, '#8b96aa', 200, 700); [[false, 'All kinds'], [true, 'Test cricket. Two innings']].forEach(([v, l], i) => btn(250 + i * 577, 692, 565, 80, l, testsOn === v, () => { testsOn = v; }));
+      text(`Next, you choose between two clubs that want you.${S.career ? ' Your other careers are kept.' : ''}`, 44, 794, 26, '#b6bfd0');
+      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { if (S.career) { if (S.careers.length >= MAX_CAREERS - 1) { page = 'career'; return; } S.careers.unshift({ c: S.career, m: S.savedCareer }); } const n = draft.trim(); if (!S.name) S.name = n; S.savedCareer = null; S.career = newCareer(); S.career.name = n || S.name; playTests(S.career, testsOn); testsOn = false; goTab('next'); save(); page = 'career'; }, 1);
       }
     } else if (page === 'friends') friendsPage(text, btn, row);
     else if (page === 'tour') tourPage(g, text, btn, row, plate);

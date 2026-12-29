@@ -1,0 +1,21 @@
+// Hartley's pose while you pick your player: hip out, one hand on it, the other wrist flicked, and a bit of a sway.
+import * as THREE from 'three';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), named = n => /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_'))?.[1], X = V(1), Y = V(0, 1), Z = V(0, 0, 1);
+const bonesOf = root => { const b = {}; root.traverse(n => { const k = named(n); if (k) b[k] = n; }); return b; };
+// root: the figure, already standing where it belongs. src: the model it was copied from, in its plain standing pose. t: seconds. S: the side of the hip that goes out
+export function zesty(root, src, t, S = 1) {
+  const u = root.userData, b = u.zb ??= bonesOf(root), rest = u.zr ??= Object.fromEntries(Object.entries(bonesOf(src)).map(([k, n]) => [k, [n.position.clone(), n.quaternion.clone()]])); for (const k in b) if (rest[k]) { b[k].position.copy(rest[k][0]); b[k].quaternion.copy(rest[k][1]); }
+  root.updateMatrixWorld(true); const face = root.getWorldQuaternion(Q()), dir = (x, y, z) => V(x, y, z).applyQuaternion(face), at = n => n.getWorldPosition(V()), spot = n => root.worldToLocal(at(n));
+  const turn = (n, axis, a) => { const w = n.parent.getWorldQuaternion(Q()), r = Q().setFromAxisAngle(axis.clone().applyQuaternion(face), a); n.quaternion.premultiply(w).premultiply(r).premultiply(w.invert()); n.updateWorldMatrix(false, true); };
+  const aim = (n, child, d) => { const a = at(n), c = at(child).sub(a).normalize(), w = n.parent.getWorldQuaternion(Q()), r = Q().setFromUnitVectors(c, d.clone().normalize()); n.quaternion.premultiply(w).premultiply(r).premultiply(w.invert()); n.updateWorldMatrix(false, true); };
+  const reach = (n, m, e, to, pole) => { const a = at(n), g = root.localToWorld(to.clone()), l1 = at(m).distanceTo(a), l2 = at(e).distanceTo(at(m)), D = g.clone().sub(a), d = Math.min(D.length(), (l1 + l2) * 0.998); D.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().applyQuaternion(face); p.addScaledVector(D, -p.dot(D)).normalize(); const k = a.clone().addScaledVector(D, x).addScaledVector(p, h); aim(n, m, k.clone().sub(a)); aim(m, e, a.addScaledVector(D, d).sub(k)); };
+  const A = S > 0 === spot(b.L_Hand).x > 0 ? 'L' : 'R', B = A === 'L' ? 'R' : 'L', sway = Math.sin(t * 2.1), beat = Math.sin(t * 4.2), feet = {}; for (const s of 'LR') feet[s] = { p: spot(b[s + '_Foot']), q: b[s + '_Foot'].getWorldQuaternion(Q()) };
+  { const p = b.Pelvis, g = spot(p); g.x += S * (0.075 + 0.012 * sway); g.y -= 0.03; p.position.copy(p.parent.worldToLocal(root.localToWorld(g))); p.updateWorldMatrix(false, true); turn(p, Z, S * (0.17 + 0.025 * sway)); turn(p, Y, -S * 0.12); }
+  turn(b.Spine, Z, -S * (0.17 + 0.03 * sway)); if (b.Spine1) turn(b.Spine1, Z, -S * 0.1); turn(b.Spine2 || b.Spine, Z, -S * (0.09 + 0.02 * beat)); turn(b.Spine2 || b.Spine, Y, S * 0.1); turn(b.Spine2 || b.Spine, X, -0.05);
+  turn(b.Neck, Z, S * 0.12); turn(b.Head, Z, S * (0.17 + 0.02 * sway)); turn(b.Head, X, -0.07); turn(b.Head, Y, -S * 0.12);
+  const put = (s, x, y, z, pole, yaw, up) => { reach(b[s + '_Thigh'], b[s + '_Calf'], b[s + '_Foot'], V(x, feet[s].p.y + y, feet[s].p.z + z), pole); const f = b[s + '_Foot'], w = f.parent.getWorldQuaternion(Q()).invert(); f.quaternion.copy(w.multiply(feet[s].q)); f.updateWorldMatrix(false, true); turn(f, Y, yaw); if (up) { turn(f, V(Math.cos(yaw), 0, -Math.sin(yaw)), up); if (b[s + '_Toe0']) turn(b[s + '_Toe0'], V(Math.cos(yaw), 0, -Math.sin(yaw)), -up); } };
+  put(A, S * 0.055, 0, -0.02, V(S * 0.2, 0, 1), 0); put(B, -S * 0.12, 0.035, 0.13, V(S * 0.25, 0, 1), -S * 0.2, 0.42); // weight on one leg, the other knee bent in front
+  { const h = spot(b.Pelvis); reach(b[A + '_UpperArm'], b[A + '_Forearm'], b[A + '_Hand'], V(h.x + S * 0.2, h.y + 0.1, h.z + 0.03), V(S * 1, -0.1, -0.55)); aim(b[A + '_Hand'], b[A + '_Finger2'] || b[A + '_Finger21'], dir(-S * 0.5, -0.55, 0.55)); } // hand on hip
+  { const u = b[B + '_UpperArm'], f = b[B + '_Forearm'], h = b[B + '_Hand'], tip = b[B + '_Finger2'] || b[B + '_Finger21']; aim(u, f, dir(-S * 0.5, -0.8, 0.2)); aim(f, h, dir(-S * (0.55 + 0.05 * sway), 0.85, 0.3)); aim(h, tip, dir(-S * 0.95, -0.25 + 0.22 * beat, 0.25)); } // and the wrist
+  root.updateMatrixWorld(true);
+}

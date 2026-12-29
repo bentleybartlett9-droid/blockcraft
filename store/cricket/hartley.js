@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hairCloth, LOCKS } from './tarrant.js';
 import { feet } from './hartley_feet.js';
-import { mend } from './gear.js';
+export { zesty as pose } from './zesty.js';
 export const NAME = 'Hartley', KIT = { shirt: 0x5f5c5a, pants: 0x101013, trim: 0xa8141c, cap: 0x2a2a2e, ink: '' };
 export const ABOUT = 'Hoodie, short shorts and sandals. Match ready.', TALL = 1.015;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
@@ -62,7 +62,7 @@ export function shape(g, t, gear) {
       const nose = step(0.03, 0.02, ax) * step(0.112, 0.124, z) * step(1.63, 1.638, y) * step(1.672, 1.655, y), chin = step(1.6, 1.578, y) * step(1.54, 1.56, y) * front;
       p.setX(i, x * (1 - 0.05 * jaw * step(0.03, 0.055, ax) - 0.03 * step(1.62, 1.66, y) * step(0.045, 0.06, ax) * (1 - ear) + 0.12 * ear - 0.14 * neck + 0.05 * nose * step(0.004, 0.014, ax))); p.setY(i, y - 0.006 * chin + 0.002 * nose); p.setZ(i, z < 0.05 ? 0.005 + (z - 0.005) * (1 - 0.06 * neck) : z + 0.003 * nose + 0.003 * chin); }
     p.needsUpdate = true; M.Head.geometry.computeBoundingSphere(); }
-  mend(M.Kit.geometry); { // the big hoodie, short shorts and thin legs. The arms hang out to the side in this pose, from the shoulder (.19, 1.4) to the wrist
+  { // the big hoodie, short shorts and thin legs. The arms hang out to the side in this pose, from the shoulder (.19, 1.4) to the wrist
     const p = M.Kit.geometry.attributes.position, I = M.Kit.geometry.index, keep = []; for (let i = 0; i < I.count; i += 3) { const t = [0, 1, 2].map(k => I.getX(i + k)); if (Math.min(...t.map(k => p.getY(k))) > 0.15 || Math.max(...t.map(k => p.getY(k))) > 0.2) keep.push(...t); } M.Kit.geometry.setIndex(keep); /* no shoes */ for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const S = Math.sign(x) || 1, ax = Math.abs(x);
       if (y > 0.8 || ax > 0.3) {
         const torso = step(0.86, 0.95, y) * step(1.5, 1.4, y) * step(0.27, 0.19, ax), hem = Math.exp(-(((y - 0.93) / 0.07) ** 2)) * step(0.27, 0.19, ax); x *= 1 + 0.24 * torso + 0.08 * hem; z = (z - 0.01) * (1 + 0.3 * torso + 0.1 * hem) + 0.01;

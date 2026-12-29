@@ -21,6 +21,7 @@ import { online } from '../sports/online.js';
 import { Tape, reel, lookAt } from './online.js';
 import { STORE, mainMenu } from '../sports/edition.js';
 import { WHO, CLOTHES, FITTED, hatOf, kitOf, lookOf, wearing, figureWindow, head, onHeads, pickOne, nameIt, about, bare, tick as ticked } from '../sports/hero.js';
+import { starOf } from '../cricket/stars.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (r, dt) => 1 - Math.exp(-r * dt), ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 // ---------- saves: names are shared with the cricket, everything else is bowling's own ----------
@@ -101,7 +102,7 @@ const fig = figureWindow(renderer, panel); let mug = lookOf(me().id), model = nu
 const need = async who => { if (!people || people[who]) return; Object.assign(people, await loadPeople([who])); };
 function modelUp() { model?.drop(); model = null; if (!people?.[mug.who]) return; model = new Bowler(fig.stage, people, mug.who, bowlKit(mug), me().name); model.x = model.z = 0; model.face = model.turn = 0; }
 async function wear(o) { Object.assign(mug, o); wearing(mug); const who = mug.who; busyWith = people && !people[who] ? who : ''; if (busyWith) { drawMenu(); try { await need(who); } catch { mug.who = 'fielder1'; wearing(mug); } busyWith = ''; if (mug.who !== who && people[mug.who] == null) return; } modelUp(); if (menuOpen()) drawMenu(); }
-const showYou = dt => { if (!fig.glass.visible || !menuOpen()) return; if (!model) { if (!busyWith) wear({}); return; } turning += dt; model.face = model.turn = Math.sin(turning * 0.7) * 0.8; model.update(dt); const c = fig.cam; fig.disc.scale.setScalar(0.62); c.fov = 17.8; c.aspect = fig.glass.scale.x / fig.glass.scale.y; c.position.set(0, 1.3, 7); c.lookAt(0, 0.965, 0); c.updateProjectionMatrix(); fig.snap(); };
+const showYou = dt => { if (!fig.glass.visible || !menuOpen()) return; if (!model) { if (!busyWith) wear({}); return; } turning += dt; model.face = model.turn = Math.sin(turning * 0.7) * 0.8; model.update(dt); starOf(mug.who)?.pose?.(model.root, people[mug.who].scene, turning); const c = fig.cam; fig.disc.scale.setScalar(0.62); c.fov = 17.8; c.aspect = fig.glass.scale.x / fig.glass.scale.y; c.position.set(0, 1.3, 7); c.lookAt(0, 0.965, 0); c.updateProjectionMatrix(); fig.snap(); };
 onHeads(() => { if (menuOpen()) drawMenu(); });
 // Mates who are waiting for their go stand behind you, as they mug.
 const mates = {}, SPOTS = [[-1.0, 3.0], [-0.55, 3.9], [-1.25, 4.0]];
