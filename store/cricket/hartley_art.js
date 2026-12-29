@@ -2,6 +2,7 @@
 const dice = s => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 const paper = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); f(g, w, h); return c; };
 
+export const TAN = [0.95, 0.89, 0.825]; // how much sun he has had
 function face(map) {
   const R = dice(31); return paper(1024, 1024, (g, W) => {
     g.drawImage(map.image, 0, 0, W, W); const px = g.getImageData(0, 0, W, W).data, hair = i => { const y = (i / W | 0) / W; return y < 0.44 && px[i * 4] < 125 && px[i * 4] + px[i * 4 + 1] > 20; };
@@ -23,6 +24,7 @@ function face(map) {
     { // the mouth: wide, a thin top lip and a fuller bottom one, closed, nearly a smile
       const q = g.createLinearGradient(0, 350, 0, 384); q.addColorStop(0, '#c98a80'); q.addColorStop(0.42, '#b76a66'); q.addColorStop(0.55, '#c97a76'); q.addColorStop(1, '#dba394'); g.globalAlpha = 0.72; g.fillStyle = q; g.beginPath(); g.moveTo(402, 361); g.bezierCurveTo(420, 357, 434, 351, 443, 352); g.quadraticCurveTo(450, 355, 457, 352); g.bezierCurveTo(466, 351, 480, 357, 498, 361); g.bezierCurveTo(484, 376, 466, 382, 450, 382); g.bezierCurveTo(434, 382, 416, 376, 402, 361); g.fill();
       g.globalAlpha = 0.8; g.strokeStyle = '#7a3f3c'; g.lineWidth = 1.7; g.beginPath(); g.moveTo(400, 360); g.bezierCurveTo(422, 364, 438, 366, 450, 365); g.bezierCurveTo(462, 366, 478, 364, 500, 360); g.stroke(); g.globalAlpha = 1; }
+    { const d = g.getImageData(0, 0, W, W), q = d.data; for (let n = 0; n < W * W; n++) { const y = (n / W | 0) / W, x = (n % W) / W, i = n * 4; if (hair(n) || y > 0.76 || (y > 0.6 && x < 0.36 && px[i + 1] < px[i] * 0.55)) continue; q[i] *= TAN[0]; q[i + 1] *= TAN[1]; q[i + 2] *= TAN[2]; } g.putImageData(d, 0, 0); } // a bit of sun
     { const d = g.getImageData(0, 0, W, W), q = d.data; for (let n = 0; n < W * W; n++) { const x = (n % W) / W, y = (n / W | 0) / W, i = n * 4; if (!hair(n) || (y > 0.2 && Math.abs(x - 0.5) < 0.142)) continue; q[i] = q[i] * 0.3 + 14; q[i + 1] = q[i + 1] * 0.27 + 9; q[i + 2] = q[i + 2] * 0.26 + 7; } g.putImageData(d, 0, 0); } // the scalp under his hair
   });
 }

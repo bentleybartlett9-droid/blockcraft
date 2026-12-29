@@ -1,6 +1,8 @@
 // Hartley's feet: bare, with five toes each, in brown two-strap sandals. One foot is worked out as a solid shape once, and turned over for the other.
 import * as THREE from 'three';
+import { TAN } from './hartley_art.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, mix = (a, b, k) => a + (b - a) * k;
+export const SUN = TAN.map(v => v ** 2.2); // the same tan, for the colours made here
 const LIFT = 0.021; // how thick the sole is
 // ---------- the shape. x: towards the outside of the foot, y: up from the footbed, z: towards the toes, from the ankle ----------
 const rod = (x, y, z, a, b, ra, rb) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - mix(ra, rb, t); };
@@ -19,7 +21,7 @@ function build() {
     for (let k = 0; k + 1 < nz; k++) for (let j = 0; j + 1 < ny; j++) for (let i = 0; i + 1 < nx; i++) { let n = 0, x = 0, y = 0, z = 0; const v = q => F[at(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) { if (a & b) continue; const f = v(a), g = v(a | b); if ((f < 0) === (g < 0)) continue; const t = f / (f - g); n++; x += (a & 1) + (b === 1 ? t : 0); y += (a >> 1 & 1) + (b === 2 ? t : 0); z += (a >> 2) + (b === 4 ? t : 0); } if (!n) continue;
       const p = new THREE.Vector3(X0 + (i + x / n) * S, Y0 + (j + y / n) * S, Z0 + (k + z / n) * S), m = slope(p.x, p.y, p.z); p.addScaledVector(m, -solid(p.x, p.y, p.z) * 0.9); // darker down between the toes, and pinker at the ends of them, the heel and the ankle bones
       const o = 0.006, shut = clamp(solid(p.x + m.x * o, p.y + m.y * o, p.z + m.z * o) / o, 0, 1), pink = 0.55 * step(0.118, 0.15, p.z) + 0.4 * step(-0.045, -0.06, p.z) + 0.3 * step(0.026, 0.036, Math.abs(p.x)) * step(0.06, 0.075, p.y) * step(0.1, 0.085, p.y), l = mix(0.5, 1, shut) * (0.97 + 0.03 * Math.sin(p.x * 900) * Math.sin(p.z * 700)), vein = 0.05 * Math.exp(-(((p.x - 0.004 + 0.007 * Math.sin(p.z * 60)) / 0.0025) ** 2)) * step(0.02, 0.05, p.z) * step(0.11, 0.09, p.z);
-      id[at(i, j, k)] = put(p, m, [0.67 * l * (1 - vein), 0.43 * l * (1 - 0.14 * pink), 0.335 * l * (1 - 0.13 * pink + vein)]); }
+      id[at(i, j, k)] = put(p, m, [0.67 * l * (1 - vein), 0.43 * l * (1 - 0.14 * pink), 0.335 * l * (1 - 0.13 * pink + vein)].map((v, i) => v * SUN[i])); }
     const quad = (a, b, c, d, flip) => { if (Math.min(a, b, c, d) < 0) return; flip ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c); };
     for (let k = 1; k + 1 < nz; k++) for (let j = 1; j + 1 < ny; j++) for (let i = 1; i + 1 < nx; i++) { const f = F[at(i, j, k)] < 0; if (f !== F[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j - 1, k)], id[at(i, j, k)], !f); if (f !== F[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], f); if (f !== F[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i - 1, j, k)], id[at(i, j, k)], !f); }
   }

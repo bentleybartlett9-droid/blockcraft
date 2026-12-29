@@ -1,7 +1,7 @@
 // Hartley. The fielder's body again, made tall and slim: messy dark hair with a fringe, a big grey and white hoodie, short black shorts and sandals.
 import * as THREE from 'three';
 import { hairCloth, LOCKS } from './tarrant.js';
-import { feet } from './hartley_feet.js';
+import { feet, SUN } from './hartley_feet.js';
 export { zesty as pose } from './zesty.js';
 export const NAME = 'Hartley', KIT = { shirt: 0x5f5c5a, pants: 0x101013, trim: 0xa8141c, cap: 0x2a2a2e, ink: '' };
 export const ABOUT = 'Hoodie, short shorts and sandals. Match ready.', TALL = 1.015;
@@ -63,7 +63,7 @@ export function shape(g, t, gear) {
       p.setX(i, x * (1 - 0.05 * jaw * step(0.03, 0.055, ax) - 0.03 * step(1.62, 1.66, y) * step(0.045, 0.06, ax) * (1 - ear) + 0.12 * ear - 0.14 * neck + 0.05 * nose * step(0.004, 0.014, ax))); p.setY(i, y - 0.006 * chin + 0.002 * nose); p.setZ(i, z < 0.05 ? 0.005 + (z - 0.005) * (1 - 0.06 * neck) : z + 0.003 * nose + 0.003 * chin); }
     p.needsUpdate = true; M.Head.geometry.computeBoundingSphere(); }
   { // the big hoodie, short shorts and thin legs. The arms hang out to the side in this pose, from the shoulder (.19, 1.4) to the wrist
-    const p = M.Kit.geometry.attributes.position, I = M.Kit.geometry.index, keep = []; for (let i = 0; i < I.count; i += 3) { const t = [0, 1, 2].map(k => I.getX(i + k)); if (Math.min(...t.map(k => p.getY(k))) > 0.15 || Math.max(...t.map(k => p.getY(k))) > 0.2) keep.push(...t); } M.Kit.geometry.setIndex(keep); /* no shoes */ for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const S = Math.sign(x) || 1, ax = Math.abs(x);
+    const p = M.Kit.geometry.attributes.position, I = M.Kit.geometry.index, keep = []; for (let i = 0; i < I.count; i += 3) { const t = [0, 1, 2].map(k => I.getX(i + k)); if ((Math.min(...t.map(k => p.getY(k))) > 0.15 && Math.max(...t.map(k => p.getY(k))) > 0.16) || Math.max(...t.map(k => p.getY(k))) > 0.2) keep.push(...t); } M.Kit.geometry.setIndex(keep); /* no shoes */ for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const S = Math.sign(x) || 1, ax = Math.abs(x);
       if (y > 0.8 || ax > 0.3) {
         const torso = step(0.86, 0.95, y) * step(1.5, 1.4, y) * step(0.27, 0.19, ax), hem = Math.exp(-(((y - 0.93) / 0.07) ** 2)) * step(0.27, 0.19, ax); x *= 1 + 0.24 * torso + 0.08 * hem; z = (z - 0.01) * (1 + 0.3 * torso + 0.1 * hem) + 0.01;
         if (ax > 0.17 && y > 0.8) { const { q, k } = along(ax, y, p.getZ(i)), on = step(0.2, 0.255, ax) * step(0.533, 0.518, k); if (on > 0) { const w = V(ax, y, p.getZ(i)).sub(q), want = mix(0.086, 0.076, step(0.05, 0.4, k)) * mix(1, 0.6, step(0.455, 0.5, k)) * (1 + 0.035 * Math.sin(k * 52 + p.getZ(i) * 30)); w.multiplyScalar(mix(1, (want - (k < 0.3 && w.length() < 0.054 ? 0.006 : 0)) / Math.max(0.01, w.length()), on)); x = S * (q.x + w.x); y = q.y + w.y; z = q.z + w.z; } }
@@ -80,7 +80,7 @@ export function shape(g, t, gear) {
 }
 // What is cloth, what is skin and what is sandal, worked out from where each bit is on the standing figure.
 export function legs(m, art) { const was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was(s, r); s.uniforms.uArt = { value: art }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vStand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvStand=position;');
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStand;uniform sampler2D uArt;float bare_;').replace('vec2 pu=', `
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vStand;uniform sampler2D uArt;float bare_;const vec3 sun_=vec3(' + SUN.map(v => v.toFixed(3)) + ');').replace('vec2 pu=', `
       vec3 P=vStand;float ax=abs(P.x),along=dot(vec2(ax-.19,P.y-1.405),vec2(.755,-.656)),sleeve=step(.25,ax)*step(along,.492),hand=step(.25,ax)*step(.492,along),top=step(.885,P.y)*step(ax,.25+.02);
       vec3 grey=uShirt,pale=vec3(.76,.74,.70),knit=vec3(.93+.07*sin(P.y*1900.)*sin(P.x*1900.+P.z*1900.));float fold=.9+.1*sin(P.y*37.+sin(P.x*21.)*2.)*sin(P.x*29.+P.z*17.+P.y*11.);
       if(top+sleeve>.5&&hand<.5){vec3 cl=grey;
@@ -88,8 +88,8 @@ export function legs(m, art) { const was = m.onBeforeCompile; m.onBeforeCompile 
         else{float under=dot(vec2(ax-.19,P.y-1.405),vec2(-.656,-.755));if(along>.1&&along<.442&&under>.02-.075*smoothstep(.1,.36,along))cl=pale;if(along>.442)cl=grey*(.86+.1*step(.5,fract(atan(P.z+.03,under)*9.)));}
         diffuseColor.rgb=cl*knit*fold;
         if(sleeve<.5&&P.z>.03){vec2 q=vec2(P.x/.36+.5,(P.y-1.19)/.2);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.){vec3 l=texture2D(uArt,vec2(q.x,1.-q.y)).rgb;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03),l.g*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72),l.r*.9);}}}
-      if(hand>.5||(P.y>1.38&&ax<.12&&mk.r+mk.g+mk.b<.5)){float l=dot(diffuseColor.rgb,vec3(.45,.4,.15));diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.72,1.2,1.02),.8)*1.;}
+      if(hand>.5||(P.y>1.38&&ax<.12&&mk.r+mk.g+mk.b<.5)){float l=dot(diffuseColor.rgb,vec3(.45,.4,.15));diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.72,1.2,1.02),.8)*sun_;}
       bare_=0.;if(ax<.3&&P.y<.885){
         if(P.y>.7){diffuseColor.rgb=uPants*(.85+.15*fold);float sd=ax-(.17+.0);if(ax>.15&&abs(P.z)<.02&&P.y<.87)diffuseColor.rgb=uTrim*.9;}
-        else{bare_=1.;vec3 leg=vec3(.67,.43,.335)*(.9+.1*smoothstep(-.06,.05,P.z))*(.97+.03*sin(P.y*900.+P.x*2100.)*sin(P.x*1300.+P.z*900.));leg=mix(leg,vec3(.66,.37,.29),smoothstep(.06,.0,abs(P.y-.47))*step(0.,P.z)*.6);diffuseColor.rgb=leg;}}
+        else{bare_=1.;vec3 leg=vec3(.67,.43,.335)*(.9+.1*smoothstep(-.06,.05,P.z))*(.97+.03*sin(P.y*900.+P.x*2100.)*sin(P.x*1300.+P.z*900.));leg=mix(leg,vec3(.66,.37,.29),smoothstep(.06,.0,abs(P.y-.47))*step(0.,P.z)*.6);diffuseColor.rgb=leg*sun_;}}
       vec2 pu=P.z>.02?vec2(9.):`).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale*(1.-.85*bare_);')); }; m.customProgramCacheKey = () => 'hartley'; m.needsUpdate = true; }
