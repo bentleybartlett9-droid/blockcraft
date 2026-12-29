@@ -80,7 +80,7 @@ function join(c) { // more sides come into a season that is already going, with 
 // After a season, clubs ring you only if you played well enough: one of them for WANT runs an innings, and two for STARRING. An innings you never got to bat in does not count. In the state league, WANT gets you picked for the country. They come from the league above, or from your new one if your club has just gone up.
 export const WANT = [30, 45, 100], STARRING = [40, 65], runsOf = c => c.made?.length ? Math.round(c.made.reduce((a, b) => a + b, 0) / c.made.length * 10) / 10 : 0, meanOf = c => c.marks?.length ? Math.round(c.marks.reduce((a, b) => a + b, 0) / c.marks.length * 10) / 10 : 0;
 // Average less than this over a season and you are let go: down a league, or to another club if you are in the village already. It takes three innings before anyone judges you.
-export const ENOUGH = [10, 15, 20, 25], shaky = c => (c.made?.length || 0) >= 3 && runsOf(c) < ENOUGH[c.tier];
+export const ENOUGH = [15, 20, 30, 40], shaky = c => (c.made?.length || 0) >= 3 && runsOf(c) < ENOUGH[c.tier];
 function letGo(c, out) {
   const was = c.tier, old = clubOf(c), runs = runsOf(c); if (was) c.tier--; if (was < 3) c.club = pick(LEAGUES[c.tier].filter(n => n !== c.club)); c.pos = LAST_POS; c.form = 45;
   c.word = was === 3 ? `Dropped by ${HOME}. You averaged ${runs} runs. Back to ${c.club}.` : `${old} dropped you. You averaged ${runs} runs. ${c.club} took you in.`; out.push(c.word); c.news = { head: 'DROPPED!', sub: was === 3 ? `${HOME} pick somebody else. It is back to ${c.club} for our batter.` : `${old} let their batter go. ${c.club} are giving them another chance.` };
