@@ -1,12 +1,13 @@
 // Career: one batter's life in cricket. You start in the village with the worst bat there is, and spend what you earn on your player and your kit.
 // Rules only: no graphics in here. The pages are in careerpage.js.
 import { LEVELS } from './physics.js';
-import { TEAMS, MODES, goalText, goalDone, myMatch } from './formats.js';
+import { MODES, goalText, goalDone, myMatch } from './formats.js';
+import { CLUBS, LEAGUES, NATIONS } from './teams.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], cap = (v, a, b) => Math.min(b, Math.max(a, v)), s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-export const TIERS = ['Village club', 'City club', 'State side', 'National team'], FINALS = ['Village final', 'City final', 'State final', 'World final'], ROUNDS = 5;
+export const TIERS = ['Village league', 'City league', 'State league', 'National team'], FINALS = ['Village final', 'City final', 'State final', 'World final'], ROUNDS = 5;
 const SEASON = [['t10', 't10', 't20', 't10', 't20'], ['t20', 't10', 't20', 'odi', 't20'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']];
 const VENUES = [['village', 'orroroo', 'brokenhill', 'village', 'orroroo', 'adelaide'], ['brokenhill', 'adelaide', 'arena', 'orroroo', 'scg', 'gabba'], ['gabba', 'adelaide', 'scg', 'hobart', 'mcg', 'mcg'], ['perth', 'lords', 'eden', 'gabba', 'mcg', 'lords']];
-const FOES = [['Carrieton', 'Peterborough', 'Jamestown', 'Booleroo', 'Wilmington', 'Quorn'], TEAMS, TEAMS, ['England', 'India', 'New Zealand', 'South Africa', 'West Indies', 'Pakistan']];
+const HOME = 'Australia', FOES = [...LEAGUES, NATIONS.filter(n => n !== HOME)]; // all 20 clubs, and then the world
 const EASY = [['medium', 'off', 'swing', 'leg', 'medium'], null, null, null]; // village bowling is village bowling
 const PAR = { t10: 16, t20: 24, odi: 36, test: 62 }, ORDER = [1.15, 1.15, 1.05, 0.9, 0.75]; // a fair match in runs, and less is asked further down
 export const FIRST_POS = 2, LAST_POS = ORDER.length - 1;
@@ -28,7 +29,7 @@ export const BALLS = {
   fire: { name: 'Fireball', blurb: 'Comes at you quicker, and flies further.', price: 260, tier: 1, col: 0xff7a1a, glow: 0xff3a00, speed: 1.06, power: 1.07 },
   gold: { name: 'Golden Ball', blurb: 'Double coins for every four and six.', price: 450, tier: 2, col: 0xffc93c, glow: 0xa86a00, coins: 2 },
 };
-// Strengths: you earn them by playing, and use one at a time (two from the state side on).
+// Strengths: you earn them by playing, and use one at a time (two from the state league on).
 export const STRENGTHS = {
   quick: { name: 'Quick Start', blurb: 'A bigger middle for your first 10 balls.', how: 'Face 60 balls', at: c => [c.balls, 60] },
   spin: { name: 'Spin Reader', blurb: 'Spin turns a quarter less.', how: 'Hit 15 fours', at: c => [c.fours, 15] },
@@ -61,8 +62,16 @@ function honours(c) { const got = HONOURS.filter(([id, , , ok]) => !c.got.includ
 // ---------- a season: five other sides, one match against each, and the top two play the final ----------
 export const VINCE = 'Vince Carver'; // a fast bowler for hire. He turns up for whoever pays him, and he always seems to get paid when you are batting
 const VSTYLE = ['medium', 'swing', 'fast', 'express'], vinceIn = c => c.match === 1 || c.match === 3 || c.match === ROUNDS;
-function draw(c) { const l = [...FOES[c.tier]]; c.foes = []; while (c.foes.length < ROUNDS) c.foes.push({ n: l.splice(Math.floor(Math.random() * l.length), 1)[0], p: 0, w: 0, pts: 0, k: rnd(-0.6, 0.6) }); c.me = { p: 0, w: 0, pts: 0 }; c.res = []; c.marks = []; }
-export const table = c => [{ me: true, n: TIERS[c.tier], ...c.me }, ...c.foes].sort((a, b) => b.pts - a.pts || b.w - a.w || (b.me ? 1 : 0) - (a.me ? 1 : 0)), place = c => table(c).findIndex(q => q.me) + 1;
+export const clubOf = c => c.tier === 3 ? HOME : c.club || TIERS[c.tier];
+// Two clubs want you at the start, and each one throws something in. You take the one you pick all the way up.
+export const PERKS = { coins: ['60 coins for signing', c => { c.coins += 60; }], ...Object.fromEntries(Object.entries({ power: 'Power', timing: 'Timing', running: 'Running', eye: 'Eye' }).map(([k, n]) => [k, [`A free lesson in ${n}`, c => { c.skill[k] = Math.min(TOP, c.skill[k] + 1); }]])) };
+export function offers(c) {
+  if (c.club) return []; if (c.offers) return c.offers; const l = (c.tier ? CLUBS : LEAGUES[0]).filter(n => n !== c.final && !(c.match && c.foes.some(q => q.n === n))), p = Object.keys(PERKS), a = pick(l), x = pick(p);
+  return c.offers = [[a, x], [pick(l.filter(n => n !== a)), pick(p.filter(k => k !== x))]];
+}
+export function sign(c, i) { const q = offers(c)[i]; if (!q) return false; [c.club] = q; PERKS[q[1]][1](c); delete c.offers; if (c.foes.some(f => f.n === c.club)) { const l = FOES[c.tier].filter(n => n !== c.club && !c.foes.some(f => f.n === n)); c.foes.find(f => f.n === c.club).n = pick(l); } if (!c.played) c.news = { head: 'WHO IS THIS?', sub: `${c.club} sign a batter with a bat from the op shop.` }; honours(c); return true; }
+function draw(c) { const l = FOES[c.tier].filter(n => n !== c.club); c.foes = []; while (c.foes.length < ROUNDS) c.foes.push({ n: l.splice(Math.floor(Math.random() * l.length), 1)[0], p: 0, w: 0, pts: 0, k: rnd(-0.6, 0.6) }); c.me = { p: 0, w: 0, pts: 0 }; c.res = []; c.marks = []; }
+export const table = c => [{ me: true, n: clubOf(c), ...c.me }, ...c.foes].sort((a, b) => b.pts - a.pts || b.w - a.w || (b.me ? 1 : 0) - (a.me ? 1 : 0)), place = c => table(c).findIndex(q => q.me) + 1;
 function round(c, res) { // yours, and the other two matches of the round
   const i = c.match, f = c.foes[i], say = (a, r) => { a.p++; if (r > 0) { a.w++; a.pts += 2; } else if (!r) a.pts++; }; say(c.me, res); say(f, -res); c.res.push(res);
   for (const [a, b] of [[1, 4], [2, 3]]) { const A = c.foes[(i + a) % 5], B = c.foes[(i + b) % 5], r = Math.random() < 1 / (1 + Math.exp(B.k - A.k)) ? 1 : -1; say(A, r); say(B, -r); }
@@ -74,7 +83,7 @@ export function fixture(c, level) {
 export function newCareer() {
   const c = { v: 4, tier: 0, top: 0, season: 1, match: 0, pos: FIRST_POS, form: 50, coins: 0, dropped: false, played: 0, won: 0, inns: 0, outs: 0, runs: 0, balls: 0, fours: 0, sixes: 0, high: 0, highNo: false, fifties: 0, hundreds: 0, goalsMet: 0, log: [], goals: [],
     skill: { power: 0, timing: 0, running: 0, eye: 0 }, next: {}, bats: ['op'], bat: 'op', balls_: ['match'], ball: 'match', use: [], cups: [0, 0, 0, 0], titles: 0, most: 0, cool: 0, ducks: 0, best: 0, bestSeason: 0, stars: 0, got: [], rival: { b: 0, runs: 0, outs: 0 }, deal: null, dare: null, event: null, seen: [], final: '', news: null, last: null };
-  draw(c); c.goals = newGoals(c); c.news = { head: 'WHO IS THIS?', sub: 'New batter turns up at the village club with a bat from the op shop.' }; return c;
+  draw(c); c.goals = newGoals(c); c.news = { head: 'WHO IS THIS?', sub: 'A new batter turns up with a bat from the op shop.' }; return c;
 }
 export function upgradeCareer(c, saved) { // older careers: keep the runs and the coins, and start this season again
   if (c?.v === 4) return c; if (c?.v !== 3 && c?.v !== 2) return null; const n = newCareer(); for (const k of ['tier', 'season', 'pos', 'form', 'coins', 'played', 'won', 'inns', 'outs', 'runs', 'balls', 'fours', 'sixes', 'high', 'highNo', 'fifties', 'hundreds', 'goalsMet', 'log']) if (k in c) n[k] = c[k];
@@ -127,9 +136,9 @@ function press(c, f, m, won, mark, off) { // the paper the next morning
 function endSeason(c, out, champ) {
   const mean = c.marks.length ? c.marks.reduce((a, b) => a + b, 0) / c.marks.length : 0; c.bestSeason = Math.max(c.bestSeason, Math.round(mean * 10) / 10); const was = c.tier;
   if (champ) { c.cups[c.tier]++; c.titles++; } else if (!out.some(l => /final/.test(l))) out.push(`You finish the season ${nth(place(c))}.`);
-  if ((champ || c.form >= 60) && c.tier < 3) { c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(`You are picked for the ${TIERS[c.tier].toLowerCase()}!`); }
-  else if (c.form < 24 && c.tier > 0) { c.tier--; c.form = 45; out.push(`You lose your place and go back to the ${TIERS[c.tier].toLowerCase()}.`); }
-  else if (c.tier < 3) out.push(`Win the final, or finish in great form, to join the ${TIERS[c.tier + 1].toLowerCase()}.`); else out.push(champ ? 'World champions! Now go and defend it.' : 'You keep your place in the national team.');
+  if ((champ || c.form >= 60) && c.tier < 3) { c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(c.tier === 3 ? `You are picked to play for ${HOME}!` : `${clubOf(c)} go up to the ${TIERS[c.tier].toLowerCase()}!`); }
+  else if (c.form < 24 && c.tier > 0) { c.tier--; c.form = 45; out.push(was === 3 ? `You lose your place in the national team, and go back to ${clubOf(c)}.` : `${clubOf(c)} go down to the ${TIERS[c.tier].toLowerCase()}.`); }
+  else if (c.tier < 3) out.push(`Win the final, or finish in great form, to ${c.tier === 2 ? `play for ${HOME}` : `take ${clubOf(c)} up to the ${TIERS[c.tier + 1].toLowerCase()}`}.`); else out.push(champ ? 'World champions! Now go and defend it.' : 'You keep your place in the national team.');
   c.top = Math.max(c.top, c.tier); c.season++; c.match = 0; c.dropped = false; c.deal = null; c.final = ''; draw(c); return c.tier - was;
 }
 function turnPage(c, out, won) { // on to the next match, the final, or a new season

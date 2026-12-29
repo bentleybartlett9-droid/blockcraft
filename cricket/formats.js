@@ -1,5 +1,6 @@
 // Match formats: who bats when, targets, simulated innings, Tests, tournament, career. No graphics in here.
 import { LEVELS, STYLES, mixAttack } from './physics.js';
+import { CLUBS, NATIONS, team, attackOf } from './teams.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 
 // balls: per innings. day: daylight. white: white clothing and a red ball. bowl: you are the bowler.
@@ -49,22 +50,14 @@ export const PARTS = ['Long-off', 'Cover', 'Point', 'Third man', 'Fine leg', 'Sq
 export const LENGTHS = { 1: [2, 1.9, 0.09], 2: [3, 1.75, 0.085], 5: [5, 1.9, 0.075], 10: [10, 1.75, 0.066], 20: [10, 1.4, 0.05], 50: [10, 0.93, 0.029], 0: [10, 1.2, 0.045] };
 export const lengthOf = (overs, gold) => { const [w, rpb, pw] = LENGTHS[overs]; return { balls: overs ? overs * 6 : Infinity, wickets: gold ? 1 : w, rpb, pw }; };
 const rules = (mode, opt) => { const f = { ...MODES[mode], ...opt }; f.balls ??= Infinity; return f; }; // opt: your own length for it. A save stores Infinity as null
-export const TEAMS = ['Harbour Kings', 'Redback City', 'Northern Comets', 'Desert Foxes', 'Island Storm', 'Highland Bears', 'River Tigers'];
+export const TEAMS = CLUBS;
 const STR = { rookie: 0.78, club: 0.86, pro: 1, legend: 1.12, insane: 1.25 }, NUMBER = ['first', 'second'];
 
 // Everyone here is made up.
 const SQUAD = {
   you: 'Archie Penrow,Dev Malkani,Tom Hessle,Kai Rowntree,Sol Addery,Nico Vantage,Ravi Dhanwal,Ollie Stroud,Jem Castleton,Zane Okoro,Finn Larkhill',
   away: 'Miles Tarrant,Yusuf Dellar,Cody Brannock,Arlo Whitgift,Theo Zelman,Imran Quelch,Beau Hartigan,Luca Pardoe,Seb Nyland,Otis Greaveley,Rory Fennick',
-  'Harbour Kings': 'Dane Mortlock,Gus Ferriby,Lachie Dunmore,Haroon Vasey,Pete Culloden,Eli Marchbank,Vik Sarangan,Bo Trelawn,Hugo Stannard,Mac Oduya,Reg Pinder',
-  'Redback City': 'Jarrah Colt,Wes Tillbrook,Noah Garrity,Aman Sidhal,Clem Rusk,Toby Whelan,Ziggy Mbeki-Lane,Dale Corrigan,Rhys Banyard,Kit Osmond,Vince Lomas',
-  'Northern Comets': 'Alfie Thornby,Joss Heckmond,Nikhil Barwal,Ewan Skelding,Harry Ostler,Reece Dunford,Tariq Holme,Callum Birtwell,Jude Ackroyd,Sam Whinfell,Ned Garsdale',
-  'Desert Foxes': 'Zayd Marwani,Omar Quillan,Bilal Tashkar,Faris Hadlow,Rashid Amberley,Karim Doost,Idris Sallow,Nadeem Farrar,Jalal Voss,Sami Rookwood,Hamza Dunestan',
-  'Island Storm': 'Delroy Hamblin,Kemar Fontaine,Andre Whitlock,Jaden St Clare,Marlon Pryce-Bell,Tyrell Augustine,Devon Laroche,Shai Beckles,Romario Finch,Curtis Merrow,Winston Dacre',
-  'Highland Bears': 'Angus Strathy,Fergus Mowatt,Callan Dunrae,Struan Keir,Lewis Abernock,Hamish Torrance,Blair Lochley,Gregor Fyvie,Ross Tulloch,Magnus Orrin,Craig Balfron',
-  'River Tigers': 'Arjun Tamhane,Sajid Barua,Rohan Mirpuri,Kabir Selwyn,Tanvir Hoque,Pranav Iyengar-Shaw,Nabil Sorker,Ishan Dhole,Mahir Kundal,Vihaan Rupra,Joy Talukar',
 };
-const ALSO = { Carrieton: 'Highland Bears', Peterborough: 'Redback City', Jamestown: 'Northern Comets', Booleroo: 'Harbour Kings', Wilmington: 'Island Storm', Quorn: 'River Tigers', England: 'Northern Comets', India: 'River Tigers', 'New Zealand': 'Harbour Kings', 'South Africa': 'Redback City', 'West Indies': 'Island Storm', Pakistan: 'Desert Foxes' }; // career sides borrow a list of made-up players
 const ATTACK = ['fast', 'swing', 'off', 'medium', 'leg'];
 
 export class Innings { // one side's batting, ball by ball. who: 'you' or 'foe'
@@ -134,19 +127,19 @@ export class Game {
   // pace: 'all', or 'key' (play some overs, simulate the rest). role: 'bat', 'bowl' or 'both'.
   constructor(mode, level, pace, role = 'bat', o = {}) {
     this.mode = mode; this.level = level; this.pace = pace; this.role = role; this.f = rules(mode, o.opt); this.card = []; this.round = 0; this.over = false; this.innings = null; this.ballsLeft = this.f.test ? 2700 : Infinity;
-    this.foe = this.f.duel ? 'Player 2' : pick(TEAMS); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; if (this.f.boss) { this.foe = 'Tarrant'; this.person = true; this.youFirst = true; } Object.assign(this, o); // o.opt: a length of your own. o.names: who is playing, when it is not simply you. o.person: the other side is a real one
+    this.foe = this.f.duel ? 'Player 2' : pick((this.f.cup ? NATIONS : TEAMS).filter(n => n !== o.side)); this.youFirst = this.f.duel || Math.random() < 0.5; this.balls = this.f.balls; if (this.f.boss) { this.foe = 'Tarrant'; this.person = true; this.youFirst = true; } Object.assign(this, o); // o.opt: a length of your own. o.names: who is playing, when it is not simply you. o.person: the other side is a real one
   }
   static load(d) { const g = Object.assign(Object.create(Game.prototype), d); g.f = rules(g.mode, g.opt); g.ballsLeft ??= Infinity; g.balls ??= Infinity; if (g.innings) { for (const k of ['maxBalls', 'maxWickets']) g.innings[k] ??= Infinity; g.innings = Object.assign(Object.create(Innings.prototype), g.innings); if (!g.innings.bats) g.deal(g.innings); } if (g.seats) { g.seats = g.seats.map(n => Object.assign(Object.create(Innings.prototype), n)); g.innings = g.seats[g.seat]; } return g; }
   save() { const { f, ...d } = this; return JSON.parse(JSON.stringify(d)); } // Infinity is stored as null
   get solo() { return !!this.f.solo; }
   get bowling() { return !!this.innings && this.innings.who === 'foe' && !this.f.duel; }
   squad(who) {
-    const l = k => SQUAD[k].split(','); if (this.f.trio) { const s = l(who === 'foe' ? 'away' : 'you'); if (who === 'you') s[0] = this.names[this.seat]; return s; } if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
-    if (who === 'foe') { const s = l(SQUAD[this.foe] ? this.foe : ALSO[this.foe] || 'away'); if (this.star) s[9] = this.star.n; if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l('you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
+    const l = k => (team(k)?.eleven || SQUAD[k] || SQUAD[who === 'foe' ? 'away' : 'you']).split(','); if (this.f.trio) { const s = l(who === 'foe' ? 'away' : 'you'); if (who === 'you') s[0] = this.names[this.seat]; return s; } if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
+    if (who === 'foe') { const s = l(this.foe); if (this.star) s[9] = this.star.n; if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l(this.side || 'you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
-    if (this.f.boss) return n.deal(n.who === 'foe' ? [...BOSS] : this.squad('you'), n.who === 'you' ? { names: SQUAD['Desert Foxes'].split(','), types: ['fast'], turns: ['fast', 'leg', 'express', 'swing', 'off'], bowlers: ['Tarrant'] } : { names: this.squad('you'), types: mixAttack(), bowlers: [this.player || 'You'] }); // one man against you: he bowls every over, and has three lives with the bat
-    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; if (this.him && n.who === 'you') s.fill(this.him === 'louis' ? 'Louis' : this.him === 'tarrant' ? 'Tarrant' : String(this.him).slice(0, 12)); return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.star && n.who === 'you' ? [this.star.st, ...(this.types || mixAttack()).slice(1)] : this.types || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
+    if (this.f.boss) return n.deal(n.who === 'foe' ? [...BOSS] : this.squad('you'), n.who === 'you' ? { names: team('Desert Foxes').eleven.split(','), types: ['fast'], turns: ['fast', 'leg', 'express', 'swing', 'off'], bowlers: ['Tarrant'] } : { names: this.squad('you'), types: mixAttack(), bowlers: [this.player || 'You'] }); // one man against you: he bowls every over, and has three lives with the bat
+    const s = this.squad(n.who), a = this.squad(n.who === 'you' ? 'foe' : 'you'), own = n.who === 'foe' && this.player && !this.part && !this.f.duel; if (this.him && n.who === 'you') s.fill(this.him === 'louis' ? 'Louis' : this.him === 'tarrant' ? 'Tarrant' : String(this.him).slice(0, 12)); return n.deal(s, { names: a, types: this.mode === 'versus' ? null : this.star && n.who === 'you' ? [this.star.st, ...(this.types || attackOf(this.foe, mixAttack()) || mixAttack()).slice(1)] : this.types || (this.person ? null : attackOf(n.who === 'you' ? this.foe : this.side, mixAttack())) || mixAttack(), bowlers: own ? [a[0], a[9], a[8], a[10], a[7]] : [a[9], a[10], a[7], a[8], a[6]] }, this.part && n.who === 'you' ? this.part.pos : -1); // in a career you are one of the eleven
   }
   get me() { return this.f.duel ? 'Player 1' : 'You'; }
   name(who) { return this.f.trio ? this.names[this.seat] : this.names ? this.names[who === 'you' ? 0 : 1] : who === 'you' ? this.me : this.foe; }
@@ -293,7 +286,7 @@ const x = this.playOut(o.who, c.runs, c.wkts, c.balls, max, target, form); c.bal
     if (res === 0 && !this.f.test && !this.tie) return this.superOver(); // tie: a league, where level is a result of its own
     this.restore(); const f = this.f, lines = this.sum();
     if (f.cup && res > 0 && this.round < 2) {
-      this.round++; const old = this.foe; while (this.foe === old) this.foe = pick(TEAMS); this.card = []; this.youFirst = Math.random() < 0.5; this.balls = f.balls; this.rained = false;
+      this.round++; this.met = [...(this.met || []), this.foe]; this.foe = pick((team(this.foe)?.land === false ? TEAMS : NATIONS).filter(n => n !== this.side && !this.met.includes(n))); this.card = []; this.youFirst = Math.random() < 0.5; this.balls = f.balls; this.rained = false;
       return { title: 'You are through!', sub: how, lines: [...lines, `Next: the ${['', 'semi-final', 'final'][this.round]} against ${this.foe}.`], go: 'Next match', restart: true, win: true };
     }
     this.over = true; this.res = res;
