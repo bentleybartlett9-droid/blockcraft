@@ -135,7 +135,7 @@ export class Game {
   get bowling() { return !!this.innings && this.innings.who === 'foe' && !this.f.duel; }
   squad(who) {
     const l = k => (team(k)?.eleven || SQUAD[k] || SQUAD[who === 'foe' ? 'away' : 'you']).split(','); if (this.f.trio) { const s = l(who === 'foe' ? 'away' : 'you'); if (who === 'you') s[0] = this.names[this.seat]; return s; } if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
-    if (who === 'foe') { const s = l(this.foe); if (this.star) s[9] = this.star.n; if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l(this.side || 'you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
+    if (who === 'foe') { const s = l(this.foe); if (this.star) s[9] = this.star.n; if (this.guest) s[0] = this.guest; if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l(this.side || 'you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }
   deal(n) {
     if (this.f.boss) return n.deal(n.who === 'foe' ? [...BOSS] : this.squad('you'), n.who === 'you' ? { names: team('Desert Foxes').eleven.split(','), types: ['fast'], turns: ['fast', 'leg', 'express', 'swing', 'off'], bowlers: ['Tarrant'] } : { names: this.squad('you'), types: mixAttack(), bowlers: [this.player || 'You'] }); // one man against you: he bowls every over, and has three lives with the bat
@@ -200,10 +200,10 @@ export class Game {
     }
   }
   playOut(who, runs, wkts, balls, max, target, form = 1) { // one ball between players nobody is controlling
-    const f = this.f, str = who === 'you' ? 1 : STR[this.level]; let r = f.rpb * str * form;
+    const f = this.f, str = who === 'you' ? 1 : STR[this.level]; let r = f.rpb * str * form, sk = this.lead; if (sk) r *= who === 'you' ? sk.bat : sk.r;
     if (target !== null) { const need = (target - runs) / (max - balls); r = f.test ? (need < 0.8 ? Math.max(r, need) : r * 0.7) : Math.min(2.6, Math.max(r * 0.75, need * 1.04)); }
     else if (!f.test) r *= 0.82 + 0.4 * balls / max;
-    return simBall(r, Math.min(0.3, f.pw * (1 + Math.max(0, wkts - 5) * 0.16) / str * Math.pow(r / f.rpb, 1.25)));
+    return simBall(r, Math.min(0.3, f.pw * (1 + Math.max(0, wkts - 5) * 0.16) / str * Math.pow(r / f.rpb, 1.25) * (sk && who === 'foe' ? sk.w : 1)));
   }
   // Career: play the match on until you are on strike. Returns what happened, or null if it is your turn already.
   wait() {
