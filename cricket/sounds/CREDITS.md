@@ -2,7 +2,7 @@
 
 All from freesound.org, all Creative Commons 0 (public domain). The real cricket recordings are cut with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
 
-- Cricket (Sport), batting and bowling in practice nets, by OroborosNZ: https://freesound.org/s/141249/ (ball on bat, ball on the pitch)
+- Cricket (Sport), batting and bowling in practice nets, by OroborosNZ: https://freesound.org/s/141249/ (ball on bat, ball on the pitch; the bat is made fuller with tools/batsound.py, with a little of Bat Hit 9 below)
 - Cricket (Sport), in the crowd at a 20/20, by OroborosNZ: https://freesound.org/s/141250/ (crowd, roar, roar2, gasp)
 - single bark - small to medium dog by haulaway: https://freesound.org/s/630648/
 - Dog bark2.wav by MisterTood: https://freesound.org/s/9032/

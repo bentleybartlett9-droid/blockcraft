@@ -31,11 +31,11 @@ function nlerp(a, b, t) {
 // b: {p, v, swing, turn, keep, spun, lift, bounced}. lift: how much the pitch makes it bounce.
 // Every ground has its own pitch.
 export const PITCHES = {
-  mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.35, lift: 0.97 },
+  mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.25, lift: 0.97 },
   adelaide: { note: 'The ball swings', swing: 1.3 }, arena: { note: 'Flat and good for hitting', turn: 0.8, swing: 0.8 }, village: { note: 'Slow, low and bumpy', lift: 0.9, keep: 0.95, bumps: 0.09 },
-  hobart: { note: 'Green, and the ball moves about', swing: 1.25, lift: 1.04 }, perth: { note: 'The fastest and bounciest of all', lift: 1.2, keep: 1.05, swing: 0.95 }, eden: { note: 'Slow and dusty, with big turn', turn: 1.45, lift: 0.93, keep: 0.96 }, lords: { note: 'Swings all day, and seams', swing: 1.4, turn: 0.95 },
+  hobart: { note: 'Green, and the ball moves about', swing: 1.25, lift: 1.04 }, perth: { note: 'The fastest and bounciest of all', lift: 1.2, keep: 1.05, swing: 0.95 }, eden: { note: 'Slow and dusty, with big turn', turn: 1.32, lift: 0.93, keep: 0.96 }, lords: { note: 'Swings all day, and seams', swing: 1.4, turn: 0.95 },
   yard: { note: 'Bumpy grass, a soft ball and a short boundary', lift: 0.9, keep: 0.93, bumps: 0.06, swing: 0.8 },
-  orroroo: { note: 'Dry and dusty, and takes spin', turn: 1.25, lift: 0.96, bumps: 0.05 }, brokenhill: { note: 'Baked hard: quick, with bounce', lift: 1.09, keep: 1.02, swing: 0.85 },
+  orroroo: { note: 'Dry and dusty, and takes spin', turn: 1.18, lift: 0.96, bumps: 0.05 }, brokenhill: { note: 'Baked hard: quick, with bounce', lift: 1.09, keep: 1.02, swing: 0.85 },
 };
 export function stepDelivery(b, dt) {
   const s = len(b.v), k = DRAG * s;
@@ -88,13 +88,13 @@ export function solveDelivery(release, d) {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 // pad: extra reach of the bat (m). guide: how much the ball follows your swing. spare: chance that a ball heading for the stumps is bowled past them instead. mercy: chance that a hit in the air is not caught. early: how early a swing may be (s). carry: how much of a big hit's extra speed survives.
-// rip: how far spin turns. help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
+// rip: how far spin turns. bend: how much it swings. aim: how closely a hit goes where you swung. help: how much a gentle swing is boosted. carry: how much of a hard hit's speed is kept.
 export const LEVELS = {
-  rookie: { name: 'Rookie', rip: 0.7, pace: 0.46, assist: 2.1,  power: 2.05, run: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, spare: 0.62, early: 0.085, carry: 0.53, help: 1.18 },
-  club:   { name: 'Club', rip: 0.73,   pace: 0.58, assist: 1.7,  power: 1.95, run: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, spare: 0.52, early: 0.065, carry: 0.51, help: 1.13 },
-  pro:    { name: 'Pro', rip: 0.76,    pace: 0.78,  assist: 1.3,  power: 1.65, run: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, spare: 0.4, early: 0.035, carry: 0.56, help: 1.07 },
-  legend: { name: 'Legend', rip: 1, pace: 1.0,  assist: 1.0,  power: 1.4,  run: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, spare: 0.24, early: 0, carry: 0.64, help: 1.05 },
-  insane: { name: 'Insane', rip: 1.06, pace: 1.16, assist: 0.9,  power: 1.35,  run: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, spare: 0.1, early: 0, carry: 0.68, help: 1.03 },
+  rookie: { name: 'Rookie', rip: 0.4, bend: 0.6, aim: 0.75, pace: 0.46, assist: 2.1,  power: 2.05, run: 4.7, fly: 3.2, react: 0.68, reach: 0.4, hands: 0.4, drop: 0.6, rpo: 6, pad: 0.075, guide: 0.45, mercy: 0.95, spare: 0.62, early: 0.085, carry: 0.53, help: 1.18 },
+  club:   { name: 'Club', rip: 0.43, bend: 0.66, aim: 0.72,   pace: 0.58, assist: 1.7,  power: 1.95, run: 5.2, fly: 3.7, react: 0.58, reach: 0.45, hands: 0.55,  rpo: 7, pad: 0.055, guide: 0.35, mercy: 0.85, spare: 0.52, early: 0.065, carry: 0.51, help: 1.13 },
+  pro:    { name: 'Pro', rip: 0.44, bend: 0.68, aim: 0.68,    pace: 0.78,  assist: 1.3,  power: 1.65, run: 6.2, fly: 4.8, react: 0.46, reach: 0.6, hands: 0.72, rpo: 9.5, pad: 0.03, guide: 0.2, mercy: 0.65, spare: 0.4, early: 0.045, carry: 0.56, help: 1.07 },
+  legend: { name: 'Legend', rip: 0.68, bend: 0.88, aim: 0.45, pace: 1.0,  assist: 1.0,  power: 1.4,  run: 6.8, fly: 5.8, react: 0.38, reach: 0.8, hands: 0.9, rpo: 12, pad: 0.012, guide: 0.08, mercy: 0.35, spare: 0.24, early: 0, carry: 0.64, help: 1.05 },
+  insane: { name: 'Insane', rip: 0.78, bend: 0.95, aim: 0.32, pace: 1.16, assist: 0.9,  power: 1.35,  run: 7.3, fly: 6.6, react: 0.3, reach: 0.95, hands: 0.97, rpo: 13.5, pad: 0.006, guide: 0.04, mercy: 0.12, spare: 0.1, early: 0, carry: 0.68, help: 1.03 },
 };
 
 // Every bowler is one of these: their usual balls (repeats are more likely) and how quick they are for their kind.
@@ -186,7 +186,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null, on
   d.keep ??= kind === 'spin' ? 0.82 : 0.9;
   // Spin slows down less than pace does on the easier levels, or it would be unplayably loopy, but it is always the slower of the two.
   d.speed *= kind === 'spin' ? mix(1, L.pace, 0.62) : L.pace;
-  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace; d.turn *= kind === 'spin' ? L.rip : mix(0.45, 1, L.pace); if (kind === 'spin') d.line -= d.turn * 0.035; // it is still turning as it goes past the bat
+  d.speed = Math.max(d.speed, 14.5); d.swing *= L.pace * L.bend; d.turn *= kind === 'spin' ? L.rip : mix(0.45, 1, L.pace); if (kind === 'spin') d.line -= d.turn * 0.035; // it is still turning as it goes past the bat
   return d;
 }
 
@@ -234,13 +234,13 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
     const give = 1 / mass + low * low / 0.18 + off * off / 0.0042, ratio = 1 / (1 + BALL_M * give), e = mix(0.18, 0.62, quality) * (1 - 0.0022 * Math.max(0, -vn - 25));
     const j = -(1 + e) * ratio * vn, grip = 0.12;
     if (!edge) { // hit towards one side, the face twists open or shut while the ball is on it
-      const a = clamp(BALL_M * j * off / 0.0022 * 0.0005, -0.22, 0.22) * (1 - L.guide), c1 = Math.cos(a), s1 = Math.sin(a), face = Math.sign(nl.z) || 1, t = v(nl.x * c1 + nl.z * s1 * face, nl.y, nl.z * c1 - nl.x * s1 * face), m = rotate(q, t); nw.x = m.x; nw.y = m.y; nw.z = m.z;
+      const a = clamp(BALL_M * j * off / 0.0022 * 0.0005, -0.22, 0.22) * (1 - L.aim), c1 = Math.cos(a), s1 = Math.sin(a), face = Math.sign(nl.z) || 1, t = v(nl.x * c1 + nl.z * s1 * face, nl.y, nl.z * c1 - nl.x * s1 * face), m = rotate(q, t); nw.x = m.x; nw.y = m.y; nw.z = m.z;
     }
     const out = v(0, 0, 0);
     for (const a of ['x', 'y', 'z']) out[a] = ballV[a] + j * nw[a] - grip * (rel[a] - vn * nw[a]);
     const swing = Math.hypot(bv.x, bv.z), flat = Math.hypot(out.x, out.z);
     if (!edge && swing > 6 && flat > 1 && out.x * bv.x + out.z * bv.z > 0) { // the ball goes where the swing goes
-      const x = mix(out.x / flat, bv.x / swing, L.guide), z = mix(out.z / flat, bv.z / swing, L.guide), k = Math.hypot(x, z) || 1; out.x = x / k * flat; out.z = z / k * flat;
+      const x = mix(out.x / flat, bv.x / swing, L.aim), z = mix(out.z / flat, bv.z / swing, L.aim), k = Math.hypot(x, z) || 1; out.x = x / k * flat; out.z = z / k * flat;
       const low = -flat * mix(0.6, 0.06, Math.min(1, L.guide * 2)); if (out.y < low) out.y = low; // not driven straight into the turf
     }
     // Beating the infield is easy; clearing the rope takes a hard swing out of the middle.
@@ -346,7 +346,8 @@ export function rollOn(o, dt) {
 
 // Who gets to the ball first? fielders: [{x,z,role}]
 // Runs are simply how long it takes them to get the ball: one for every `per` seconds, three at most.
-export const YOURS = { ...LEVELS.pro, hands: 0.9, reach: 0.75, run: 5, react: 0.44 }; // the fielders when you are the one bowling
+export const YOURS = { ...LEVELS.pro, hands: 0.9, reach: 0.75, run: 6.4, fly: 5, react: 0.44 }; // the fielders when you are the one bowling
+const THROW = 0.9;
 export const RUN_TIME = 2, RUN_TIME_AI = 2.5;
 export function planFielding(path, fielders, level, random = Math.random, per = RUN_TIME) {
   const L = level.hands ? level : LEVELS[level], { pts } = path;
@@ -354,13 +355,14 @@ export function planFielding(path, fielders, level, random = Math.random, per = 
   for (let i = 1; i < pts.length && !found; i++) {
     const p = pts[i], t = i * PATH_DT;
     if (p.y > 2.4) continue;
+    const run = p.air ? L.fly : L.run; // fly: how much ground they make for a catch. On the ground they are quicker, and look it
     let best = Infinity;
     fielders.forEach((f, idx) => {
       const react = f.role === 'keeper' ? 0.14 : f.role === 'bowler' ? L.react + 0.2 : L.react;
       const reach = f.role === 'keeper' ? 1.0 : L.reach;
       if (t < react * 0.8) return;
-      const d = Math.hypot(p.x - f.x, p.z - f.z), slack = d - reach - L.run * Math.max(0, t - react);
-      if (slack <= 0 && slack < best) { best = slack; found = { fielder: idx, i, t, p, stretch: d / (reach + L.run * Math.max(0, t - react)) }; }
+      const d = Math.hypot(p.x - f.x, p.z - f.z), slack = d - reach - run * Math.max(0, t - react);
+      if (slack <= 0 && slack < best) { best = slack; found = { fielder: idx, i, t, p, stretch: d / (reach + run * Math.max(0, t - react)) }; }
     });
   }
   if (!found) {
@@ -377,7 +379,8 @@ export function planFielding(path, fielders, level, random = Math.random, per = 
     if (random() < chance) return { ...found, type: 'caught', runs: 0 };
     found.dropped = true;
   }
-  return { ...found, type: 'fielded', per, home: found.t + (found.dropped ? 1.4 : 0), runs: clamp(Math.floor((found.t + (found.dropped ? 1.4 : 0)) / per), 0, 3) };
+  const home = found.t + (found.dropped ? 1.4 : found.t > 1.2 ? THROW * Math.min(1, (found.t - 1.2) / 0.8) : 0); // they can keep running while it is picked up and thrown in, unless it went straight to a man
+  return { ...found, type: 'fielded', per, home, runs: clamp(Math.floor(home / per), 0, 3) };
 }
 
 export function shotName(vel, height, off, edge) {

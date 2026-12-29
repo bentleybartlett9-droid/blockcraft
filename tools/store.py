@@ -17,6 +17,7 @@ SWAP = [
         ("name: 'Eden Gardens', city: 'Kolkata'", "name: 'Garden of Noise', city: 'Bay City'"), ("name: \"Lord's\", city: 'London'", "name: 'The Old Slope', city: 'Old Town'"), ("SCG peaked sails; Adelaide's curved white shells", 'peaked sails, or curved white shells')]],
     *[('cricket/formats.js', f"foe: '{a}'", f"foe: '{b}'") for a, b in [('Hobart', 'Rivermouth'), ('Adelaide', 'Cathedral City'), ('Sydney', 'Harbour City'), ('Brisbane', 'Rivertown'), ('Perth', 'Westport'), ('Kolkata', 'Bay City'), ('London', 'Old Town'), ('Melbourne', 'Big Smoke')]],
     ('cricket/scenery.js', 'The old Adelaide board', 'The old board'),
+    ('cricket/bats.js', "name: 'The Thong', blurb: 'A very big thong. What a slap.'", "name: 'The Flip-Flop', blurb: 'A very big flip-flop. What a slap.'"),
     ('cricket/bats.js', "name: 'Gay Nichols', blurb: 'Loud, proud and big in the middle.'", "name: 'Rainbow Bat', blurb: 'Bright, loud and big in the middle.'"), ('cricket/bats.js', 'GAY NICHOLS', 'RAINBOW'),
     ('cricket/bats.js', 'A longneck of Coopers Pale Ale.', 'A longneck of pale ale.'), ('cricket/bats.js', "g.fillText('Coopers', 0", "g.fillText('Longneck', 0"), ('cricket/bats.js', 'a longneck of Coopers Pale', 'a longneck of pale'),
     ('cricket/bats.js', '#0c6b3a', '#1d3f7a'), ('cricket/bats.js', '#b3241c', '#b85a12'), ('cricket/bats.js', 'grip: 0x1f8a4c', 'grip: 0x24508f'),

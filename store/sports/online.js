@@ -30,7 +30,7 @@ export function online(K, o) {
       message: m => { if (room !== me) return; try { since = 0;
         if (m.k === 'hi') { if (met) return; met = true; if (m.v !== o.v) { note = 'One of you has an older version of the game. Both close the page, open it again and have another go.'; const n = note; shut(); note = n; look(); return; } N.name = room.quick ? '' : cleanName(m.n); N.look = cleanLook(m.look); if (N.host) setTimeout(() => { if (room === me) startUp(); }, 900); look(); }
         else if (m.k === 'start') { if (!N.host && met) { N.game = m.g | 0; begin(m.o || {}); } } else if (m.k === 'again') { theirs = true; if (mine) startUp(); look(); }
-        else if (m.k === 'p') { N.seen = m; } else if (m.k === 't') raw({ k: 'u', t: m.t }); else if (m.k === 'u') { const d = (performance.now() - m.t) / 2000; if (d >= 0 && d < 3) N.lag += (Math.min(0.4, d) - N.lag) * 0.3; }
+        else if (m.k === 'p') { N.seen = m; if (N.look && m.l !== undefined && !!m.l !== N.look.left) { N.look.left = !!m.l; o.side?.(N.look.left); } /* they have changed hands */ } else if (m.k === 't') raw({ k: 'u', t: m.t }); else if (m.k === 'u') { const d = (performance.now() - m.t) / 2000; if (d >= 0 && d < 3) N.lag += (Math.min(0.4, d) - N.lag) * 0.3; }
         else if (m.k === 'vc') N.voice?.hear(m); else if (N.live && m.g === N.game && box.length < 400) box.push(m); } catch (e) { console.error(e); } },
       closed: why => { if (room !== me) return; const was = N.live, over = N.over; if (why === 'left') why = `${who()} left.`; shut(); if (was && !over) o.home(); note = why; /* going home wipes the note, so it is written after */ if (was && !over) K.go('online'); else look(); },
     };
@@ -41,7 +41,7 @@ export function online(K, o) {
   // ---------- every frame, paused or not ----------
   N.tick = dt => {
     if (!N.up) return; const gap = since; since += dt; if (gap <= 5 && since > 5 && N.live && !N.over) K.say(`Waiting for ${who().replace(/^Your/, 'your')}`, 'They may have taken the headset off', '#ffc93c', 20); if (gap > 5 && since < 1) K.hush(); if (since > 45) { link.close(); const was = N.live && !N.over, w = `${who()} left.`; shut(); if (was) o.home(); note = w; if (was) K.go('online'); else look(); return; }
-    if ((poseT += dt) > 0.04) { poseT = 0; const p = N.live ? o.pose() : null; raw({ k: 'p', z: K.paused ? 1 : 0, ...(p || {}) }); } if ((pingT += dt) > 1) { pingT = 0; raw({ k: 't', t: performance.now() }); }
+    if ((poseT += dt) > 0.04) { poseT = 0; const p = N.live ? o.pose() : null; raw({ k: 'p', z: K.paused ? 1 : 0, l: (K.S.bats || K.S.hand) === 'left' ? 1 : 0, ...(p || {}) }); } if ((pingT += dt) > 1) { pingT = 0; raw({ k: 't', t: performance.now() }); }
     const away = !!N.seen?.z; if (N.live && !N.over && away !== wasAway) { wasAway = away; if (away) K.say('Paused', `${who()} has stopped for a moment`, '#ffc93c', 600); else K.hush(); }
     if (!K.paused && N.live) for (const m of box.splice(0)) try { o.message(m); } catch (e) { console.error(e); } { const t = !!N.voice?.talking(dt); sfx.duck(t); K.duck?.(t); }
   };
