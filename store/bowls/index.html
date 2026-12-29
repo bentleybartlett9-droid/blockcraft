@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="../icons/192.png">
+<title>Jack High VR</title>
+<meta name="description" content="Lawn bowls for VR headsets, phones and computers.">
+<style>html,body{margin:0;background:#0b1a11}#score{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px;width:min(calc(100vw - 160px),310px);border-radius:8px}#head{position:absolute;top:max(68px,calc(env(safe-area-inset-top) + 60px));right:8px;width:min(34vw,210px);border-radius:10px}#power{position:absolute;left:50%;bottom:max(58px,calc(env(safe-area-inset-bottom) + 52px));transform:translateX(-50%);width:min(72vw,440px);height:26px;border-radius:13px;background:#0b1a11cc;overflow:hidden}#power i,#power b{position:absolute;top:0;bottom:0}#power i{background:#ffd45c66;border:2px solid #ffd45c;box-sizing:border-box;border-radius:6px}#power b{width:6px;background:#fff;border-radius:3px}#flip{position:absolute;right:8px;bottom:max(96px,calc(env(safe-area-inset-bottom) + 90px));pointer-events:auto;padding:13px 18px;font-size:17px!important;background:#ffd45c;color:#1d1a05}</style>
+<script type="importmap">
+{"imports":{
+"three":"../lib/three/three.js",
+"three/addons/":"../lib/three/addons/"}}
+</script>
+<script type="module" src="../lib/start.js"></script>
+</head>
+<body>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

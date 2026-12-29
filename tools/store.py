@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Makes the copy for the headset shop, in store/. The games on the web are not touched.
   python3 tools/store.py
-All six sports and the main menu go in, with every file they need, so it plays with no internet.
+All seven sports and the main menu go in, with every file they need, so it plays with no internet.
 Real grounds, brands and clubs get made-up names here. If one is left anywhere, it stops and says where."""
 import glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); os.chdir(ROOT); OUT = 'store'
-NAME, SHORT = 'Shed Sports', 'Shed Sports'; GAMES = ['hub', 'cricket', 'bowling', 'tennis', 'baseball', 'tabletennis', 'darts']
+NAME, SHORT = 'Shed Sports', 'Shed Sports'; GAMES = ['hub', 'cricket', 'bowling', 'tennis', 'baseball', 'tabletennis', 'darts', 'bowls']
 CONTACT = 'https://github.com/bentleybartlett9-droid/blockcraft/issues'
 
 # (file, what it says on the web, what it says here). Each one must be there, or the build stops: that way a change on the web cannot slip through.
@@ -75,7 +75,7 @@ CSS = "body{margin:0;background:#1a120b;color:#f3e9da;font:18px/1.6 system-ui,sa
 def page(title, body): return f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>{title}</title>\n<link rel="manifest" href="./manifest.json">\n<link rel="icon" href="./icons/192.png">\n<style>{CSS}</style>\n</head>\n<body><main>\n{body}\n<p><a href="./">Home</a> · <a href="./privacy.html">Privacy</a> · <a href="./support.html">Help</a> · <a href="./credits.html">Credits</a></p>\n</main></body>\n</html>\n'
 def pages(tmp):
     w = lambda f, s: open(f'{tmp}/{f}', 'w').write(s)
-    w('index.html', page(NAME, f'<h1><img src="./hub/logo.webp" alt="{NAME}" width="1024" height="663" style="width:min(420px,80vw);height:auto;border-radius:0"></h1>\n<p>Cricket, bowling, tennis, baseball, table tennis and darts, in one shed. Made for headsets. Plays without internet.</p>\n<p><a class="b" href="./hub/">Play</a></p>\n<div class="g">' + ''.join(f'<img src="./hub/pics/{g}.webp" alt="{g}" loading="lazy">' for g in GAMES[1:]) + '</div>\n<p>For adults. Some of the jokes are about drugs, drink and smoking.</p>'))
+    w('index.html', page(NAME, f'<h1><img src="./hub/logo.webp" alt="{NAME}" width="1024" height="663" style="width:min(420px,80vw);height:auto;border-radius:0"></h1>\n<p>Cricket, bowling, tennis, baseball, table tennis, darts and lawn bowls, in one shed. Made for headsets. Plays without internet.</p>\n<p><a class="b" href="./hub/">Play</a></p>\n<div class="g">' + ''.join(f'<img src="./hub/pics/{g}.webp" alt="{g}" loading="lazy">' for g in GAMES[1:]) + '</div>\n<p>For adults. Some of the jokes are about drugs, drink and smoking.</p>'))
     w('privacy.html', page(f'{NAME}: privacy', f"""<h1>Privacy</h1>
 <p>This is the privacy policy for {NAME}.</p>
 <h2>What is kept</h2><p>Player names you type in, your settings, saved matches and records. They are kept on your headset. They are not sent to us, and we cannot see them. There are no ads, no accounts and no tracking.</p>
@@ -92,7 +92,7 @@ def pages(tmp):
 <p><b>The aim feels off.</b> Hold the Meta button to face the front again.</p><p><b>I turn by myself.</b> Your thumbstick may be drifting. Open Settings and change how the stick turns you.</p><p><b>Does it need internet?</b> Only the first time, while it saves itself to the headset, and to play with somebody on another headset.</p><p><b>How much space?</b> Two metres each way is best for swinging. Darts and bowling need less.</p>"""))
     lic = lambda f, t: f'<h2>{t}</h2>\n<pre style="white-space:pre-wrap;font-size:13px">' + open(f, encoding='utf8').read().replace('&', '&amp;').replace('<', '&lt;') + '</pre>'
     w('credits.html', page(f'{NAME}: credits', '<h1>Credits</h1>' + ''.join(lic(tmp + '/' + f, t) for f, t in [('cricket/sounds/CREDITS.md', 'Cricket sounds and voices'), ('sports/sounds/CREDITS.md', 'Other sounds'), ('bowling/sounds/CREDITS.md', 'Bowling sounds'), ('cricket/models/ROCKETBOX-LICENSE.md', 'People: Microsoft Rocketbox'), ('cricket/models/HAND-LICENSE.md', 'Hands'), ('bowling/vendor/RAPIER-LICENSE', 'Ten-pin physics: Rapier'), ('lib/three/LICENSE', '3D: three.js'), ('lib/peerjs-LICENSE', 'Online play: PeerJS')])))
-    json.dump({'id': './hub/', 'name': NAME, 'short_name': SHORT, 'description': 'Six sports for your headset.', 'start_url': './hub/', 'scope': './', 'display': 'standalone', 'orientation': 'landscape', 'background_color': '#1a120b', 'theme_color': '#1a120b', 'icons': [{'src': f'./icons/{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p} for n in (192, 512) for p in ('any', 'maskable')]}, open(tmp + '/manifest.json', 'w'), indent=1)
+    json.dump({'id': './hub/', 'name': NAME, 'short_name': SHORT, 'description': 'Seven sports for your headset.', 'start_url': './hub/', 'scope': './', 'display': 'standalone', 'orientation': 'landscape', 'background_color': '#1a120b', 'theme_color': '#1a120b', 'icons': [{'src': f'./icons/{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p} for n in (192, 512) for p in ('any', 'maskable')]}, open(tmp + '/manifest.json', 'w'), indent=1)
 
 def main():
     tmp = tempfile.mkdtemp(); skip = shutil.ignore_patterns('*.test.mjs', '*.rules.json')

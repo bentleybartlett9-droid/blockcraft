@@ -2,7 +2,7 @@
  "id": "./hub/",
  "name": "Shed Sports",
  "short_name": "Shed Sports",
- "description": "Six sports for your headset.",
+ "description": "Seven sports for your headset.",
  "start_url": "./hub/",
  "scope": "./",
  "display": "standalone",

@@ -7,6 +7,7 @@ export const EVENTS = {
   cricket: { name: 'Cricket', what: 'One over, six balls. Most runs. Getting out costs 5.', unit: 'run' }, bowling: { name: 'Bowling', what: 'Three frames. Most points.', unit: 'point' },
   tennis: { name: 'Tennis', what: 'Ten balls. In is 1 point. On the ring is up to 5.', unit: 'point' }, baseball: { name: 'Baseball', what: 'Eight pitches. A single is 1, a home run is 4.', unit: 'base' },
   tabletennis: { name: 'Table tennis', what: 'Ten balls. On the table is 1 point. On the ring is up to 5.', unit: 'point' }, darts: { name: 'Darts', what: 'Nine darts. Highest total.', unit: 'point' },
+  bowls: { name: 'Lawn bowls', what: 'Four bowls at the rings. The middle is 10.', unit: 'point' },
 }, SPORTS = Object.keys(EVENTS), HELP = { easy: 'Easy', club: 'Normal', pro: 'Hard' };
 const many = (n, u) => `${n} ${u}${n === 1 ? '' : 's'}`, clean = s => String(s ?? '').replace(/[^\p{L}\p{N} .'-]/gu, '').trim().slice(0, 14), num = v => typeof v === 'number' && isFinite(v) ? Math.max(0, Math.min(9999, Math.round(v))) : null, hash = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const empty = n => Array.from({ length: n }, () => [null, null]);
