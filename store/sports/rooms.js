@@ -6,6 +6,7 @@ import { tex, rnd } from './kit.js';
 import { bowl, roundRect, adWall, ADS } from './stand.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { yard } from './yard.js';
+import { roof, beach, club } from './places.js';
 const RW = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }, C = new THREE.Color(), FNT = '"Arial Narrow", Arial, sans-serif', FATF = '"Arial Black", Arial, sans-serif';
 const speck = (g, W, H, n, cs, r = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = cs[i % cs.length]; g.fillRect(rnd(0, W), rnd(0, H), rnd(0.5, r), rnd(0.5, r)); } };
 
@@ -157,9 +158,9 @@ function arena(B, r, o) {
   for (const s of [-1, 1]) { B.box(7.4, 0.12, 0.12, 0, 8.4, cz + s * 3.6, '#39424f').box(0.12, 0.12, 7.2, s * 3.7, 8.4, cz, '#39424f'); for (let i = 0; i < 5; i++) { B.glow(0.42, 0.08, 0.3, -2.9 + i * 1.45, 8.3, cz + s * 3.6, 0xf4f8ff); } } const beam = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.016, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }); for (const [x, z] of [[-3.4, -3.6], [3.4, -3.6], [-3.4, 3.6], [3.4, 3.6]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 2.1, 8.4, 20, 1, true).translate(0, -4.2, 0), beam); m.position.set(x, 8.3, cz + z); m.lookAt(0, 0, cz); m.rotateX(-Math.PI / 2); m.renderOrder = 5; B.G.add(m); }
   return { stand, screen: null, light: { hemi: 1.05, sun: 2.9, tint: 0xf4f7ff, ground: 0x24407f, from: [1.6, 8, 2.4] } };
 }
-const MAKE = { shed, hall, pub, arena };
+const MAKE = { shed, hall, pub, arena, roof, beach, club };
 // id: which room. r: how big. o: { title, fans }. extra(B): anything the game wants to add to it.
 export function room(id, r, o = {}, extra) {
-  const B = new Builder(), q = MAKE[id](B, r, o); extra?.(B, q); const G = B.done(); if (q.lamps || q.spot) { if (q.stand) G.remove(q.stand); lampLight(G, q); } if (q.stand) G.add(q.stand); G.userData = { light: q.light, screen: q.screen, crowd: q.stand?.userData.crowd || null, free: () => { q.stand?.userData.free?.(); G.traverse(m => { if (m.isMesh || m.isPoints) { m.geometry.dispose(); for (const k of [].concat(m.material)) { if (!k.userData.keep) { k.map?.dispose?.(); k.alphaMap?.dispose?.(); k.dispose(); } } } }); } }; return G;
+  const B = new Builder(), q = MAKE[id](B, r, o); extra?.(B, q); const G = B.done(); if (q.lamps || q.spot) { if (q.stand) G.remove(q.stand); lampLight(G, q); } if (q.stand) G.add(q.stand); G.userData = { light: q.light, screen: q.screen, crowd: q.stand?.userData.crowd || null, free: () => { q.stand?.userData.free?.(); G.traverse(m => { if (m.isMesh || m.isPoints || m.isLine) { m.geometry.dispose(); for (const k of [].concat(m.material)) { if (!k.userData.keep) { k.map?.dispose?.(); k.alphaMap?.dispose?.(); k.dispose(); } } } }); } }; return G;
 }
 export { ADS };
