@@ -19,6 +19,7 @@ export function buildYou(o) {
   const Y = {
     hide() { fig.glass.visible = false; },
     pick(who) { wearing({ ...myLook(), ...pickOne(who) }); o.picked(who); },
+    face(g, x, y, size) { head(g, myLook().who, x, y, size); },
     // A button with your face on it and who you are.
     button(d, x, y, w, h, fn) { const who = myLook().who; d.btn(x, y, w, h, '', 0, fn, 1); d.buttons().at(-1).label = 'Your player'; head(d.g, who, x + 6, y + 6, h - 12); d.text('YOUR PLAYER', x + h + 4, y + 18, 18, '#5a4300', w - h - 12, 800); d.text('Tap to change', x + h + 4, y + 72, 18, '#5a4300', w - h - 12, 800); d.text(nameOf(who), x + h + 4, y + 46, 34, '#0b1638', w - h - 12, 900); },
     page(d, { MW, MH, foot }) {

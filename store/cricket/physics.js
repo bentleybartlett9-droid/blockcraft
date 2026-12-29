@@ -143,7 +143,8 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null, on
   const own = !sixes && STYLES[style]?.kind === kind ? STYLES[style] : null;
   let d;
   if (sixes) {
-    d = { name: 'Slot ball', speed: rnd(23, 27), length: rnd(3.5, 5.5), line: off * rnd(-0.02, 0.18), swing: 0, turn: 0 };
+    // About one in three is there to be hit: the slot ball and the slower one. The rest are doing their best not to go for six.
+    d = pick([{ name: 'Slot ball', speed: rnd(28, 32), length: rnd(3.6, 5.6), line: off * rnd(-0.02, 0.2) }, { name: 'Yorker', speed: rnd(32, 36), length: rnd(1.9, 2.6), line: off * rnd(-0.06, 0.16) }, { name: 'Back of a length', speed: rnd(33, 37), length: rnd(7.4, 9), line: off * rnd(0, 0.25) }, { name: 'Slower ball', speed: rnd(22, 25), length: rnd(4, 6), line: off * rnd(0.05, 0.35) }, { name: 'Good length', speed: rnd(34, 38), length: rnd(5.8, 7.4), line: off * rnd(-0.05, 0.25) }, { name: 'Wide one', speed: rnd(30, 34), length: rnd(4, 6), line: off * rnd(0.4, 0.55) }]); d.swing = off * rnd(-2.5, 2.5); d.turn = 0;
     kind = 'pace';
   } else if (kind === 'pace') {
     let type = only || pick(own?.balls || ['good', 'good', 'good', 'full', 'full', 'out', 'in', 'yorker', 'bouncer', 'slower']); if (type === 'slowbounce' && L.pace < 0.7 && !only) type = 'slower';

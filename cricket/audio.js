@@ -94,7 +94,7 @@ export const sfx = {
   glove() { if (play('glove', 0.5, 0.9, 0.12)) return; burst(520, 0.7, 0.06, 0.7); burst(1900, 0.8, 0.02, 0.35); tone(140, 70, 0.07, 0.4); },
   step() { if (play('step', 0.3)) return; burst(220, 0.9, 0.06, 0.2); burst(1400, 0.7, 0.03, 0.04); },
   whoosh(v) { if (play('whoosh', Math.min(0.5, v * 0.022), 0.85)) return; burst(700, 0.8, 0.16, Math.min(0.3, v * 0.012)); },
-  click() { tone(700, 900, 0.05, 0.15); },
+  click() { tone(700, 900, 0.05, 0.15); }, coin() { tone(990, 990, 0.07, 0.16); setTimeout(() => tone(1320, 1320, 0.22, 0.16), 70); }, nope() { tone(220, 170, 0.16, 0.14); },
   cheer(level, dur) {
     if (ctx && rec.cheer && rec.claps) {
       const t = ctx.currentTime, g = bed.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.12 + level * 0.25, t, 0.2); g.setTargetAtTime(0.12, t + dur, 1.5);
