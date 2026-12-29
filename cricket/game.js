@@ -45,15 +45,20 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, book: null, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {}, team: '', foe: '' }), S = {};
+const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, careers: [], name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, book: null, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {}, team: '', foe: '' }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 let sd = null; // a Showdown across the four sports: see ../sports/showdown.js
+const MAX_CAREERS = 5, careerName = c => c?.name || S.name || 'You';
+// Put one career away and get out another.
+function swapCareer(i) { const q = S.careers[i]; if (!q) return; const was = S.career && { c: S.career, m: S.savedCareer }; if (was) S.careers[i] = was; else S.careers.splice(i, 1); S.career = q.c; S.savedCareer = q.m; save(); }
+function dropCareer(i) { if (i < 0) { S.career = S.savedCareer = null; if (S.careers.length) swapCareer(0); } else S.careers.splice(i, 1); save(); }
 const MAX_SAVES = 5, newSid = () => Math.random().toString(36).slice(2, 10);
 function openSave() { // the save of whoever is playing now
   for (const k of Object.keys(S)) delete S[k]; Object.assign(S, fresh(), loadSave()); for (const k of ['angle', 'twist', 'turn', 'grip', 'hold']) delete S[k]; if (!S.straight) { S.straight = true; S.twoRef = null; S.lean = 0; } // angles saved by older versions
   if (!S.everyBall) { S.everyBall = true; S.pace = 'all'; if (S.saved) S.saved.pace = 'all'; } // skipping overs used to be the default, and looked like runs and wickets out of nowhere
   if (S.him) { S.clones = true; const w = S.him === true ? 'tarrant' : S.him; if (WHO.includes(w)) wearing({ ...myLook(), who: w }); S.him = null; } // the pick used to be on a page of its own
+  if (!Array.isArray(S.careers)) S.careers = []; S.careers = S.careers.map(q => ({ c: upgradeCareer(q?.c, q?.m), m: q?.m || null })).filter(q => q.c).slice(0, MAX_CAREERS - 1); // the careers you are not playing just now, each with its own half-finished match
   S.career = upgradeCareer(S.career, S.savedCareer); if (S.savedCareer && S.savedCareer.role !== 'bat') S.savedCareer = null; // careers are for batters now
   if (S.mine) { S[S.seat === 2 ? 'guest2' : 'guest'] = { ...setup(), id: S.seatId }; Object.assign(S, S.mine); S.mine = null; S.seat = 0; } // closed while the second player was in
   if (S.team && !SIDES[S.team]) S.team = ''; if (S.foe && S.foe !== '*' && !SIDES[S.foe]) S.foe = '';
@@ -121,7 +126,7 @@ const FIELDS = {
 const FIELD_NAMES = { attack: 'Attacking', balanced: 'Balanced', defend: 'Defensive', own: 'My own field' };
 const ownField = () => S.own ??= FIELDS.balanced.pace.map(q => [...q]), fieldOf = (style, kind) => style === 'own' ? ownField() : FIELDS[style][kind];
 // Whose shirts: the side you picked, and the side you are up against. The campaign's sides wear a club's colours.
-const sidesOn = () => game ? [game.side || '', game.mode === 'campaign' ? CLUBS[(game.stage * 5 + 1) % CLUBS.length] : game.foe] : [S.team, S.foe], kits = (white = game?.f.white) => kitsFor(...sidesOn(), white, KITS);
+const sidesOn = () => game ? [game.side || '', game.mode === 'campaign' ? CLUBS[(game.stage * 7 + 1) % CLUBS.length] : game.foe] : [S.team, S.foe], kits = (white = game?.f.white) => kitsFor(...sidesOn(), white, KITS);
 const teamSheet = teamPage({ you: () => S.team, foe: () => S.foe, plain: KITS, back: () => { page = wasPage; }, set: (k, n) => { if (k === 'you') { S.team = n; if (n && S.foe === n) S.foe = ''; } else { S.foe = n; if (n && S.team === n) S.team = ''; } save(); dress(); } });
 const yard = () => GROUNDS[world.ground], fielders = [], K = KITS.colour;
 const dogs = buildDogs(scene, (k, vol) => sfx.bark(k, vol)); let romp = 0; // the dogs of Orroroo, and the score that is about to let them on
@@ -397,9 +402,9 @@ function paintMenu() {
     else if (page === 'world') worldPage(g, text, btn);
     else if (page === 'realbat') realPage(text, btn);
     else if (page === 'career') {
-      const c = S.career; if (!c) { text('Play as one cricketer', 44, 190, 60, '#fff', 1000, 900); ['Two clubs in the village league want you. Pick one of them.', 'You start with a two dollar bat from the op shop.', 'Make runs and meet your goals to earn coins.', 'Spend them on training, better bats and new balls.', 'Come in the top two, win the final, and take your club up a league.', 'Get past all 20 clubs and you play for Australia, with a world final to win.', 'You are the batter. The bowling is played out for you.'].forEach((l, i) => text(l, 44, 280 + i * 62, 36)); btn(44, 816, MW - 88, 100, 'Create your player', 0, () => { draft = S.name; page = 'create'; }, 1); }
-      else careerPage(d, { c, name: S.name || 'You', fix: fixture(c, S.level), saved: !!S.savedCareer, bats: BATS, pic: onePic, modes: MODES, goal: goalText, ground: id => GROUNDS[id].name, note: id => P.PITCHES[id]?.note || '', level: id => P.LEVELS[id].name, face: (g, x, y, s) => youUp.face(g, x, y, s), save, wear: () => {}, ding: () => sfx.coin(), no: () => sfx.nope(),
-        play: () => { if (S.savedCareer) resume(S.savedCareer); else careerMatch(); }, wipe: () => { draft = S.name; page = 'create'; } });
+      const c = S.career; if (!c) { text('Play as one cricketer', 44, 190, 60, '#fff', 1000, 900); ['Two clubs in the village league want you. Pick one of them.', 'You start with a two dollar bat from the op shop.', 'Make runs and meet your goals to earn coins.', 'Spend them on training, better bats and new balls.', 'Play 18 matches a season. The top two go up a league and play the final.', 'There are 50 clubs. Get past the state league and you play for Australia.', 'You are the batter. The bowling is played out for you.'].forEach((l, i) => text(l, 44, 280 + i * 62, 36)); btn(44, 816, MW - 88, 100, 'Create your player', 0, () => { draft = S.name; page = 'create'; }, 1); }
+      else careerPage(d, { c, name: careerName(c), fix: fixture(c, S.level), saved: !!S.savedCareer, bats: BATS, pic: onePic, modes: MODES, goal: goalText, ground: id => GROUNDS[id].name, note: id => P.PITCHES[id]?.note || '', level: id => P.LEVELS[id].name, face: (g, x, y, s) => youUp.face(g, x, y, s), save, wear: () => {}, ding: () => sfx.coin(), no: () => sfx.nope(),
+        play: () => { if (S.savedCareer) resume(S.savedCareer); else careerMatch(); }, others: S.careers, max: MAX_CAREERS, nameOf: careerName, swap: swapCareer, drop: dropCareer, add: () => { draft = ''; page = 'create'; } });
     } else if (page === 'you') youUp.page(draws(), { MW, MH, foot: who => {
       const n = nameOf(who); text('Names in your team', 44, 712, 30, '#c9d4f4', 290, 700); [[false, 'Normal names'], [true, `Everyone is ${n}`]].forEach(([v, l], i) => btn(340 + i * 292, 680, 282, 64, l, !!S.clones === v, () => { S.clones = v; save(); }, 0, 28));
       text('You see your player in replays and on the big screens.', 44, 776, 27, '#9fb0e2', 880); btn(44, 816, 300, 100, 'Back', 0, () => { page = youFrom; }, 0, 38); btn(364, 816, MW - 408, 100, `Play as ${n}`, 0, () => { page = youFrom; }, 1, 46); } });
@@ -416,8 +421,8 @@ function paintMenu() {
       else {
       text('You bat', 44, 542, 34, '#9fb0e2', 200, 700); [['right', 'Right-handed'], ['left', 'Left-handed']].forEach(([v, l], i) => btn(250 + i * 577, 500, 565, 84, l, S.hand === v, () => setSide(v, S.ctrl)));
       text('Bat held in', 44, 638, 34, '#9fb0e2', 200, 700); [['left', 'Left controller'], ['right', 'Right controller']].forEach(([v, l], i) => btn(250 + i * 577, 596, 565, 84, l, holder() === v, () => setSide(S.hand, v)));
-      text(S.career ? 'This replaces the player you have now.' : 'Next, you choose between two clubs that want you.', 44, 746, 32, S.career ? '#ffc93c' : '#c9d4f4');
-      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { S.name = draft.trim(); S.savedCareer = null; S.career = newCareer(); goTab('next'); save(); page = 'career'; }, 1);
+      text(`Next, you choose between two clubs that want you.${S.career ? ' Your other careers are kept.' : ''}`, 44, 746, 32, '#c9d4f4');
+      btn(44, 816, 400, 100, 'Back', 0, () => { page = 'career'; }, 0, 38); btn(468, 816, MW - 512, 100, 'Start career', 0, () => { if (S.career) { if (S.careers.length >= MAX_CAREERS - 1) { page = 'career'; return; } S.careers.unshift({ c: S.career, m: S.savedCareer }); } const n = draft.trim(); if (!S.name) S.name = n; S.savedCareer = null; S.career = newCareer(); S.career.name = n || S.name; goTab('next'); save(); page = 'career'; }, 1);
       }
     } else if (page === 'friends') friendsPage(text, btn, row);
     else if (page === 'tour') tourPage(g, text, btn, row, plate);
@@ -627,7 +632,7 @@ sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: 
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
 function careerMatch() {
   const c = S.career, f = fixture(c, S.level); if (c.dropped) { sitOut(c, f.foe, MODES[f.mode].name); save(); home(); page = 'career'; goTab('next'); return; }
-  launch(new Game(f.mode, f.level, S.pace, 'bat', { foe: f.foe, career: true, player: S.name || 'You', side: clubOf(c), part: { pos: c.pos }, goals: c.goals, ...(f.types ? { types: f.types } : {}), ...(f.star ? { star: f.star } : {}) }), f.ground); }
+  launch(new Game(f.mode, f.level, S.pace, 'bat', { foe: f.foe, career: true, player: careerName(c), side: clubOf(c), part: { pos: c.pos }, goals: c.goals, ...(f.types ? { types: f.types } : {}), ...(f.star ? { star: f.star } : {}) }), f.ground); }
 const whoseBat = () => { const h = game?.hs, foe = match?.who === 'foe'; if (game?.f.trio) { guestBats(game.over ? 0 : game.seat, game.ids?.[game.seat]); return; } guestBats(!!game && !game.over && (h ? (foe && h[1] !== null ? h[1] : h[0]) > 0 : game.f.duel && foe), h ? undefined : game?.ids?.[1]); }; // hs: which people a tournament match is between
 function begin(screen) { match = game.innings; dress(); bossUp(); whoseBat(); drawScore(); keep(); if (screen) { result = screen; toMenu(); } else toGuard(); }
 function resume(from = S.saves[0]) { giveBack(); from = JSON.parse(JSON.stringify(from)); wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bat.userData.set(batNow()); bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
@@ -1052,7 +1057,7 @@ function partMap(g, cx, cy, R) { // the same thing small, on the scoreboard: the
 // Your name goes up on the big screen, and the crowd lets you know, while you take guard for your first ball. Nothing to wait for.
 let intro = null; function welcome() {
   if (net || bowling() || catching() || match.who !== 'you' || match.seen || (game.solo && !/campaign|own|chase|death|rearguard/.test(game.mode)) || (game.part ? !match.mine || match.striker.b : match.balls || match.over.length)) return; match.seen = true;
-  const c = game.part && S.career, name = (game.part && S.name) || match.striker?.n || S.name || 'You', side = teamName('you'); intro = { name, sub: c ? c.inns ? `Career runs ${c.runs}. Highest ${c.high}` : 'First match' : side === name ? game.f.name : side }; sfx.cheer(0.9, 2.5); world.excite.value = 0.9; world.call.value = 0;
+  const c = game.part && S.career, name = (game.part && careerName(c)) || match.striker?.n || S.name || 'You', side = teamName('you'); intro = { name, sub: c ? c.inns ? `Career runs ${c.runs}. Highest ${c.high}` : 'First match' : side === name ? game.f.name : side }; sfx.cheer(0.9, 2.5); world.excite.value = 0.9; world.call.value = 0;
 }
 function nameBoard(g, t, box, W, H) { 
   const l = g.createLinearGradient(0, 0, W, H); l.addColorStop(0, '#1f4fd1'); l.addColorStop(1, '#0b1536'); g.fillStyle = l; g.fillRect(0, 0, W, H); g.fillStyle = 'rgba(255,255,255,.07)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(i * 200, 0); g.lineTo(i * 200 + 90, 0); g.lineTo(i * 200 - 110, H); g.lineTo(i * 200 - 200, H); g.fill(); }
