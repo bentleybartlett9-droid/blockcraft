@@ -35,7 +35,7 @@ import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
 import { buildYou, nameOf } from './you.js';
 import { Game, MODES, bestKey, PARTS, partOf, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, myMatch, goalText, goalDone, bossLevel } from './formats.js';
 import { CLUBS, NATIONS, INFO as SIDES, kitsFor, barsFor, teamPage, drawShirt } from './teams.js';
-import { TIERS, clubOf, BALLS as KIT_BALLS, VINCE, newCareer, playTests, upgradeCareer, fixture, careerResult, sitOut, gear } from './career.js';
+import { TIERS, clubOf, BALLS as KIT_BALLS, VINCE, newCareer, playTests, upgradeCareer, fixture, careerResult, sitOut, gear, careerBat } from './career.js';
 import { careerPage, careerOver, goTab } from './careerpage.js';
 import { startAudio, sfx } from './audio.js';
 import * as box from './caller.js';
@@ -402,7 +402,7 @@ function paintMenu() {
     else if (page === 'world') worldPage(g, text, btn);
     else if (page === 'realbat') realPage(text, btn);
     else if (page === 'career') {
-      const c = S.career; if (!c) { text('Play as one cricketer', 44, 190, 60, '#fff', 1000, 900); ['Two clubs in the village league want you. Pick one of them.', 'You start with a two dollar bat from the op shop.', 'Make runs and meet your goals to earn coins.', 'Spend them on training, better bats and new balls.', 'Play 18 matches a season. The top two go up. Play well and bigger clubs make you offers.', 'There are 50 clubs. Get past the state league and you play for Australia.', 'You are the batter. The bowling is played out for you.'].forEach((l, i) => text(l, 44, 280 + i * 62, 36)); btn(44, 816, MW - 88, 100, 'Create your player', 0, () => { draft = S.name; page = 'create'; }, 1); }
+      const c = S.career; if (!c) { text('Play as one cricketer', 44, 190, 60, '#fff', 1000, 900); ['Two clubs in the village league want you. Pick one of them.', 'You start with a two dollar bat from the op shop.', 'Make runs and meet your goals to earn coins.', 'Spend them on training, better bats and new balls.', 'Play 9 matches a season, then a final. The top two go up. Play well and bigger clubs want you.', 'There are 50 clubs. Get past the state league and you play for Australia.', 'You are the batter. The bowling is played out for you.'].forEach((l, i) => text(l, 44, 280 + i * 62, 36)); btn(44, 816, MW - 88, 100, 'Create your player', 0, () => { draft = S.name; page = 'create'; }, 1); }
       else careerPage(d, { c, name: careerName(c), fix: fixture(c, S.level), saved: !!S.savedCareer, bats: BATS, pic: onePic, modes: MODES, goal: goalText, ground: id => GROUNDS[id].name, note: id => P.PITCHES[id]?.note || '', level: id => P.LEVELS[id].name, face: (g, x, y, s) => youUp.face(g, x, y, s), save, wear: () => {}, ding: () => sfx.coin(), no: () => sfx.nope(),
         play: () => { if (S.savedCareer) resume(S.savedCareer); else careerMatch(); }, others: S.careers, max: MAX_CAREERS, nameOf: careerName, swap: swapCareer, drop: dropCareer, add: () => { draft = ''; page = 'create'; } });
     } else if (page === 'you') youUp.page(draws(), { MW, MH, foot: who => {
@@ -1310,7 +1310,7 @@ function trackBat(dt) {
   if (renderer.xr.isPresenting && !realOn()) { qb.copy(inHand).invert().multiply(natural); twist = clamp(2 * Math.atan2(qb.y * Math.sign(qb.w || 1), Math.abs(qb.w)), -1.3, 1.3); } glove.rotation.y = twist + (cross ? Math.PI : 0);
 }
 
-const batKind = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!game?.career) return b; const q = myGear(D?.kind); return { ...b, power: b.power * q.power, sweet: b.sweet * q.sweet }; };
+const batKind = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!game?.career) return b; const q = myGear(D?.kind), k = careerBat(b); return { ...b, power: k.power * q.power, sweet: k.sweet * q.sweet }; };
 function meet(a, b, va, dt) {
   const L = P.LEVELS[lvl()], kind = batKind(), boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6) * (!renderer.xr.isPresenting && swing.loft ? 1.45 : 1) , fast = past[0]?.speed > 4;
   const c = P.batContact(a, b, va, prev, pose, fast ? vel.clone().multiplyScalar(boost) : vel, fast ? spin.clone().multiplyScalar(boost) : spin, dt, lvl(), kind); if (c) return c;
