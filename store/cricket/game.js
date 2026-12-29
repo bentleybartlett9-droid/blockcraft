@@ -7,6 +7,7 @@ import { buildTracking } from './tracking.js';
 import { buildReplay, Body } from './replay.js';
 import { buildBat, BATS, MARKS } from './bats.js';
 import { GROUNDS } from './grounds.js';
+import { FINISH } from './look.js';
 import { faceBall, releaseFrom, steer, learnArm, alike } from './duel.js';
 import { worldOn, newCard, topOf, mineOn, send, forget } from './board.js';
 import { openVoice, askMic, micAllowed, canTalk } from './voice.js';
@@ -78,7 +79,7 @@ let match = null, last = { speed: '', name: '' }, game = null, gate = null, capt
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+renderer.toneMapping = FINISH; renderer.toneMappingExposure = 1.15; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 420), rig = new THREE.Group();
 rig.add(camera); scene.add(rig);

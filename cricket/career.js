@@ -19,7 +19,7 @@ export const SKILLS = { power: ['Power', 'The ball goes further'], timing: ['Tim
 export const skillCost = lv => 30 + lv * 24, stars = lv => Math.min(99, Math.round(45 + lv * 5.4)), overall = c => Math.round(Object.keys(SKILLS).reduce((a, k) => a + stars(c.skill[k]), 0) / 4);
 export function train(c, k) { const lv = c.skill[k], p = skillCost(lv); if (lv >= TOP || c.coins < p) return false; c.coins -= p; c.skill[k]++; honours(c); return true; }
 // Bats: what each one costs, and how far you have to have come. The Trophy cannot be bought.
-export const SHOP = { op: [0, 0], rico: [60, 0], taped: [90, 0], classic: [140, 0], louis: [170, 1], touch: [200, 1], long: [230, 1], night: [270, 1], nichols: [330, 1], slogger: [390, 2], hannah: [430, 2], big: [480, 2], power: [500, 2], tarrant: [620, 3], bentley: [900, 3], trophy: [-1, 0],
+export const SHOP = { op: [0, 0], rico: [60, 0], taped: [90, 0], classic: [140, 0], louis: [170, 1], touch: [200, 1], long: [230, 1], reach: [300, 1], night: [270, 1], nichols: [330, 1], slogger: [390, 2], hannah: [430, 2], big: [480, 2], power: [500, 2], tarrant: [620, 3], bentley: [900, 3], trophy: [-1, 0],
   plastic: [40, 0], paling: [50, 0], thong: [90, 1], snag: [120, 1], scott: [160, 1], hartley: [180, 2], billy: [180, 2], saturday: [220, 2] };
 export const BALLS = {
   match: { name: 'Match Ball', blurb: 'The normal red one.', price: 0, tier: 0, col: 0xe0202c, glow: 0x8a0f18 },

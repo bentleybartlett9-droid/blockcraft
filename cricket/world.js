@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildGround, GROUNDS, SUN } from './grounds.js';
 import { crowdTexture } from './scenery.js';
 import { buildStumps } from './stumps.js';
+import { rimFor } from './look.js';
 import { FIELD, PITCH, CREASE, STUMP_H } from './physics.js';
 
 export function tex(w, h, draw) {
@@ -24,8 +25,8 @@ export function buildWorld(scene, renderer) {
         float N(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(H(i),H(i+vec3(1,0,0)),f.x),mix(H(i+vec3(0,1,0)),H(i+vec3(1,1,0)),f.x),f.y),mix(mix(H(i+vec3(0,0,1)),H(i+vec3(1,0,1)),f.x),mix(H(i+vec3(0,1,1)),H(i+vec3(1,1,1)),f.x),f.y),f.z);}
         float F(vec3 p){float a=.5,s=0.;for(int i=0;i<7;i++){s+=a*N(p);p=p*2.03+7.1;a*=.5;}return s;}
         void main(){float a=(u.x-.5)*6.28318,e=(u.y-.5)*3.14159;vec3 d=vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e));float h=max(d.y,0.);
-          vec2 q=d.xz/(h+.12)*1.15+seed;float c=F(vec3(q,3.)),c2=F(vec3(q+vec2(.09,.05),3.));float cov=smoothstep(.53+fair,.74+fair,c)*smoothstep(.0,.16,h);
-          vec3 blue=mix(mix(vec3(.52,.70,.88),vec3(.045,.20,.56),pow(h,.5)),mix(vec3(.44,.64,.86),vec3(.018,.12,.50),pow(h,.40)),step(.01,fair));vec3 cl=mix(vec3(.52,.57,.65),vec3(1.),clamp(.55+(c-c2)*7.,0.,1.));
+          vec2 q=d.xz/(h+.12)*1.15+seed;float c=F(vec3(q,3.)),c2=F(vec3(q+vec2(.09,.05),3.));float cov=smoothstep(.53+fair,.74+fair,c)*smoothstep(.0,.16,h);if(day>.5&&day<1.5){vec2 w=vec2(F(vec3(q*1.3,9.)),F(vec3(q*1.3+5.2,9.)))-.5;q=q*.92+w*.75;c=F(vec3(q,3.));c2=F(vec3(q+normalize(vec2(20.,12.))*.13,3.));cov=smoothstep(.525+fair,.60+fair,c)*smoothstep(.015,.15,h);}
+          vec3 blue=mix(mix(vec3(.52,.70,.88),vec3(.045,.20,.56),pow(h,.5)),mix(vec3(.44,.64,.86),vec3(.018,.12,.50),pow(h,.40)),step(.01,fair));float thick=smoothstep(.54+fair,.80+fair,c);vec3 cl=mix(vec3(.60,.66,.75),vec3(1.,.995,.98),clamp(.74+(c-c2)*5.5-thick*.55,0.,1.));blue=mix(blue,vec3(.74,.83,.90),exp(-h*13.)*.55);cl=mix(blue,cl,smoothstep(.0,.22,h)*.35+.65);
           vec3 sun=normalize(vec3(20.,30.,12.));float s=max(dot(d,sun),0.);vec3 D=mix(blue,cl,cov*.92)+vec3(1.,.85,.6)*(pow(s,900.)*4.+pow(s,24.)*.16);
           vec3 K=mix(vec3(.10,.085,.10),vec3(.006,.010,.028),smoothstep(0.,.5,h))+vec3(.05,.045,.05)*smoothstep(.45,.8,c)*(1.-h);
                     vec3 G=mix(vec3(.50,.54,.59),vec3(.27,.30,.35),pow(h,.6))*(.62+.75*smoothstep(.25,.75,c2)+(c-c2)*2.2);gl_FragColor=vec4(day>1.5?G:mix(K,D,day),1.);}` })));
@@ -48,11 +49,11 @@ export function buildWorld(scene, renderer) {
   blades.wrapS = blades.wrapT = THREE.RepeatWrapping; blades.anisotropy = 8;
   const macro = tex(256, 256, (g, w) => { const d = g.createImageData(w, w), n = Array.from({ length: 5 }, (_, o) => { const s = 4 << o; return { s, v: Float32Array.from({ length: s * s }, Math.random) }; }); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let t = 0, a = 0.5; for (const { s, v } of n) { const fx = x / w * s, fy = y / w * s, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, q = fy - j, U = u * u * (3 - 2 * u), Q = q * q * (3 - 2 * q), V = (a, b) => v[(b % s) * s + a % s]; t += a * ((V(i, j) * (1 - U) + V(i + 1, j) * U) * (1 - Q) + (V(i, j + 1) * (1 - U) + V(i + 1, j + 1) * U) * Q); a *= 0.5; } const k = (y * w + x) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = t * 255; d.data[k + 3] = 255; } g.putImageData(d, 0, 0); });
   macro.wrapS = macro.wrapT = THREE.RepeatWrapping; macro.colorSpace = THREE.NoColorSpace;
-  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, dryU = { value: 0 }, sizeU = { value: 200 }, usedU = { value: 1 }, gm = lam(0xffffff, { map: blades });
+  const dayU = { value: 0 }, shadeU = { value: null }, mowU = { value: new THREE.Vector2(1, 0) }, dryU = { value: 0 }, sizeU = { value: 200 }, usedU = { value: 1 }, nightU = { value: 0 }, ledU = { value: 0.07 }, adsU = { value: null }, gm = lam(0xffffff, { map: blades });
   gm.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU, uDry: dryU, uSize: sizeU, uUsed: usedU });
+    Object.assign(s.uniforms, { uMac: { value: macro }, uDay: dayU, uSh: shadeU, uMow: mowU, uDry: dryU, uSize: sizeU, uUsed: usedU, uNight: nightU, uLed: ledU, uAds: adsU });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;uniform float uDry,uSize,uUsed;').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;uniform sampler2D uMac;uniform float uDay;uniform sampler2D uSh;uniform vec2 uMow;uniform float uDry,uSize,uUsed,uNight,uLed;uniform sampler2D uAds;').replace('#include <map_fragment>', `
       vec2 g=vG.xz;vec3 n1=texture2D(map,g*.72).rgb,n2=texture2D(map,mat2(.8,.6,-.6,.8)*g*.33+.31).rgb;float m1=texture2D(uMac,g*.021).r,m2=texture2D(uMac,g*.13+.4).r,m3=texture2D(uMac,g*.55).r;
       vec3 turf=mix(n1,n2,.4)*(.66+.34*m1+.28*m2+.24*m3)*vec3(1.22,.98,.86)*1.24;turf=mix(vec3(dot(turf,vec3(.3,.6,.1))),turf,.74)*vec3(1.06,1.,.92);
       vec2 vd=normalize(cameraPosition.xz-g+vec2(.001));vec2 w=(g+vec2(0.,10.))*.698+(m2-.5)*.22+(m3-.5)*.12,aw=fwidth(w)+.05,st=(smoothstep(-aw,aw,sin(w))*2.-1.)*uMow;
@@ -66,6 +67,10 @@ export function buildWorld(scene, renderer) {
       // run-ups, worn from hours of bowling
       float ru=smoothstep(1.,.25,abs(abs(g.x)-.75))*smoothstep(11.4,12.4,al)*smoothstep(25.,15.,al)*(.4+m3);turf=mix(turf,vec3(.36,.29,.14),clamp(ru*.3,0.,.4));
       float shade=texture2D(uSh,(g-vec2(0.,${FIELD.cz.toFixed(3)}))/uSize+.5).r;turf*=mix(vec3(1.),mix(vec3(.36,.43,.52),vec3(1.06,1.03,.96),shade),uDay);
+      // under lights: bright and even, a touch brighter in the middle, with the glow of the advertising boards on the grass by the rope
+      if(uNight>.0){float rr=length(g-vec2(0.,${FIELD.cz.toFixed(3)}));turf*=mix(1.,mix(1.26,1.0,smoothstep(8.,72.,rr)),uNight);turf=mix(vec3(dot(turf,vec3(.3,.6,.1))),turf,1.-.06*uNight);
+        vec2 gq=g-vec2(0.,${FIELD.cz.toFixed(3)});vec3 led=textureLod(uAds,vec2(atan(gq.x,gq.y)*-1.4324,.5),8.).rgb;turf+=led*led*uNight*uLed*smoothstep(60.,67.5,rr)*step(rr,68.2);}
+      turf=mix(turf,vec3(dot(turf,vec3(.3,.6,.1))),.10)*mix(vec3(.92,1.,1.12),vec3(.98,1.,.80),uNight);
       diffuseColor.rgb*=turf;`);
   };
   const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 64), gm); ground.rotation.x = -Math.PI / 2; ground.position.z = FIELD.cz; ground.receiveShadow = true; scene.add(ground);
@@ -106,7 +111,7 @@ export function buildWorld(scene, renderer) {
     for (const z0 of [0, -PITCH]) for (const x of [-0.11, 0.02]) { const d = z0 ? 1 : -1; g.strokeStyle = 'rgba(84,62,34,.34)'; g.lineWidth = 4; g.beginPath(); g.moveTo(px(x), pz(z0 + d * (CREASE - 0.1))); g.lineTo(px(x + 0.01), pz(z0 + d * (CREASE + 0.16))); g.stroke(); }
   });
   const nmap = tex(PW / 2, PH / 2, (g, w, h) => { for (let i = 0; i < 30000; i++) { const q = Math.random() * 255 | 0; hg.fillStyle = `rgba(${q},${q},${q},.13)`; hg.fillRect(Math.random() * PW, Math.random() * PH, 3 + Math.random() * 6, 3 + Math.random() * 8); } const a = hg.getImageData(0, 0, w, h).data, o = g.createImageData(w, h), H = (x, y) => a[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; o.data[k] = 128 - (H(x + 1, y) - H(x - 1, y)) * 0.8; o.data[k + 1] = 128 + (H(x, y + 1) - H(x, y - 1)) * 0.8; o.data[k + 2] = 235; o.data[k + 3] = 255; } g.putImageData(o, 0, 0); }); nmap.colorSpace = THREE.NoColorSpace;
-  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(WD, L), lam(0xffffff, { map: pitchTex, normalMap: nmap, transparent: true })); pitch.rotation.x = -Math.PI / 2; pitch.position.set(0, 0.012, -PITCH / 2); pitch.receiveShadow = true; pitch.renderOrder = 1; scene.add(pitch);
+  const pitch = new THREE.Mesh(new THREE.PlaneGeometry(WD, L), lam(0xfcf9ff, { map: pitchTex, normalMap: nmap, transparent: true })); pitch.rotation.x = -Math.PI / 2; pitch.position.set(0, 0.012, -PITCH / 2); pitch.receiveShadow = true; pitch.renderOrder = 1; scene.add(pitch);
 
   // White-ball cricket: a wide line each side, 89 cm from middle stump.
   const wideG = []; for (const z of [0, -PITCH]) for (const x of [-0.89, 0.89]) wideG.push(new THREE.PlaneGeometry(0.03, CREASE).rotateX(-Math.PI / 2).translate(x, 0.016, z + (z ? 1 : -1) * CREASE / 2));
@@ -120,7 +125,7 @@ export function buildWorld(scene, renderer) {
 
   const stadium = new THREE.Group(); stadium.position.z = FIELD.cz; scene.add(stadium);
   const ads = tex(2048, 128, () => {}), paintAds = ([a, b, f], rope) => { const g = ads.userData.g; if (rope) { g.fillStyle = '#ece8dc'; g.fillRect(0, 0, 2048, 128); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < 0.6 ? '110,96,70' : '90,110,50'},${Math.random() * 0.12})`; g.fillRect(Math.random() * 2048, Math.random() * 128, 2 + Math.random() * 14, 1 + Math.random() * 4); } for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(70,60,44,.55)'; g.fillRect(i * 128, 0, 3, 128); g.fillStyle = i % 4 ? 'rgba(0,0,0,0)' : '#8c2f34'; g.fillRect(i * 128 + 3, 0, 40, 128); } } else ['MIDDLE STUMP', 'HOWZAT COLA', 'MIDDLE STUMP', 'GOOGLY BANK'].forEach((t, i) => { const q = g.createLinearGradient(i * 512, 0, i * 512 + 512, 128); q.addColorStop(0, i % 2 ? b : a); q.addColorStop(1, a); g.fillStyle = q; g.fillRect(i * 512, 0, 512, 128); g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.moveTo(i * 512 + 40, 128); g.lineTo(i * 512 + 120, 0); g.lineTo(i * 512 + 170, 0); g.lineTo(i * 512 + 90, 128); g.fill(); g.fillStyle = f; g.font = '900 58px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, i * 512 + 270, 67, 420); }); ads.needsUpdate = true; if (cushion) cushion.needsUpdate = true; };
-  let cushion = null, rope = null;
+  adsU.value = ads; let cushion = null, rope = null;
   ads.wrapS = THREE.RepeatWrapping; ads.repeat.x = -9;
   const ad = new THREE.Mesh(new THREE.CylinderGeometry(68, 68, 1.1, 90, 1, true), new THREE.MeshBasicMaterial({ map: ads, side: THREE.BackSide })); ad.position.y = 0.55; stadium.add(ad);
   { // boundary cushion
@@ -138,8 +143,8 @@ export function buildWorld(scene, renderer) {
   // Day: sun and, for the red ball, a white sightscreen. Night: floodlights.
   W.setTheme = (day, white, dull = 1) => { // dull < 1: overcast or rain
     W.stumps.forEach(q => q.style(!white && !GROUNDS[W.ground]?.fence));
-    theme = [day, white, dull]; sky.material.map = skyTex[day ? (dull < 1 ? 2 : 1) : 0]; wides.visible = !white; W.tufts.color.setScalar((day ? 1.5 : 1) * dull); sky.material.color.setScalar(dull < 1 ? (day ? 0.55 + dull * 0.45 : dull * 0.8) : 1); dayU.value = day && dull === 1 ? 1 : 0; ground_?.theme(day, dull); screenMat.color.set(white ? 0xf2f4f6 : 0x0c1226);
-    sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
+    theme = [day, white, dull]; sky.material.map = skyTex[day ? (dull < 1 ? 2 : 1) : 0]; wides.visible = !white; W.tufts.color.setScalar((day ? 1.5 : 1) * dull); sky.material.color.setScalar(dull < 1 ? (day ? 0.55 + dull * 0.45 : dull * 0.8) : 1); dayU.value = day && dull === 1 ? 1 : 0; nightU.value = day ? 0 : dull; ledU.value = GROUNDS[W.ground]?.fence ? 0 : 0.07; ad.material.color.setScalar(day ? 1 : 1.5); rimFor(day, dull); ground_?.theme(day, dull); screenMat.color.set(white ? 0xf2f4f6 : 0x0c1226);
+    sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.6; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
   };
   // Wear 0..1: the surface dries, darkens and breaks up.
   const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], hobart: [0.86, 0.95, 0.78], perth: [0.97, 1, 0.9], eden: [0.98, 0.9, 0.78], lords: [0.92, 0.98, 0.8], yard: [0.86, 0.86, 0.62], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74], alps: [0.84, 0.95, 0.74], table: [0.98, 0.97, 0.9], palm: [1, 0.98, 0.9], lahore: [0.98, 0.92, 0.8], fort: [0.96, 0.84, 0.68], delta: [0.86, 0.8, 0.66], kite: [1, 0.92, 0.76], emerald: [0.82, 0.95, 0.68], baobab: [1, 0.86, 0.68] }; let worn = 0; // grey, dry and brown, or a green tinge

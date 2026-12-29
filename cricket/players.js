@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { starOf } from './stars.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
+import { rimmed } from './look.js';
 
 const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat'], REGULARS = KINDS.slice(0, -4), PICKED = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire'], HIS = { test: k => !!starOf(k) };
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
@@ -31,7 +32,7 @@ function kitMaterial(t, shirt, pants, trim, print) {
       vec3 mk=texture2D(uMask,vMapUv).rgb;
       diffuseColor.rgb*=mix(vec3(1.),uShirt,mk.r);diffuseColor.rgb*=mix(vec3(1.),uPants,mk.g);
       diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*.8,mk.b);
-      vec2 pu=(vMapUv-vec2(${PRINT[0]},${PRINT[1]}))/vec2(${PRINT[2]},${PRINT[3]});vec4 pr=texture2D(uPrint,pu);diffuseColor.rgb=mix(diffuseColor.rgb,pr.rgb*.92,pr.a*step(0.,pu.x)*step(pu.x,1.)*step(0.,pu.y)*step(pu.y,1.));`);
+      vec2 pu=(vMapUv-vec2(${PRINT[0]},${PRINT[1]}))/vec2(${PRINT[2]},${PRINT[3]});vec4 pr=texture2D(uPrint,pu);diffuseColor.rgb=mix(diffuseColor.rgb,pr.rgb*.92,pr.a*step(0.,pu.x)*step(pu.x,1.)*step(0.,pu.y)*step(pu.y,1.));`); rimmed(s);
   };
   return m;
 }
@@ -42,7 +43,7 @@ function skin(map) {
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
     float eye_=step(.76,vMapUv.y)*step(vMapUv.y,1.),lip_=smoothstep(.055,.03,abs(vMapUv.x-.5))*smoothstep(.383,.392,vMapUv.y)*smoothstep(.428,.418,vMapUv.y),oil_=smoothstep(.12,.0,length((vMapUv-vec2(.5,.30))*vec2(1.6,1.)));
     material.specularShininess=mix(mix(material.specularShininess,46.,max(lip_,oil_*.4)),190.,eye_);material.specularColor*=1.+eye_*4.5+lip_*2.2+oil_*1.1;`)
-    .replace('#include <opaque_fragment>', 'float veil=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.5);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.6)*veil*.28;\n#include <opaque_fragment>'); };
+    .replace('#include <opaque_fragment>', 'float veil=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.5);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.6)*veil*.28;\n#include <opaque_fragment>'); rimmed(s, 0.7, 4); };
   return m;
 }
 
@@ -93,7 +94,7 @@ export class Squad {
   }
   night(on) { // floodlights throw a faint shadow four ways
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), blob = (x, y, rx, ry, rot, a) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(0,0,0,${a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); };
-    blob(128, 128, on ? 22 : 30, on ? 22 : 30, 0, 0.5); if (on) for (const a of [0.75, 2.4, 3.9, 5.55]) blob(128 - Math.sin(a) * 55, 128 - Math.cos(a) * 55, 13, 66, -a, 0.3); else blob(128 - 33, 128 - 20, 13, 46, -1.03, 0.42);
+    blob(128, 128, on ? 20 : 30, on ? 20 : 30, 0, 0.55); if (on) for (const a of [0.75, 2.4, 3.9, 5.55]) { blob(128 - Math.sin(a) * 50, 128 - Math.cos(a) * 50, 11, 60, -a, 0.42); blob(128 - Math.sin(a) * 78, 128 - Math.cos(a) * 78, 13, 34, -a, 0.2); } else blob(128 - 33, 128 - 20, 13, 46, -1.03, 0.42);
     this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
   }
   material(kind, slot, kit) {
