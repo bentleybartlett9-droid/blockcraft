@@ -14,7 +14,10 @@ export function photos(renderer, build, o = {}) {
     const c = cam.position.clone(), tall = Math.max(box.max.y - box.min.y, (box.max.x - box.min.x) * h / w); cam.position.z = c.z + tall * 0.54 / Math.tan(Math.PI / 18); cam.lookAt(c); R.xr.enabled = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.setClearAlpha(0); R.clear(); R.render(sc, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, px); R.setRenderTarget(was[0]); R.xr.enabled = was[1]; R.setClearAlpha(was[2]); R.shadowMap.autoUpdate = was[3]; rt.dispose();
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), im = x.createImageData(w, h), srgb = v => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const a = ((h - 1 - y) * w + q) * 4, b = (y * w + q) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = srgb(px[a + k] / 255); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0);
     if (!o.keep) g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); for (const k of ['map', 'matcap', 'normalMap']) m.material[k]?.dispose(); m.material.dispose(); } }); return pics[id] = cv;
-  }; take.has = id => !!pics[id]; return take;
+  }; take.has = id => !!pics[id];
+  // One new photo each time the page is drawn, so that a page full of them opens at once. again(): draw the page once more
+  let snapped = false; take.soon = (id, again) => { if (pics[id]) return pics[id]; if (snapped) return null; snapped = true; setTimeout(() => { snapped = false; again(); }, 40); return take(id); };
+  return take;
 }
 // Fit a picture inside a box, in the middle of it.
 export const fit = (g, pic, x, y, w, h) => { const k = Math.min(w / pic.width, h / pic.height), W = pic.width * k, H = pic.height * k; g.drawImage(pic, x + (w - W) / 2, y + (h - H) / 2, W, H); };
@@ -34,7 +37,7 @@ export function menus(K, o) {
     ui.btn(label, x, y, w, h, fn, { ...b, blank: true }); const c = ink(b), p = b.draw ? Math.min(h * 0.95, w * 0.36) : 0; if (p) b.draw(ui.g, x + 10, y + 8, p - 8, h - 16, c); const X = x + (p ? p + 14 : 24), W = w - (X - x) - 14, size = b.size || Math.min(42, h * 0.36);
     ui.text(label, X, y + h / 2 - (sub ? size * 0.42 : -2), size, c, W, 800); if (sub) ui.text(sub, X, y + h / 2 + size * 0.62, Math.max(24, size * 0.63), b.on || b.main ? c : DIM, W, 600);
   };
-  const photo = id => (g, x, y, w, h) => fit(g, A.pic(id), x, y, w, h), gripped = () => (g, x, y, w, h, c) => controller(g, o.hands()[o.hands().length - 1].cur, x + w / 2, y + h / 2, h * 0.92, c, c === '#fff' ? '#0007' : '#fff'), cog = (g, x, y, w, h, c) => { const r = Math.min(w, h) * 0.3; g.save(); g.translate(x + w / 2, y + h / 2); g.fillStyle = c; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-r * 0.22, -r * 1.35, r * 0.44, r * 0.6); } g.beginPath(); g.arc(0, 0, r, 0, 7); g.closePath(); g.moveTo(r * 0.42, 0); g.arc(0, 0, r * 0.42, 0, Math.PI * 2, true); g.fill('evenodd'); g.restore(); };
+  const snap = (g, id, x, y, w, h) => { const q = A.pic.soon(id, () => { if (K.menuOpen()) K.draw(); }); if (q) fit(g, q, x, y, w, h); }, photo = id => (g, x, y, w, h) => snap(g, id, x, y, w, h), gripped = () => (g, x, y, w, h, c) => controller(g, o.hands()[o.hands().length - 1].cur, x + w / 2, y + h / 2, h * 0.92, c, c === '#fff' ? '#0007' : '#fff'), cog = (g, x, y, w, h, c) => { const r = Math.min(w, h) * 0.3; g.save(); g.translate(x + w / 2, y + h / 2); g.fillStyle = c; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-r * 0.22, -r * 1.35, r * 0.44, r * 0.6); } g.beginPath(); g.arc(0, 0, r, 0, 7); g.closePath(); g.moveTo(r * 0.42, 0); g.arc(0, 0, r * 0.42, 0, Math.PI * 2, true); g.fill('evenodd'); g.restore(); };
   const head = M.head = (ui, s, y) => ui.text(s, 44, y, 28, DIM, 1300, 700), line = (ui, list, y, h, gap = 16) => { const w = (1352 - gap * (list.length - 1)) / list.length; list.forEach(([label, sub, fn, b], i) => card(ui, label, sub, 44 + i * (w + gap), y, w, h, fn, b)); };
   const setup = (more = []) => [[cap(A.one), A.list[A.cur()].name, () => K.go(A.page), { draw: photo(A.cur()) }], ['Hands', o.holding(), () => K.go('hands'), { draw: gripped() }], ...more, ['Settings', 'Help and sound', () => K.go('settings'), { draw: cog }]];
   // The first page. p: { title, sub, resume: [label, sub, fn], play, more: [[label, sub, fn, look]], place: [label, sub, fn] }
@@ -58,7 +61,7 @@ export function menus(K, o) {
     ui.title(`Pick your ${A.one}`); foot(ui, A.note); const L_ = Object.entries(A.list), cols = L_.length > 8 ? 3 : 2, rows = Math.ceil(L_.length / cols), top = A.note ? 178 : 128, W = (1352 - 14 * (cols - 1)) / cols, H = (796 - top - 12 * (rows - 1)) / rows;
     L_.forEach(([k, b], i) => {
       const x = 44 + (i % cols) * (W + 14), y = top + Math.floor(i / cols) * (H + 12), on = A.cur() === k; if (!A.bars) { card(ui, b.name, b.about || (on ? 'In your hand' : ''), x, y, W, H, () => { A.set(k); K.save(); }, { on, draw: photo(k), size: 44 }); return; }
-      ui.btn(b.name, x, y, W, H, () => { A.set(k); K.save(); }, { on, blank: true }); const c = on ? L.dark : '#fff', g = ui.g; fit(g, A.pic(k), x + 4, y + 6, 104, H - 12); ui.text(b.name, x + 112, y + 30, 33, c, W - 120, 800); ui.text(b.about, x + 112, y + 61, 21, on ? c : DIM, W - 118, 600);
+      ui.btn(b.name, x, y, W, H, () => { A.set(k); K.save(); }, { on, blank: true }); const c = on ? L.dark : '#fff', g = ui.g; snap(g, k, x + 4, y + 6, 104, H - 12); ui.text(b.name, x + 112, y + 30, 33, c, W - 120, 800); ui.text(b.about, x + 112, y + 61, 21, on ? c : DIM, W - 118, 600);
       A.bars.forEach((n, q) => { ui.text(n, x + 112, y + 88 + q * 22, 19, on ? c : DIM, 90, 700); for (let z = 0; z < 5; z++) { g.fillStyle = z < b.bars[q] ? (on ? L.dark : L.main) : on ? '#0003' : '#ffffff2b'; g.fillRect(x + 200 + z * 44, y + 82 + q * 22, 38, 12); } });
     });
   };

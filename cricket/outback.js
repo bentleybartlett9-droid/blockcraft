@@ -40,10 +40,12 @@ const PAINT = {
 const LAYERS = Object.keys(PAINT);
 // name: [picture, metres across, metres up, shine]
 const MAT = { paint: ['paint', 4, 4, 0.03], enamel: ['paint', 6, 6, 0.5], iron: ['iron', 2.4, 5, 0.12], brick: ['brick', 1.92, 2.06, 0], stone: ['stone', 4.8, 4.8, 0], concrete: ['concrete', 8, 8.4, 0], boards: ['boards', 3, 1.6, 0], gravel: ['gravel', 3, 3, 0], rocky: ['rocky', 6, 6, 0], rubble: ['rubble', 3, 3, 0], render: ['render', 5, 5, 0], waste: ['waste', 46, 34, 0], glass: ['paint', 4, 4, 1], steel: ['paint', 3, 3, 0.25], chrome: ['paint', 3, 3, 0.8] };
-let detail = null;
+let detail = null, paints = null, done = 0;
+function paintLayer() { const i = done++, q = paints ??= { data: new Uint8Array(S * S * 4 * LAYERS.length), g: canvas(S, S).getContext('2d', { willReadFrequently: true }) }; q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.globalAlpha = 1; PAINT[LAYERS[i]](q.g); q.data.set(q.g.getImageData(0, 0, S, S).data, i * S * S * 4); }
+// One picture at a time while the game loads, so that Orroroo and Broken Hill open sooner.
+export function warmSurfaces() { if (detail) return; if (done < LAYERS.length) { paintLayer(); setTimeout(warmSurfaces, 60); } else surfaces(); }
 function surfaces() {
-  if (detail) return detail; const data = new Uint8Array(S * S * 4 * LAYERS.length), c = canvas(S, S), g = c.getContext('2d', { willReadFrequently: true });
-  LAYERS.forEach((k, i) => { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; PAINT[k](g); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); });
+  if (detail) return detail; while (done < LAYERS.length) paintLayer(); const data = paints.data; paints = null;
   detail = new THREE.DataArrayTexture(data, S, S, LAYERS.length); Object.assign(detail, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return detail;
 }
 

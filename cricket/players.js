@@ -127,8 +127,8 @@ export class Player {
   }
   // Somebody else in the same place, such as the boss.
   become(kind) {
-    if (kind === this.kind || !this.squad.assets.models[kind]) return; const w = this.wears, tag = this.tag, flip = this.flip, off = this.hidden, m = this.mode, rest = this.rest; if (flip) this.mirror(false); this.mixer.stopAllAction(); this.root.removeFromParent(); this.skin.dispose(); this.paper.dispose(); this.kind = kind; this.skin = this.printed = this.now = null; this.held = []; this.dive = this.coast = null;
-    this.make(); this.kit(w); if (tag) this.print(...tag); this.rest = this.actions[rest] ? rest : this.actions.stance ? 'stance' : 'idle'; this.mode = ''; this.setMode('idle'); if (m && m !== 'bowl') this.setMode(m); if (flip) this.mirror(true); this.show(!off);
+    if (kind === this.kind || !this.squad.assets.models[kind]) return; const w = this.wears, tag = this.tag, flip = this.flip, off = this.hidden, m = this.mode, rest = this.rest; if (flip) this.mirror(false); this.mixer.stopAllAction(); this.root.removeFromParent(); this.skin.dispose(); this.paper.dispose(); this.kind = kind; this.skin = this.printed = this.now = null; this.held = []; this.dive = this.coast = this.queue = null; const run = this.target; this.target = null;
+    this.make(); this.kit(w); if (tag) this.print(...tag); this.rest = this.actions[rest] ? rest : this.actions.stance ? 'stance' : 'idle'; this.mode = ''; this.setMode('idle'); if (m && m !== 'bowl' && m !== 'run') this.setMode(m); if (run) this.runTo(run.x, run.z, this.speed || 3, run.then); if (flip) this.mirror(true); this.show(!off);
   }
   make() {
     const squad = this.squad, index = this.index, src = squad.assets.models[this.kind]; this.rHand = this.lHand = null; this.root = clone(src.scene); squad.scene.add(this.root);

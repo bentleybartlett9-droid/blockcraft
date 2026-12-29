@@ -27,6 +27,8 @@ import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
 import { STORE, mainMenu } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
+import { growTrees } from './scenery.js';
+import { warmSurfaces } from './outback.js';
 import { buildPages } from './pages.js';
 import { buildLouisTime, streak, STREAK } from './louistime.js';
 import { buildCovers } from './covers.js';
@@ -697,7 +699,7 @@ function endInnings() { swapNow(); again = false; dusk = 1;
 let arrival = null;
 function playOn() { const who = match?.partner, was = who && [who.r, who.b], s = game.wait(); if (!s) return null; drawScore(); keep(); if (who && !s.wickets && s.balls <= 6) s.mate = `${who.n}: ${who.r - was[0]} from ${who.b - was[1]}`; return s; }
 function waited(s) {
-  const at = `${match.runs}/${match.wickets}`, end = match.done; state = 'done'; timers = [];
+  const at = `${match.runs}/${match.wickets}`, end = match.done; state = 'done'; T = 0; timers = [];
   const big = end ? (match.won ? 'We got there!' : 'Innings over') : match.striker.b ? 'You are on strike' : 'You are in!';
   show(big, end ? `${at} from ${match.overs}` : s.mate ? `Your partner ${s.mate}. ${at}` : s.wickets ? `${s.wickets === 1 ? 'Your partner got' : 'Others got'} out. ${at} after ${match.overs}` : `${at} after ${match.overs}`, '#8fd0ff', end ? 3 : s.balls > 6 ? 2.4 : 1.5);
   after(end ? 2.8 : s.balls > 6 ? 2.2 : 1.3, () => { if (match.done) endInnings(); else { keep(); nextBall(); } });
@@ -1554,10 +1556,12 @@ function tick(dt) { idle = box.tick(dt); if (!aimRing.visible) sign.visible = fa
   netTick(dt); popup.material.opacity = paused ? 0 : 1; popup.lookAt(v1.setFromMatrixPosition(camera.matrixWorld));
   if (state !== 'replay') pcCamera(dt); else if (xr) { if (!paused) { hud.visible = false; tracker.show(false); } } else if (!paused) { hud.visible = false; tracker.show(false); replay.through(camera, camera.aspect); } else { replay.away(); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } pcCamera(dt); }
 }
+let stuck = 0, stuckIn = ''; // how long it has been in the same state. T also runs while a menu is open
 function simulate(dt) {
   if (state === 'replay') { if (!replay.step(dt)) endReplay(); return; }
   T += dt; if (/^c(ready|throw|fly)$/.test(state)) catchStep(dt);
-  if (T > 25 && !net && ['ball', 'play', 'field', 'done', 'over'].includes(state)) { console.warn('Ball abandoned in', state); T = 0; if (match.done) endInnings(); else nextBall(); return; } // never leave a match stuck
+  if (state !== stuckIn) { stuckIn = state; stuck = 0; } stuck += dt;
+  if (stuck > 25 && T > 25 && !net && ['ball', 'play', 'field', 'done', 'over'].includes(state)) { console.warn('Ball abandoned in', state); T = stuck = 0; if (match.done) endInnings(); else nextBall(); return; } // never leave a match stuck
   for (const t of timers.slice()) { t.t -= dt; if (t.t <= 0 && timers.includes(t)) { timers.splice(timers.indexOf(t), 1); safely(t.fn); } }
   if (state === 'ready') { const st = action(D), b = bowler; if (tapping() && taps < 2) { if (T > 0.9 && !popup.visible) { if (match.balls < 2 && !match.over.length) show('Tap your bat twice', 'Hit the ground two times when you are ready', '#ffc93c', 30); else show('', 'Tap your bat twice', '#fff', 30); } } else if (T > (tapping() ? 0.5 : 1.3) && (!b.target && fielders.every(f => !f.target || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < st.time * 4) || T > 5.5)) startRunup(); } // he waits for his field, within reason
   else if (state === 'runup') {
@@ -1636,4 +1640,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-box.load(); window.__cricket = { box, bagTime, louisTime, covers, stopPlay, showOff, get holdUp() { return holdUp; }, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+box.load(); setTimeout(growTrees, 900); setTimeout(warmSurfaces, 1800); window.__cricket = { box, bagTime, louisTime, covers, stopPlay, showOff, get holdUp() { return holdUp; }, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };

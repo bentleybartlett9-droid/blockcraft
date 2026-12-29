@@ -20,10 +20,13 @@ function paintTree(g, S, gum) {
     g.fillStyle = `hsl(${H + rnd(-9, 9) - Math.max(0, up) * 12},${sat + rnd(-6, 8)}%,${Math.max(5, l)}%)`; g.save(); g.translate(x, y); g.rotate(gum ? Math.PI / 2 + rnd(-0.7, 0.7) : R() * 3.14); g.beginPath(); g.ellipse(0, 0, gum ? rnd(4, 8) : rnd(3, 6), gum ? rnd(1.2, 2.2) : rnd(2, 3.6), 0, 0, 7); g.fill(); g.restore();
   }
 }
+let wood = null, grown = 0;
+function growTree() { const S = 512, i = grown++, g = (wood ??= canvas(S * 4, S * 2)).getContext('2d'); g.save(); g.translate(i % 4 * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 4); g.clip(); paintTree(g, S, i % 4 === 3 || i === 5); g.restore(); }
+// One tree at a time while the game loads, so that the first big ground does not have to wait for all eight.
+export function growTrees() { if (atlas) return; if (grown < 8) { growTree(); setTimeout(growTrees, 60); } else treeTextures(); }
 export function treeTextures() {
   if (atlas) return { atlas, line };
-  const S = 512, c = canvas(S * 4, S * 2), g = c.getContext('2d'); for (let i = 0; i < 8; i++) { g.save(); g.translate(i % 4 * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 4); g.clip(); paintTree(g, S, i % 4 === 3 || i === 5); g.restore(); }
-  atlas = texture(c);
+  while (grown < 8) growTree(); const S = 512, c = wood; atlas = texture(c); wood = null;
   // A far treeline made from the same trees, faded by distance, that repeats round the ground.
   const d = canvas(2048, 256), q = d.getContext('2d'); for (let r = 0; r < 3; r++) { for (let i = 0; i < 34; i++) { const k = Math.floor(R() * 8), s = rnd(150, 215) - r * 18, x = (i + R()) * 2048 / 34, y = 268 - s + rnd(0, 14); for (const o of [-2048, 0, 2048]) q.drawImage(c, k % 4 * S, Math.floor(k / 4) * S, S, S, x + o - s / 2, y, s, s); }
     q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(146,168,176,.17)'; q.fillRect(0, 0, 2048, 256); q.globalCompositeOperation = 'source-over'; }
