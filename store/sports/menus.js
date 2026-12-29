@@ -5,14 +5,14 @@ import * as THREE from 'three';
 const RED = '#7d2430', AMBER = '#8a5a12';
 // Photos of real things for the menu, each taken once. build(id): the thing itself. o: { w, h, raw: it already stands up straight, tilt: [x, y, z], keep: somebody else needs its parts }
 export function photos(renderer, build, o = {}) {
-  const pics = {}, w = o.w || 240, h = o.h || 240; return id => {
+  const pics = {}, w = o.w || 240, h = o.h || 240, take = id => {
     if (pics[id]) return pics[id]; const R = renderer, rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, w / h, 0.05, 9), g = build(id), up = new THREE.Group(), was = [R.getRenderTarget(), R.xr.enabled, R.getClearAlpha(), R.shadowMap.autoUpdate], px = new Uint8Array(w * h * 4), box = new THREE.Box3();
     if (!o.raw) g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); // things you hold point along -z
     up.add(g); up.rotation.set(...(o.tilt || [-0.12, -0.45, -0.2]), 'ZYX'); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1, 2, 3); sc.add(up, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.7), sun); up.updateMatrixWorld(true); box.setFromObject(up).getCenter(cam.position);
     const c = cam.position.clone(), tall = Math.max(box.max.y - box.min.y, (box.max.x - box.min.x) * h / w); cam.position.z = c.z + tall * 0.54 / Math.tan(Math.PI / 18); cam.lookAt(c); R.xr.enabled = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.setClearAlpha(0); R.clear(); R.render(sc, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, px); R.setRenderTarget(was[0]); R.xr.enabled = was[1]; R.setClearAlpha(was[2]); R.shadowMap.autoUpdate = was[3]; rt.dispose();
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), im = x.createImageData(w, h), srgb = v => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const a = ((h - 1 - y) * w + q) * 4, b = (y * w + q) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = srgb(px[a + k] / 255); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0);
-    if (!o.keep) g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); return pics[id] = cv;
-  };
+    if (!o.keep) g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); for (const k of ['map', 'matcap', 'normalMap']) m.material[k]?.dispose(); m.material.dispose(); } }); return pics[id] = cv;
+  }; take.has = id => !!pics[id]; return take;
 }
 // Fit a picture inside a box, in the middle of it.
 export const fit = (g, pic, x, y, w, h) => { const k = Math.min(w / pic.width, h / pic.height), W = pic.width * k, H = pic.height * k; g.drawImage(pic, x + (w - W) / 2, y + (h - H) / 2, W, H); };
