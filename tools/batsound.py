@@ -1,26 +1,25 @@
-# Makes the cricket bat's strikes in cricket/sounds/hits.ogg fuller: the real net recordings (kind 'net'), with their crack brought up, their body held on for longer and a little of a real wooden bat's snap on top.
-# python3 tools/batsound.py   Safe to run again: it always starts from the untouched recordings.
-import json, subprocess
+# Cuts the cricket bat's strikes out of two real recordings (Creative Commons 0, see cricket/sounds/CREDITS.md) and puts them in cricket/sounds/hits.ogg. Nothing is added to them: they are only trimmed and evened out in loudness.
+# python3 tools/batsound.py <net session: freesound 141249> <ball on an English willow bat: freesound 594342>   Any format ffmpeg reads. Safe to run again.
+#   bat: full shots, off the middle, from a net session.   knock: a match ball meeting a willow bat gently, recorded close.
+import json, subprocess, sys
 import numpy as np
-from scipy.signal import butter, sosfilt, resample
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
+from scipy.signal import butter, sosfiltfilt
 D, SR = 'cricket/sounds/', 44100
-raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', D + 'hits.ogg', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], check=True, capture_output=True).stdout
-x, T = np.frombuffer(raw, np.float32).astype(float), json.load(open(D + 'hits.json'))
-if 'net' in T: x = x[:int((T['bat'][0][0] - 0.08) * SR)]
-else: T['net'] = T['bat']
-get = lambda t: x[int(t[0] * SR):int((t[0] + t[1]) * SR)].copy()
-band = lambda y, a, b: sosfilt(butter(2, [a, b], 'bp', fs=SR, output='sos'), y)
-def start(y): k = np.nonzero(np.abs(y) > np.abs(y).max() * 0.2)[0][0]; return y[max(0, k - 60):]
-def env(y, ms): n = int(ms * SR / 1000); return np.sqrt(np.convolve(y ** 2, np.ones(n) / n, 'same')) + 1e-4
-def make(net, snap, k):
-    n = int(0.24 * SR); a, b = start(net), start(snap); a, b = a / np.abs(a).max(), b / np.abs(b).max(); y = np.zeros(n); y[:min(n, len(a))] += a[:n]; s = np.zeros(n); s[:min(n, len(b))] += b[:n]
-    y = band(y, 150, 7000) + 1.5 * band(y, 900, 3200) + 0.5 * band(s, 700, 5000) # the crack
-    t = np.arange(n) / SR; hold = np.exp(-t / 0.024); e = env(y, 4); y = y * np.minimum(3.5, (hold / (e / e.max())) ** 0.55) # hold the body on, where the recording drops away too soon
-    for f, d, v in ((465 * k, 0.045, 0.2), (1010 * k, 0.026, 0.2), (1720 * k, 0.015, 0.13)): y += v * np.abs(y).max() * np.sin(2 * np.pi * f * t) * np.exp(-t / d) * np.minimum(1, t / 0.0012) # the blade's own ring
-    y = np.tanh(2.1 * y / np.abs(y).max()); y *= np.where(t < 0.09, 1, np.exp(-(t - 0.09) / 0.03)); m = int(0.02 * SR); y[-m:] *= np.linspace(1, 0, m); y[:40] *= np.linspace(0, 1, 40); return y / np.abs(y).max() * 0.96
-nets, snaps = [get(t) for t in T['net']], [get(t) for t in T['crack'] if t not in T['net']]
-parts, at, T['bat'] = [x], len(x), []
-for i in range(5):
-    gap = np.zeros(int(0.08 * SR)); y = make(nets[i % 4], snaps[i % len(snaps)], [1, 0.97, 1.03, 0.985, 1.015][i]); parts += [gap, y]; at += len(gap); T['bat'].append([round(at / SR, 4), round(len(y) / SR, 4)]); at += len(y)
-subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '6', D + 'hits.ogg'], check=True, input=np.concatenate(parts).astype(np.float32).tobytes())
+def read(f): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], check=True, capture_output=True).stdout, np.float32).astype(float)
+CUTS = {'bat': (sys.argv[1], [(4.76, .30), (13.20, .145), (24.92, .30), (31.09, .29)]), 'knock': (sys.argv[2], [(9.27, .22), (12.27, .22), (3.36, .22), (8.43, .22), (10.47, .22), (5.03, .22)])}
+def level(y, want): # one loudness. The very tip of a peak is eased down over a millisecond instead of being cut off
+    for _ in range(4):
+        y = y * want / np.sqrt((y[:int(0.06 * SR)] ** 2).mean()); g = minimum_filter1d(np.minimum(1, 0.94 / (np.abs(y) + 1e-9)), 88); y = y * uniform_filter1d(g, 44)
+    return y
+T = json.load(open(D + 'hits.json')); x = read(D + 'hits.ogg'); T.pop('net', None); T.pop('knock', None); T.pop('bat', None)
+x = x[:int((max(a + b for v in T.values() for a, b in v) + 0.05) * SR)]; parts, at = [x], len(x)
+for kind, (f, cuts) in CUTS.items():
+    src = sosfiltfilt(butter(2, 70, 'hp', fs=SR, output='sos'), read(f)); T[kind] = []
+    for t, d in cuts:
+        w = src[int((t - 0.03) * SR):int((t + 0.05) * SR)]; k = int((t - 0.03) * SR) + np.nonzero(np.abs(w) > np.abs(w).max() * 0.12)[0][0] - 60 # just before the ball lands
+        y = src[k:k + int(d * SR)].copy(); y[:40] *= np.linspace(0, 1, 40); m = int(0.09 * SR); y[-m:] *= np.linspace(1, 0, m) ** 2
+        y = level(y, 0.21 if kind == 'bat' else 0.13)
+        gap = np.zeros(int(0.08 * SR)); parts += [gap, y]; at += len(gap); T[kind].append([round(at / SR, 4), round(len(y) / SR, 4)]); at += len(y); print(kind, t, 'peak %.2f' % np.abs(y).max(), 'loud %.3f' % np.sqrt((y[:int(0.06 * SR)] ** 2).mean()))
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '7', D + 'hits.ogg'], check=True, input=np.concatenate(parts).astype(np.float32).tobytes())
 json.dump(T, open(D + 'hits.json', 'w'))

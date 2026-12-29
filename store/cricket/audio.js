@@ -1,6 +1,6 @@
 // Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
-let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, bus, under, ducked = 1;
+let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, clean, bus, under, ducked = 1;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -31,7 +31,7 @@ export function startAudio() {
   const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.connect(ctx.destination);
   master = ctx.createGain(); master.gain.value = 0.9; master.connect(squash); bus = master;
   // The bat has its own way out, so the crowd never squashes it, and the crowd dips for a moment under each strike.
-  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; const loud = ctx.createGain(); loud.gain.value = 1.5; lid.connect(loud).connect(ctx.destination); middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); stands = ctx.createGain(); under = ctx.createGain(); stands.connect(under).connect(master);
+  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; const loud = ctx.createGain(); loud.gain.value = 1.5; const top = ctx.createWaveShaper(), bend = new Float32Array(2001); for (let i = 0; i < 2001; i++) { const x = (i - 1000) / 500, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); } top.curve = bend; const half = ctx.createGain(); half.gain.value = 0.5; lid.connect(loud).connect(half).connect(top).connect(ctx.destination); /* rounded off at the top, never cut */ middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); clean = ctx.createGain(); clean.connect(ctx.destination); /* clean: a real recording, straight out as it is */ stands = ctx.createGain(); under = ctx.createGain(); stands.connect(under).connect(master);
   const sr = ctx.sampleRate; noise = ctx.createBuffer(1, sr * 4, sr);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // The ring of the stands: a couple of slaps off the far side, then a soft tail.
@@ -73,12 +73,18 @@ export const sfx = {
   bat(q, speed, edge = false, kind = {}) {
     if (!ctx) return; const w = kind.silly || kind.baseball ? kind.weight || 1 : Math.pow(kind.weight || 1, 0.25), V = Math.min(1, 0.42 + speed / 30), b = 410 / Math.sqrt(w), real = rec.hits && table.bat, crack = kind.baseball && table.crack ? 'crack' : 'bat', ours = real && crack === 'bat' ? 0.3 : 1, t = ctx.currentTime, sweet = q > 0.55; let v = V * (kind.hush || 1);
     stands.gain.cancelScheduledValues(t); stands.gain.setTargetAtTime(0.3 * small, t, 0.01); stands.gain.setTargetAtTime(small, t + 0.22, 0.25); bus = middle;
-    if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
+    if (real && crack === 'bat') { // a real bat: only the recording, with nothing put on top
+      const s = clamp01((speed - 3) / 25), hard = 0.2 + 0.8 * Math.pow(s, 1.2), h = kind.hush || (kind.silly ? 0.62 : 1), r = 1 / Math.sqrt(w); bus = clean;
+      if (edge) play('knock', h * (0.34 + 0.2 * s), 1.6 * r, 0.03); // a nick: a small, high tick
+      else if (sweet && speed > 10) play('bat', h * hard * (0.82 + 0.18 * clamp01((q - 0.55) / 0.4)), r, 0.05 + 0.12 * s * s);
+      else if (sweet) play('knock', h * (0.4 + 0.5 * clamp01(speed / 10)), r, 0.03); // a block or a push
+      else { const c = clamp01(q / 0.55); play('bat', h * (0.3 + 0.45 * s), (0.8 + 0.1 * c) * r, 0.04, 1500 + 1500 * c); } // off the toe or up high: a dull thud
+      bus = middle;
+    } else if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
     else if (sweet) {
       const big = Math.max(0, (q - 0.55) / 0.45) * v; if (real) play(crack, v * (crack === 'bat' ? 1.9 : 1.5), 1.02 / Math.sqrt(w), 0.4 + big * 0.5); burst(3600, 0.6, 0.012, v * ours * (real ? 0.55 : 1.3), 'highpass', 0, 0.9); burst(1650, 1, 0.034, v * ours * (real ? 0.4 : 0.9), 'bandpass', 0, 0.8); // a real hit on a real bat, with only a little weight put under it
       wood(b, kind.w < 0.95 ? 0.07 : 0.11, v * ours * (real ? 0.42 : 0.75), 0.7); tone(172 / Math.sqrt(w), 58, 0.15, v * (ours < 1 ? 0.4 : 0.75) * Math.min(1.3, w), 'sine', 0, 0.25); if (big > 0.7) burst(1200, 0.7, 0.05, 0.3 * big, 'bandpass', 0.17, 0.9); // off the far stand
-    } else if (real && crack === 'bat') { const c = clamp01(q / 0.55); play('bat', v * (1.15 + 0.5 * c), (0.84 + 0.12 * c) / Math.sqrt(w), 0.25, 2600 + 3400 * c); tone(150, 62, 0.1, v * 0.4); } // off the toe or up high: still a proper knock, only lower and duller
-    else { if (real) play('tap', v * 1.35, 0.7 / Math.sqrt(w), 0.2, 2300); burst(850, 0.9, 0.045, v * 0.7); wood(b * 0.6, 0.06, v * 0.5, 0.2); tone(118, 54, 0.12, v * 0.65); }
+    } else { if (real) play('tap', v * 1.35, 0.7 / Math.sqrt(w), 0.2, 2300); burst(850, 0.9, 0.045, v * 0.7); wood(b * 0.6, 0.06, v * 0.5, 0.2); tone(118, 54, 0.12, v * 0.65); }
     v = V; if (kind.hush) silly(kind, q, v); if (kind.glass) sfx.clink(q); if (kind.bong) { if (!kind.glass) tone(330, 170, 0.09, v * 0.6, 'triangle', 0, 0.2); if (!kind.glass) burst(1900, 1.2, 0.03, v * 0.5); for (let i = 0; i < 9; i++) { const f = 150 + Math.random() * 170; tone(f, f * 1.9, 0.05 + Math.random() * 0.03, v * (0.34 - i * 0.022), 'sine', 0.07 + i * 0.05 + Math.random() * 0.02, 0.1); } } if (kind.bag) { for (let i = 0; i < 16; i++) burst(3200 + Math.random() * 5200, 1.6, 0.012 + Math.random() * 0.02, v * 0.3 * Math.random(), 'bandpass', Math.random() * 0.2); burst(300, 0.6, 0.11, v * 0.7, 'lowpass'); } // glass rings, a plastic bottle bonks and its water bubbles, a bag crinkles
     bus = master;
   },
