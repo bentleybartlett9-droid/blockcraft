@@ -2,7 +2,9 @@
 // the page where you change what you play with, and the page where you change hands. The last two work in the middle of a game as well.
 import * as THREE from 'three';
 
-const RED = '#7d2430', AMBER = '#8a5a12';
+import { DIM } from './style.js';
+
+const AMBER = '#4d3c17';
 // Photos of real things for the menu, each taken once. build(id): the thing itself. o: { w, h, raw: it already stands up straight, tilt: [x, y, z], keep: somebody else needs its parts }
 export function photos(renderer, build, o = {}) {
   const pics = {}, w = o.w || 240, h = o.h || 240, take = id => {
@@ -26,14 +28,14 @@ export const cap = s => s[0].toUpperCase() + s.slice(1);
 // o: { gear: { one: 'racket', page: 'racket', list: { id: { name, about, bars } }, cur(), set(id), pic(id): a photo, note, bars: names of the bars },
 //      hands(): [{ ask, cur, opts: [[value, name, side]], set(v) }], tilt: true if you can change how it sits in your hand, holding(): which hand, in words }
 export function menus(K, o) {
-  const PG = K.pages, S = K.S, L = K.look, A = o.gear, M = {}, DIM = '#d5dcea', ink = b => b.on ? L.dark : b.main ? L.mainInk : '#fff';
+  const PG = K.pages, S = K.S, L = K.look, A = o.gear, M = {}, ink = b => b.on ? '#10151f' : b.main ? L.mainInk : b.red ? '#ffb3bb' : '#fff';
   // A button with a picture down its left side. draw(g, x, y, w, h, ink)
   const card = M.card = (ui, label, sub, x, y, w, h, fn, b = {}) => {
     ui.btn(label, x, y, w, h, fn, { ...b, blank: true }); const c = ink(b), p = b.draw ? Math.min(h * 0.95, w * 0.36) : 0; if (p) b.draw(ui.g, x + 10, y + 8, p - 8, h - 16, c); const X = x + (p ? p + 14 : 24), W = w - (X - x) - 14, size = b.size || Math.min(42, h * 0.36);
     ui.text(label, X, y + h / 2 - (sub ? size * 0.42 : -2), size, c, W, 800); if (sub) ui.text(sub, X, y + h / 2 + size * 0.62, Math.max(24, size * 0.63), b.on || b.main ? c : DIM, W, 600);
   };
   const photo = id => (g, x, y, w, h) => fit(g, A.pic(id), x, y, w, h), gripped = () => (g, x, y, w, h, c) => controller(g, o.hands()[o.hands().length - 1].cur, x + w / 2, y + h / 2, h * 0.92, c, c === '#fff' ? '#0007' : '#fff'), cog = (g, x, y, w, h, c) => { const r = Math.min(w, h) * 0.3; g.save(); g.translate(x + w / 2, y + h / 2); g.fillStyle = c; for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-r * 0.22, -r * 1.35, r * 0.44, r * 0.6); } g.beginPath(); g.arc(0, 0, r, 0, 7); g.closePath(); g.moveTo(r * 0.42, 0); g.arc(0, 0, r * 0.42, 0, Math.PI * 2, true); g.fill('evenodd'); g.restore(); };
-  const head = M.head = (ui, s, y) => ui.text(s, 44, y, 30, L.main, 1300, 800), line = (ui, list, y, h, gap = 16) => { const w = (1352 - gap * (list.length - 1)) / list.length; list.forEach(([label, sub, fn, b], i) => card(ui, label, sub, 44 + i * (w + gap), y, w, h, fn, b)); };
+  const head = M.head = (ui, s, y) => ui.text(s, 44, y, 28, DIM, 1300, 700), line = (ui, list, y, h, gap = 16) => { const w = (1352 - gap * (list.length - 1)) / list.length; list.forEach(([label, sub, fn, b], i) => card(ui, label, sub, 44 + i * (w + gap), y, w, h, fn, b)); };
   const setup = (more = []) => [[cap(A.one), A.list[A.cur()].name, () => K.go(A.page), { draw: photo(A.cur()) }], ['Hands', o.holding(), () => K.go('hands'), { draw: gripped() }], ...more, ['Settings', 'Help and sound', () => K.go('settings'), { draw: cog }]];
   // The first page. p: { title, sub, resume: [label, sub, fn], play, more: [[label, sub, fn, look]], place: [label, sub, fn] }
   M.home = (ui, p) => {
@@ -45,10 +47,10 @@ export function menus(K, o) {
   };
   // In the middle of a game. p: { title, sub, stand: [fn, what it does], extra: [[label, sub, fn]], again, leave: [label, fn, sub] }
   M.pause = (ui, p) => {
-    ui.text(p.title, 44, 70, 62, L.ink, K.net?.live ? 760 : 1300, 900, 'left', '"Arial Black", "Helvetica Neue", Arial, sans-serif'); if (p.sub) ui.text(p.sub, 44, 146, 38); ui.btn('Carry on', 44, 190, 1352, 120, K.toggle, { main: true, size: 54 });
+    ui.text(p.title, 44, 70, 62, '#f5f7fb', K.net?.live ? 760 : 1300, 800); if (p.sub) ui.text(p.sub, 44, 146, 38); ui.btn('Carry on', 44, 190, 1352, 120, K.toggle, { main: true, size: 54 });
     head(ui, 'Change while you play', 350); line(ui, setup().map((q, i) => i > 1 ? q : [i ? 'Change hands' : `Change ${A.one}`, ...q.slice(1)]), 374, 170);
     head(ui, 'This game', 588); line(ui, [['Put me back', p.stand[1], () => { p.stand[0](); K.toggle(); }], ['How to play', '', () => K.go('how')], ...(p.extra || [])], 612, 112);
-    const [l, f, s] = p.leave, w = p.again ? 668 : 1352; if (p.again) card(ui, 'Start again', 'From the beginning', 44, 776, 668, 112, p.again); card(ui, l, s, 1396 - w, 776, w, 112, f, { color: RED });
+    const [l, f, s] = p.leave, w = p.again ? 668 : 1352; if (p.again) card(ui, 'Start again', 'From the beginning', 44, 776, 668, 112, p.again); card(ui, l, s, 1396 - w, 776, w, 112, f, { red: true });
   };
   const foot = (ui, note) => { K.back(ui); ui.btn(K.paused ? 'Carry on playing' : 'Done', 358, 812, 1038, 92, K.paused ? K.toggle : () => K.go('home'), { main: true, size: 44 }); if (note) ui.text(note, 44, 146, 30, DIM, 1352); };
   // What you play with.
