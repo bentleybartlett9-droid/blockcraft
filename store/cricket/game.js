@@ -602,13 +602,13 @@ function keep() { if (game && !net && kept(game)) putBy(game, !game.over && matc
 // The Bag time button: straight out to the nets with a lend of the bag bat, and on he comes. Your own bat comes back afterwards.
 let lent = false, showing = 0; const giveBack = () => { showing++; if (lent) { lent = false; bat.userData.set(S.bat); } };
 function showOff(who = 'bag') {
-  if (who === 'louis') { launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; const mine = ++showing, go = () => { if (mine !== showing || !game) return; if (!louisTime.man) { after(0.5, go); return; } popup.visible = false; romp = LOUIS; letOn(); after(8, () => { if (mine === showing && game) { state = 'guard'; toGuard(); } }); }; show('Here he comes', '', '#ffc93c', 1e9); louisTime.ready(); after(1.2, go); return; }
+  if (who === 'louis') { launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; const mine = ++showing, go = () => { if (mine !== showing || !game) return; if (!louisTime.man) { after(0.5, go); return; } romp = LOUIS; letOn(); state = 'guard'; toGuard(); if (state === 'guard') show('Here he comes', 'Pull the trigger any time to bat on', '#ffc93c', 5); }; show('Here he comes', '', '#ffc93c', 1e9); louisTime.ready(); after(1.2, go); return; }
   launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground); timers = []; state = 'done'; intro = null; lent = !STORE; if (lent) bat.userData.set('saturday'); const mine = showing, here = () => mine === showing && game; show('Here he comes', STORE ? 'He has lost his kit bag' : 'Hold the bat out flat in front of you', '#ffc93c', 1e9); bagTime.ready();
-  const on = () => { if (!here()) return; if (!bagTime.man) { after(0.5, on); return; } popup.visible = false; romp = 200; letOn(); after(13, () => { if (!here()) return; giveBack(); state = 'guard'; toGuard(); }); }; after(1.6, on);
+  const on = () => { if (!here()) return; if (!bagTime.man) { after(0.5, on); return; } romp = 200; letOn(); state = 'guard'; toGuard(); if (state === 'guard') show('Here he comes', `${STORE ? '' : 'Hold the bat out flat. '}Pull the trigger any time to bat on`, '#ffc93c', 5); }; after(1.6, on);
 }
-// Rico time: play waits while the dogs tear across the middle, then carries on with them out round the edge of the ground.
-const LOUIS = 1; let inRow = 0, rowOf = null, hadLouis = null; // boundaries in a row, whose innings it is, and the innings he has already been on in
-function letOn() { if (!romp) return; if (romp === LOUIS) { romp = 0; if (!louisTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell(['louis.time'], { rank: 3 }); tell(['x.louis'], { rank: 1, gap: 0.6, after: true }); return; } louisTime.stop(); if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; after(bagTime.line ? 10 : 7.2, () => tell(['x.bag'], { rank: 1, after: true })); return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${n.length}`], { rank: 3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
+// Rico time, bag time and Louis time never hold the game up. The next ball comes as usual: they keep out of its way while it is live and come in close again between balls.
+const LOUIS = 1; let bagWord = 0, inRow = 0, rowOf = null, hadLouis = null; // boundaries in a row, whose innings it is, and the innings he has already been on in
+function letOn() { if (!romp) return; if (romp === LOUIS) { romp = 0; if (!louisTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell(['louis.time'], { rank: 3, after: true, gap: 0.3 }); tell(['x.louis'], { rank: 1, gap: 0.6, after: true }); return; } louisTime.stop(); if (romp === 200) { romp = 0; if (!bagTime.go({ x: S.sx || 0, z: S.sz || 0 }, yard().r || 60)) return; dogs.stop(); popup.visible = false; sfx.cheer(1, 5); world.excite.value = 1; bagWord = bagTime.line ? 10 : 7.2; return; } const n = RUNS[romp], what = dogs.go(n); romp = 0; if (!what) return; popup.visible = false; sfx.cheer(0.9, 5); world.excite.value = 1; tell([`dog.${n.length}`], { rank: 3, after: true, gap: 0.3 }); tell(['x.dog'], { rank: 1, gap: 0.5, after: true }); }
 // Rain or bad light: overs are lost and the target changes. The covers go on and come off again. The trigger skips it.
 function stopPlay(why) {
   const lost = game.rain(); if (!lost) return false; const wet = why === 'rain', small = !!yard().r, side = -off() || 1, me = holdUp = {}, still = fn => () => { if (holdUp === me) fn(); }; state = 'done'; drawScore(); world.excite.value = 0.05; romp = 0;
@@ -619,15 +619,16 @@ function stopPlay(why) {
   after(wet ? 6.4 : 5.6, still(() => { covers.off(); heavy(false); if (wet && !small) tell(['covers.off'], { rank: 2 }); after(wet && !small ? 2.6 : 0.4, still(playAgain)); })); return true;
 }
 function playAgain() { if (!holdUp) return; holdUp = null; heavy(false); if (covers.on) covers.off(); popup.visible = false; timers = []; if (match.done) endInnings(); else { keep(); nextBall(); } }
+const near2 = p => fielders.filter(f => !f.hidden && f.role === 'field' && f !== carry).sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z)).slice(0, 2); // the two who could catch him
 function skipWait() { if (!holdUp) return false; covers.stop(); playAgain(); return true; }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
   if (declareNext && !match.done) game.declare(); declareNext = false;
   if (!match.done && match.who === 'you' && !milestone.said) { // fifties and hundreds
-    const m = milestone; m.said = true; if (m.at) { fireworks(); sfx.cheer(1, 3); world.excite.value = 1; show(`${m.at} up!`, `${m.n}, from ${m.b} balls`, '#ffc93c', 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(m.at === 50 ? 3.4 : 4, afterBall); return; }
+    const m = milestone; m.said = true; if (m.at) { fireworks(); sfx.cheer(1, 3); world.excite.value = 1; if (!match.done) letOn(); show(`${m.at} up!`, `${m.n}, from ${m.b} balls`, '#ffc93c', 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(m.at === 50 ? 3.4 : 4, afterBall); return; }
   }
-  if (romp) { const two = romp === 200; letOn(); const long = !two ? 7.5 : bagTime.line ? 12 : 9.5; after(long, afterBall); return; }
+  if (romp) { letOn(); if (match.done) { after(6, afterBall); return; } } // the next ball is bowled as usual while they are out there
   if (match.done || (match.atBreak && game.foeDeclares())) { endInnings(); return; }
   if (match.atBreak && S.weather !== 'sun' && Math.random() < (S.weather === 'rain' ? 0.3 : game.f.day ? 0.1 : 0) && stopPlay(S.weather === 'rain' ? 'rain' : 'light')) return;
   const j = simNext ? 1 : game.jump(); simNext = false; if (j) simulateOver(j); else { keep(); nextBall(); }
@@ -1540,7 +1541,7 @@ function simulate(dt) {
   else if (delivery && (state === 'ball' || state === 'done') && !carry) { if (state === 'done') P.stepDelivery(delivery, dt); ball.position.copy(delivery.p); }
 
   world.excite.value = THREE.MathUtils.damp(world.excite.value, 0.05, 0.45, dt); if (world.excite.value < 0.12 && world.call.value) { world.call.value = 0; drawScore(); }
-  squad.update(dt, time, ball.visible ? ball.position : null); { const busy = ['runup', 'ball', 'play', 'field'].includes(state); dogs.step(dt, time, busy); bagTime.step(dt, time, busy); if (louisTime.on) louisTime.step(dt, time, busy, state === 'done' ? fielders.filter(f => !f.hidden && f.role === 'field').slice(0, 2) : []); covers.step(dt, time); }
+  squad.update(dt, time, ball.visible ? ball.position : null); { const busy = ['runup', 'ball', 'play', 'field'].includes(state); dogs.step(dt, time, busy); bagTime.step(dt, time, busy); if (bagWord && bagTime.t > bagWord) { bagWord = 0; if (bagTime.on) tell(['x.bag'], { rank: 1, after: true }); } if (lent && bagTime.on) lent = 2; if (lent === 2 && !busy && (!bagTime.on || !bagTime.line || bagTime.line.gone)) giveBack(); if (louisTime.on) louisTime.step(dt, time, busy, state === 'done' && !newBat ? near2(louisTime.at) : []); covers.step(dt, time); }
   if (state === 'runup') ball.position.copy(bowler.hand()); else if (carry) ball.position.lerp(carry.hand(), Math.min(1, dt * 25));
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
