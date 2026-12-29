@@ -78,7 +78,13 @@ function join(c) { // more sides come into a season that is already going, with 
   for (let i = 0; i < c.match; i++) for (let j = 0; j + 1 < add.length; j += 2) { const q = Math.random() < 0.5 ? 0 : 1; add[j].p++; add[j + 1].p++; add[j + q].w++; add[j + q].pts += 2; } c.foes.push(...add);
 }
 // After a season, clubs ring you only if you played well enough: one of them for WANT runs an innings, and two for STARRING. An innings you never got to bat in does not count. In the state league, WANT gets you picked for the country. They come from the league above, or from your new one if your club has just gone up.
-export const WANT = [30, 38, 45], STARRING = [40, 50], runsOf = c => c.made?.length ? Math.round(c.made.reduce((a, b) => a + b, 0) / c.made.length * 10) / 10 : 0, meanOf = c => c.marks?.length ? Math.round(c.marks.reduce((a, b) => a + b, 0) / c.marks.length * 10) / 10 : 0;
+export const WANT = [30, 45, 100], STARRING = [40, 65], runsOf = c => c.made?.length ? Math.round(c.made.reduce((a, b) => a + b, 0) / c.made.length * 10) / 10 : 0, meanOf = c => c.marks?.length ? Math.round(c.marks.reduce((a, b) => a + b, 0) / c.marks.length * 10) / 10 : 0;
+// Average less than this over a season and you are let go: down a league, or to another club if you are in the village already. It takes three innings before anyone judges you.
+export const ENOUGH = [10, 15, 20, 25], shaky = c => (c.made?.length || 0) >= 3 && runsOf(c) < ENOUGH[c.tier];
+function letGo(c, out) {
+  const was = c.tier, old = clubOf(c), runs = runsOf(c); if (was) c.tier--; if (was < 3) c.club = pick(LEAGUES[c.tier].filter(n => n !== c.club)); c.pos = LAST_POS; c.form = 45;
+  c.word = was === 3 ? `Dropped by ${HOME}. You averaged ${runs} runs. Back to ${c.club}.` : `${old} dropped you. You averaged ${runs} runs. ${c.club} took you in.`; out.push(c.word); c.news = { head: 'DROPPED!', sub: was === 3 ? `${HOME} pick somebody else. It is back to ${c.club} for our batter.` : `${old} let their batter go. ${c.club} are giving them another chance.` };
+}
 function ring(c, runs, was, rose) {
   const at = rose ? c.tier : c.tier + 1; if (runs < WANT[was] || at > 2) return 0; const l = LEAGUES[at].filter(n => n !== c.club), p = Object.keys(PERKS), a = pick(l), x = pick(p);
   c.bids = [[a, x, at]]; if (runs >= STARRING[was]) c.bids.push([pick(l.filter(n => n !== a)), pick(p.filter(k => k !== x)), at]); return c.bids.length;
@@ -159,13 +165,13 @@ function press(c, f, m, won, mark, off) { // the paper the next morning
   if (mark >= 6.5) return { head: pick(['SOLID WORK', 'GOOD HANDS']), sub: `${n} against ${foe}. The coach nearly smiled.` }; if (won) return { head: 'WE WILL TAKE IT', sub: `${foe} beaten. ${n} from our batter.` }; return { head: pick(['ROUGH DAY', 'BACK TO THE NETS']), sub: `${n}, and a loss to ${foe}. The dog looked disappointed.` };
 }
 function endSeason(c, out, champ) {
-  const mean = meanOf(c), runs = runsOf(c), was = c.tier; c.bestSeason = Math.max(c.bestSeason, mean); let rose = false;
+  const mean = meanOf(c), runs = runsOf(c), was = c.tier, cut = shaky(c); c.bestSeason = Math.max(c.bestSeason, mean); let rose = false;
   if (champ) { c.cups[c.tier]++; c.titles++; } else if (!out.some(l => /final/.test(l))) out.push(`You finish the season ${nth(place(c))}.`);
-  if ((champ || c.final || (c.tier === 2 && runs >= WANT[2])) && c.tier < 3) { rose = true; c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(c.tier === 3 ? `You are picked to play for ${HOME}!` : `${clubOf(c)} go up to the ${TIERS[c.tier].toLowerCase()}!`); }
-  else if (c.form < 15 && c.tier > 0) { c.tier--; c.form = 45; out.push(was === 3 ? `You lose your place in the national team, and go back to ${clubOf(c)}.` : `${clubOf(c)} go down to the ${TIERS[c.tier].toLowerCase()}.`); }
+  if (cut) letGo(c, out);
+  else if ((champ || c.final || (c.tier === 2 && runs >= WANT[2])) && c.tier < 3) { rose = true; c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(c.tier === 3 ? `You are picked to play for ${HOME}!` : `${clubOf(c)} go up to the ${TIERS[c.tier].toLowerCase()}!`); }
   else if (c.tier === 3) out.push(champ ? 'World champions! Now go and defend it.' : 'You keep your place in the national team.');
-  c.top = Math.max(c.top, c.tier); c.season++; c.match = 0; c.dropped = false; c.deal = null; c.final = ''; const n = was < 3 && c.tier < 3 && c.tier >= was ? ring(c, runs, was, rose) : 0; draw(c);
-  c.word = n ? '' : c.tier === 3 ? '' : was > 1 ? `You averaged ${runs} runs. You need ${WANT[2]} to play for ${HOME}.` : `No offers. You averaged ${runs} runs. Clubs want ${WANT[was]}.`; if (c.tier < 3) out.push(n ? `You averaged ${runs} runs. ${n > 1 ? 'Two clubs want' : 'A club wants'} to sign you!` : c.word); return c.tier - was;
+  c.top = Math.max(c.top, c.tier); c.season++; c.match = 0; c.dropped = false; c.deal = null; c.final = ''; const n = !cut && was < 3 && c.tier < 3 && c.tier >= was ? ring(c, runs, was, rose) : 0; draw(c);
+  if (!cut) c.word = n ? '' : c.tier === 3 ? '' : was > 1 ? `You averaged ${runs} runs. You need ${WANT[2]} to play for ${HOME}.` : `No offers. You averaged ${runs} runs. Clubs want ${WANT[was]}.`; if (!cut && c.tier < 3) out.push(n ? `You averaged ${runs} runs. ${n > 1 ? 'Two clubs want' : 'A club wants'} to sign you!` : c.word); return c.tier - was;
 }
 function turnPage(c, out, won) { // on to the next match, the final, or a new season
   let move = 0; if (c.match >= ROUNDS) move = endSeason(c, out, won); else { c.match++; if (c.match >= ROUNDS) { const at = place(c); if (at <= 2) { c.final = table(c).find((q, i) => i < 2 && !q.me).n; c.dropped = false; out.push(`You finish ${nth(at)} and play ${c.final} in the ${FINALS[c.tier].toLowerCase()}!`); } else move = endSeason(c, out, false); } }
@@ -188,7 +194,7 @@ export function careerResult(c, game) { // returns lines to add to the result sc
   c.log = [`${res > 0 ? 'Beat' : res < 0 ? 'Lost to' : 'Drew with'} ${game.foe}, ${f.final ? FINALS[c.tier] : game.f.name}: ${m.inns.length ? m.inns.map(i => `${i.r}${i.out ? '' : '*'}`).join(' and ') : 'did not bat'}`, ...c.log].slice(0, 6);
   const at = c.pos; if (c.form >= 60) c.pos = Math.max(1, c.pos - 1); else if (c.form < 32) c.pos = Math.min(LAST_POS, c.pos + 1); // a run of matches moves you up or down the order
   if (c.pos !== at) out.push(c.pos < at ? c.pos === 1 ? 'You move up to open the batting.' : `You move up the order: ${ordinal(c.pos).toLowerCase()} next.` : `You drop down the order: ${ordinal(c.pos).toLowerCase()} next.`);
-  if (f.final && won && !res) out.push('A draw, so the trophy goes to the side that came top. That is you!'); if (!f.final) round(c, res); const had = Object.keys(STRENGTHS).filter(k => c.before?.includes(k)); if (c.tier > 0 && c.form < 20 && c.match < ROUNDS - 1) { c.dropped = true; out.push('You are dropped for the next match.'); }
+  if (f.final && won && !res) out.push('A draw, so the trophy goes to the side that came top. That is you!'); if (!f.final) round(c, res); const had = Object.keys(STRENGTHS).filter(k => c.before?.includes(k)); if ((c.tier > 0 || c.season > 1) && c.form < 30 && c.match < ROUNDS - 1) { c.dropped = true; out.push('You are out of form, and dropped for the next match.'); }
   const move = turnPage(c, out, won), first = honours(c), now = Object.keys(STRENGTHS).filter(k => has(c, k)); firsts = now.filter(k => !had.includes(k)); c.before = now; if (firsts.length && c.use.length < slots(c)) c.use = [...c.use, firsts[0]];
   const total = pay.reduce((a, q) => a + q[1], 0); c.last = { score, mark, star, won, res, foe: game.foe, goals, pay, total, form: [was, c.form], out, trophies: first, strengths: firsts.map(k => STRENGTHS[k].name), vince: off.b ? { ...off } : null, move, final: f.final, news: c.news };
   return [`You: ${score}. Rated ${mark} out of 10.`, ...goals.map(g => `${g.ok ? '\u2713' : '\u2717'} Goal: ${g.t}`), `${s(total, 'coin')} earned. Form: ${formWord(c.form).toLowerCase()}.`, ...out];
