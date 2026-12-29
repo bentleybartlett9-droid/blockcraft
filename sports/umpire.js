@@ -1,4 +1,4 @@
-// The umpires and callers in tennis, baseball, table tennis and darts: recorded lines (see tools/commentary.py), found by what the game shows.
+// The umpires and callers in tennis, baseball, table tennis, darts and lawn bowls: recorded lines (see tools/commentary.py), found by what the game shows.
 // Anything without a recording falls back to the browser's own voice, where it has one.
 import { booth, speak as browser } from '../cricket/audio.js';
 let index = null, bytes = null, live = 0, stop = null;
