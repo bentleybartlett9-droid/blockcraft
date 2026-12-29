@@ -2,7 +2,7 @@
 // Rules only: no graphics in here. The pages are in careerpage.js.
 import { LEVELS } from './physics.js';
 import { MODES, goalText, goalDone, myMatch } from './formats.js';
-import { CLUBS, LEAGUES, NATIONS } from './teams.js';
+import { CLUBS, HOMES, LEAGUES, NATIONS } from './teams.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], cap = (v, a, b) => Math.min(b, Math.max(a, v)), s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const TIERS = ['Village league', 'City league', 'State league', 'National team'], FINALS = ['Village final', 'City final', 'State final', 'World final'], ROUNDS = 5;
 const SEASON = [['t10', 't10', 't20', 't10', 't20'], ['t20', 't10', 't20', 'odi', 't20'], ['t20', 'odi', 't20', 'test', 't20'], ['odi', 't20', 'test', 'odi', 'test']];
@@ -77,7 +77,8 @@ function round(c, res) { // yours, and the other two matches of the round
   for (const [a, b] of [[1, 4], [2, 3]]) { const A = c.foes[(i + a) % 5], B = c.foes[(i + b) % 5], r = Math.random() < 1 / (1 + Math.exp(B.k - A.k)) ? 1 : -1; say(A, r); say(B, -r); }
 }
 export function fixture(c, level) {
-  const L = Object.keys(LEVELS), end = c.match >= ROUNDS; return { mode: end ? 't20' : SEASON[c.tier][c.match], ground: VENUES[c.tier][c.match], foe: end ? c.final : c.foes[c.match].n, final: end, title: end ? FINALS[c.tier] : `Match ${c.match + 1} of ${ROUNDS}`, level: L[Math.min(level === 'insane' ? 4 : 3, L.indexOf(level) + [0, 0, 1, 2][c.tier])],
+  const L = Object.keys(LEVELS), end = c.match >= ROUNDS, foe = end ? c.final : c.foes[c.match].n; return { mode: end ? 't20' : SEASON[c.tier][c.match], ground: c.tier === 3 && c.match % 2 === 0 && HOMES[foe] || VENUES[c.tier][c.match], foe, // on tour for every second match with the national team
+    final: end, title: end ? FINALS[c.tier] : `Match ${c.match + 1} of ${ROUNDS}`, level: L[Math.min(level === 'insane' ? 4 : 3, L.indexOf(level) + [0, 0, 1, 2][c.tier])],
     types: EASY[c.tier], star: vinceIn(c) ? { n: VINCE, st: VSTYLE[c.tier] } : null };
 }
 export function newCareer() {

@@ -42,6 +42,7 @@ const word = (c, k = 1) => '#' + [16, 8, 0].map(s => Math.min(255, Math.round((c
 const light = c => (0.3 * (c >> 16 & 255) + 0.59 * (c >> 8 & 255) + 0.11 * (c & 255)) / 255;
 const apart = (a, b) => Math.hypot((a >> 16 & 255) - (b >> 16 & 255), (a >> 8 & 255) - (b >> 8 & 255), (a & 255) - (b & 255));
 const make = (all, land) => Object.fromEntries(Object.entries(all).map(([n, [[shirt, pants, trim, cap], line, bowl, eleven]]) => [n, { n, land, line, bowl: bowl.split(','), eleven, look: { shirt, pants, trim, cap, sponsor: land ? n.toUpperCase() : n.split(' ').at(-1).toUpperCase() } }]));
+export const HOMES = { Australia: 'mcg', England: 'lords', India: 'eden', 'New Zealand': 'alps', 'South Africa': 'table', 'West Indies': 'palm', Pakistan: 'lahore', 'Sri Lanka': 'fort', Bangladesh: 'delta', Afghanistan: 'kite', Ireland: 'emerald', Zimbabwe: 'baobab' }; // where each country plays
 export const INFO = { ...make(CLUB, false), ...make(COUNTRY, true) }, CLUBS = Object.keys(CLUB), NATIONS = Object.keys(COUNTRY), LEAGUES = [CLUBS.slice(0, 7), CLUBS.slice(7, 14), CLUBS.slice(14)];
 
 // Careers used to start against real towns. A season already under way keeps them, in a club's colours.

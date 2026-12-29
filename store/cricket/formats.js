@@ -371,7 +371,7 @@ export function seeded(seed, fn) { // run fn with chance that always falls the s
   const old = Math.random; let a = Math.imul(seed + 1, 2654435761) >>> 0; Math.random = () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try { return fn(); } finally { Math.random = old; }
 }
-const PLACES = ['mcg', 'yard', 'scg', 'orroroo', 'perth', 'village', 'lords', 'gabba', 'brokenhill', 'eden', 'adelaide', 'hobart', 'arena'];
+const PLACES = ['mcg', 'yard', 'scg', 'orroroo', 'perth', 'village', 'lords', 'gabba', 'brokenhill', 'eden', 'adelaide', 'hobart', 'arena', 'alps', 'table', 'palm', 'lahore', 'fort', 'delta', 'kite', 'emerald', 'baobab'];
 export const dailyPlan = day => seeded(day * 97, () => ({ ground: PLACES[(day * 5) % PLACES.length], light: Math.random() < 0.6, types: mixAttack() }));
 export function dailyGame(day) { const p = dailyPlan(day); return new Game('daily', 'pro', 'all', 'bat', { dayNo: day, types: p.types, ground: p.ground, f: { ...MODES.daily, day: p.light } }); }
 // Showdown: one over each. Both players get the same ground and the same six balls.

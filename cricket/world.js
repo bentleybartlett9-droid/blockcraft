@@ -142,7 +142,7 @@ export function buildWorld(scene, renderer) {
     sun.color.set(day ? 0xfff0d2 : 0xf3f6ff); sun.intensity = (day ? 3.7 : 2.9) * (dull < 1 ? 0.45 : 1); hemi.intensity = day ? 1.45 : 1.3; hemi.color.set(day ? 0xd6e8ff : 0xcfdcff); if (day) sun.position.copy(SUN).add(sun.target.position); else sun.position.set(12, 30, 6);
   };
   // Wear 0..1: the surface dries, darkens and breaks up.
-  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], hobart: [0.86, 0.95, 0.78], perth: [0.97, 1, 0.9], eden: [0.98, 0.9, 0.78], lords: [0.92, 0.98, 0.8], yard: [0.86, 0.86, 0.62], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74] }; let worn = 0; // grey, dry and brown, or a green tinge
+  const SOIL = { mcg: [0.97, 0.97, 0.95], scg: [0.96, 0.9, 0.8], adelaide: [1, 0.95, 0.85], gabba: [0.93, 0.98, 0.86], arena: [1, 0.96, 0.88], village: [0.84, 0.92, 0.66], hobart: [0.86, 0.95, 0.78], perth: [0.97, 1, 0.9], eden: [0.98, 0.9, 0.78], lords: [0.92, 0.98, 0.8], yard: [0.86, 0.86, 0.62], orroroo: [1, 0.93, 0.8], brokenhill: [1, 0.88, 0.74], alps: [0.84, 0.95, 0.74], table: [0.98, 0.97, 0.9], palm: [1, 0.98, 0.9], lahore: [0.98, 0.92, 0.8], fort: [0.96, 0.84, 0.68], delta: [0.86, 0.8, 0.66], kite: [1, 0.92, 0.76], emerald: [0.82, 0.95, 0.68], baobab: [1, 0.86, 0.68] }; let worn = 0; // grey, dry and brown, or a green tinge
   W.setWear = w => { worn = w; const k = SOIL[W.ground] || SOIL.arena; pitch.material.color.setRGB(k[0] * (1 - w * 0.12), k[1] * (1 - w * 0.2), k[2] * (1 - w * 0.3)); };
   return W;
 }

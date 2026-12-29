@@ -6,6 +6,7 @@ import { FIELD } from './physics.js';
 import { COUNTRY } from './country.js';
 import { treeTextures, foliage, roofTexture, cityTexture, boardTexture, wallTexture, boxTexture, concourseTexture, crowdFlags, crowdSigns } from './scenery.js';
 import { buildHill } from './hill.js';
+import { GROUNDS_ABROAD, buildView } from './abroad.js';
 
 const RAD = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const low = (rows = 14, r0 = 71.6, y0 = 2.35, dy = 0.54) => ({ r0, y0, rows, dy });
@@ -52,6 +53,7 @@ export const GROUNDS = {
   yard: { name: 'The Backyard', city: 'Home', r: 32, soft: 0.74, men: [0, 2, 3, 5, 6], crowd: 0.5, shade: 0, mow: [0.35, 0.35], dry: 0.12, clear: 0.12, seats: [0x5b4a3c], lights: [], screens: [], rig: 'yard', tv: [[161, 34.8, 3.5, 7.2, 4.05], [349, 34.8, 3.5, 7.2, 4.05]], fence: 'yard', stands: [] },
   orroroo: { name: 'Orroroo Oval', city: 'Orroroo, South Australia', crowd: 0.55, shade: 0, mow: [0.12, 0], dry: 0.18, clear: 0.12, seats: [0x5b4a3c], wide: 100, lights: [[359.9, 20, 100.1], [55.8, 20, 72.5], [108.8, 20, 93.2]], pole: 0x3a4240, screens: [], rig: 'trailer', tv: [[124, 108.5, 8.9, 18, 10.1], [348, 109.5, 8.9, 18, 10.1]], fence: 'rail', stands: [], board: 262, out: 80.9, club: 'ORROROO CRICKET CLUB' },
   brokenhill: { name: 'Memorial Oval', city: 'Broken Hill, New South Wales', crowd: 0.55, shade: 0, mow: [0.15, 0], dry: 0.12, wide: 128, clear: 0.17, seats: [0x6d7f8c], lights: [[200, 24, 84.8], [232, 24, 85.0], [150, 24, 129.4], [108, 24, 133.1], [270, 24, 120.2], [312, 24, 137.0], [63, 24, 91.7], [350, 24, 111.8]], pole: 0xb9bdbd, screens: [], rig: 'trailer', tv: [[190, 97.7, 9.3, 19, 10.7], [11, 96.9, 9.3, 19, 10.7]], fence: 'rail', stands: [], board: 247, out: 98.8, club: 'MEMORIAL OVAL' },
+  ...GROUNDS_ABROAD,
 };
 
 export function buildGround(id, { tex, people, ads, screenTex, time, excite, call, turf, renderer, tv }) {
@@ -187,6 +189,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
     const ring = (r0, y0, r1, y1, a0, a1, c, k = 1) => { const g = new THREE.RingGeometry(r0, r1, 40, 1, (a0 - 90) * RAD, (a1 - a0) * RAD).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = Math.hypot(p.getX(i), p.getZ(i)); p.setY(i, y0 + (y1 - y0) * (q - r0) / (r1 - r0)); } add(g, c, k); }; ring(122, 0.4, 268, 5, 60, 226, 0x5b8099, 1.15);
     const ridge = (R, a0, a1, f, c, k) => { const p = [], n = 70, P = (i, y) => { const a = (a0 + (a1 - a0) * i / n) * RAD; return [Math.sin(a) * R, y, Math.cos(a) * R]; }; for (let i = 0; i < n; i++) { const y = f(i / n), z = f((i + 1) / n); p.push(...P(i, 0), ...P(i, y), ...P(i + 1, z), ...P(i, 0), ...P(i + 1, z), ...P(i + 1, 0)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); add(g, c, k, (x, y) => 0.8 + y * 0.004); }, wob = (t, s) => Math.sin(t * 31 + s) * 0.5 + Math.sin(t * 67 + s * 2) * 0.3 + Math.sin(t * 143 + s) * 0.2;
     ridge(300, 52, 214, t => 14 + 74 * Math.exp(-(((t - 0.42) / 0.2) ** 4)) * (1 + 0.03 * wob(t, 1)) + 16 * Math.exp(-(((t - 0.75) / 0.16) ** 2)) + 3 * wob(t, 2), 0x5f7587, 1.05); ridge(285, 48, 232, t => 12 + 5 * wob(t * 1.4, 4) + 9 * Math.exp(-(((t - 0.2) / 0.12) ** 2)), 0x4a6152, 1); for (let i = 0; i < 120; i++) { const a = rnd(70, 206); add(at(box(rnd(2.5, 6), rnd(2, 6), 2, 0, 5.5, 0), a, rnd(268, 280)), pick([0xe9e4d8, 0xcfc6b4, 0xb9694c, 0xd8dbdb]), 0.95); } }
+  buildView(id, { add, at, box, strip, arcRow, flag, group, keep, time });
   if (G.media !== undefined) { // the media centre: a smooth white pod on two legs, all glass along the front
     const a = G.media, R = 90, put = (g, c, k, s, mid) => add(at(g, a, R), c, k), pod = (rx, ry, rz, n) => { const g = new THREE.SphereGeometry(1, 40, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.pow(Math.abs(x) ** n + Math.abs(y) ** n + Math.abs(z) ** n, -1 / n); p.setXYZ(i, x * f * rx, y * f * ry, z * f * rz); } return g; };
     put(pod(20, 4.9, 6.6, 3).translate(0, 20.5, 0), 0xf4f6f6, 1.12); put(pod(18.9, 3.1, 6.6, 4).translate(0, 20.6, 0.42), 0x24303a, 0.9); for (let i = -6; i <= 6; i++) { const m = box(0.13, 5.6, 0.2, i * 2.75, 20.6, 7.02 - Math.abs(i) ** 3 * 0.0042); put(m, 0xdfe4e6); } put(box(35, 0.12, 0.2, 0, 20.4, 6.95), 0xdfe4e6); for (const x of [-11, 11]) { put(new THREE.CylinderGeometry(2.1, 2.5, 16, 18).translate(x, 8, -1.5), 0xe6e8e6); } put(box(46, 1.1, 3, 0, 11, -1), 0xe9eae6); }
