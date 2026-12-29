@@ -15,7 +15,7 @@ const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
 const box = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
 
 export function buildWorld(scene, renderer) {
-  const W = { time: { value: 0 }, excite: { value: 0.05 }, call: { value: 0 } };
+  const W = { time: { value: 0 }, excite: { value: 0.05 }, call: { value: 0 }, wave: { value: -99 }, hit: { value: new THREE.Vector2(0, 0) } };
   // Both skies are drawn once, with layered noise clouds, into textures.
   const skies = [0, 1, 2].map(day => {
     const seed = { value: 0 }, fair = { value: 0 }, rt = new THREE.WebGLRenderTarget(2048, 1024, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), sc = new THREE.Scene();
@@ -137,7 +137,7 @@ export function buildWorld(scene, renderer) {
   const sights = [-1, 1].map(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(15, 8.5, 0.4), screenMat); m.position.set(0, 4.25, s * 69.2); stadium.add(m); return m; });
   W.screen = tex(1024, 512, () => {});
   let ground_ = null, theme = [false, false, 1];
-  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, call: W.call, turf: { blades, macro }, renderer, tv: W.tv }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; ground.scale.setScalar((GROUNDS[id].wide || 110) / 110); sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; FIELD.r = GROUNDS[id].r || 65; { const yard = !!GROUNDS[id].r; rope.visible = circle.visible = !yard; usedU.value = yard ? 0 : 1; sights.forEach(m => { m.visible = !yard; }); } W.setTheme(...theme); W.setWear(worn); };
+  W.setGround = id => { if (W.ground === id) return; W.ground = id; ground_?.dispose(); paintAds(GROUNDS[id].brand || ['#0d2a6b', '#b3202c', '#ffffff'], GROUNDS[id].club); sights.forEach(m => { m.scale.set(GROUNDS[id].club ? 0.8 : 1, GROUNDS[id].club ? 0.66 : 1, 1); m.position.y = GROUNDS[id].club ? 3.3 : 4.25; }); skies.forEach(s => s.paint(Object.keys(GROUNDS).indexOf(id) * 7.3 + 1.7, GROUNDS[id].clear)); ground_ = buildGround(id, { tex, people, ads, screenTex: W.screen, time: W.time, excite: W.excite, call: W.call, wave: W.wave, hit: W.hit, turf: { blades, macro }, renderer, tv: W.tv }); scene.add(ground_.group); shadeU.value = ground_.shadow; mowU.value.set(...ground_.mow); dryU.value = ground_.dry; ground.scale.setScalar((GROUNDS[id].wide || 110) / 110); sizeU.value = ground_.size; ad.visible = !GROUNDS[id].fence; FIELD.r = GROUNDS[id].r || 65; { const yard = !!GROUNDS[id].r; rope.visible = circle.visible = !yard; usedU.value = yard ? 0 : 1; sights.forEach(m => { m.visible = !yard; }); } W.setTheme(...theme); W.setWear(worn); };
 
   W.stumps = [0, -PITCH].map(z => buildStumps(scene, z));
   // Day: sun and, for the red ball, a white sightscreen. Night: floodlights.

@@ -56,7 +56,7 @@ export const GROUNDS = {
   ...GROUNDS_ABROAD,
 };
 
-export function buildGround(id, { tex, people, ads, screenTex, time, excite, call, turf, renderer, tv }) {
+export function buildGround(id, { tex, people, ads, screenTex, time, excite, call, wave, hit, turf, renderer, tv }) {
   const G = GROUNDS[id], group = new THREE.Group(); group.position.z = FIELD.cz; const own = [];
   const keep = x => (own.push(x), x), col = new THREE.Color(), pos = [], cols = [], idx = [];
   const add = (geo, color, k = 1, shade, mid) => { // merge a geometry as vertex colours, with simple light from above and the sun side
@@ -225,14 +225,14 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
   const roofM = Object.entries(sheets).map(([style, q]) => { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setIndex(q.i); const m = keep(new THREE.MeshBasicMaterial({ map: keep(roofTexture(style)), vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return m; });
   let eaves = null; if (lit.length) { eaves = new THREE.Mesh(keep(mergeGeometries(lit)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6dc, toneMapped: false }))); group.add(eaves); }
 
-  const WAVE = 'float wave(float a){float t=mod(uT,130.)-60.;return t>0.&&t<17.?smoothstep(.30,.1,abs(mod(a-t*.42+3.1416,6.2832)-3.1416)):0.;}';
-  const crowdMat = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: people }, uT: time, uE: excite, uSun, light: { value: 0.8 }, full: { value: G.crowd }, conf: { value: G.confetti ? 1 : 0 }, bank: { value: G.fence ? 1 : 0 }, night: { value: 0 } },
+  const WAVE = 'uniform float uW;uniform vec2 uHit;float ring(float a,float t){return t>0.&&t<17.?smoothstep(.30,.1,abs(mod(a-t*.42+3.1416,6.2832)-3.1416)):0.;}float wave(float a){return max(ring(a,mod(uT,130.)-60.),ring(a,uT-uW));}float local(float a){return uHit.y*smoothstep(.30,.05,abs(mod(a-uHit.x+3.1416,6.2832)-3.1416));}'; // uW: when somebody last started one. uHit: where a six came down
+  const crowdMat = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, alphaToCoverage: true, uniforms: { map: { value: people }, uT: time, uE: excite, uW: wave, uHit: hit, uSun, light: { value: 0.8 }, full: { value: G.crowd }, conf: { value: G.confetti ? 1 : 0 }, bank: { value: G.fence ? 1 : 0 }, night: { value: 0 } },
     vertexShader: `attribute vec3 seat;attribute vec3 tint;attribute float sunk;varying float vSun;varying vec2 u;varying vec3 s;varying vec3 c0;uniform float uT,uE;${WAVE}
-      void main(){u=uv;vSun=sunk;s=seat;c0=tint;vec3 p=position;if(uv.y>.9){float e=max(smoothstep(.1,.3,uE),wave(seat.y))*.34;u.y+=e;p.y+=e*(seat.x>999.?2.:1.5);}gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+      void main(){u=uv;vSun=sunk;s=seat;c0=tint;vec3 p=position;if(uv.y>.9){float e=max(smoothstep(.1,.3,max(uE,local(seat.y))),wave(seat.y))*.34;u.y+=e;p.y+=e*(seat.x>999.?2.:1.5);}gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
     fragmentShader: `uniform sampler2D map;uniform float uT,uE,light,full,conf,bank,night;varying vec2 u;varying vec3 s;varying vec3 c0;varying float vSun;uniform float uSun;${WAVE}
       const int FAN[18]=int[18](0,3,5,6,8,10,11,14,16,17,19,21,24,25,26,27,30,30);const int WILD[10]=int[10](51,59,16,24,51,59,5,26,27,30);
       #define DONE(x) gl_FragColor=vec4(x,al);
-      void main(){float c=floor(u.x*32.);float h=fract(sin(c*12.9898+floor(s.x+.5)*78.233)*43758.5453);float h2=fract(h*57.31);
+      void main(){float E=max(uE,local(s.y)),c=floor(u.x*32.);float h=fract(sin(c*12.9898+floor(s.x+.5)*78.233)*43758.5453);float h2=fract(h*57.31);
       bool grass=s.x>999.;if(s.x<15.5&&abs(sin(s.y))<.108)discard;float dk=s.z*light,al=1.;vec3 o;
       bool grassy=bank>.5&&abs(s.y-3.1766)<.77;
       if(fract(s.y*4.4563+.5)<.05&&!grassy&&!grass){if(u.y>.30)discard;o=mix(vec3(.42,.43,.44),vec3(.72,.62,.2),step(.25,u.y))*dk;}
@@ -244,10 +244,10 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
         // supporters sit together: some bays are nearly all blue and gold, some red, the rest a mixture
         float bay=fract(sin(floor(s.y*4.4563+.5)*41.37+floor(s.x/9.)*17.71)*9176.31);if(grass)bay=.5;float side=fract(h3*91.3),mine=bay<.30?.80:bay>.86?.06:.24,theirs=bay>.86?.74:bay<.30?.02:.10;float fan=side<mine?1.:side<mine+theirs?2.:0.;
         // out of their seats when something happens, and once in a while a wave goes round the ground
-        float wv=wave(s.y),go=max(smoothstep(h6-.04,h6+.05,uE*1.25-.12),wv),beat=fract(uT*(.35+.5*h)+h4),wild=max(step(.5,go)*step(.16,beat),step(.5,wv));
-        float hop=abs(sin(uT*(5.+3.*h)+h*6.283))*(uE*.17*go+wv*.05)+(grass?.27*(1.-onfeet):.23)*go;
+        float wv=wave(s.y),go=max(smoothstep(h6-.04,h6+.05,E*1.25-.12),wv),beat=fract(uT*(.35+.5*h)+h4),wild=max(step(.5,go)*step(.16,beat),step(.5,wv));
+        float hop=abs(sin(uT*(5.+3.*h)+h*6.283))*(E*.17*go+wv*.05)+(grass?.27*(1.-onfeet):.23)*go;
         // everybody has a resting pose they shift out of now and then, claps when it warms up, and goes wild as themselves
-        float who=grass?floor(c0.x+.5):fan>.5?float(FAN[int(h2*18.)]):floor(h2*32.),four=mod(who,4.),hi=step(15.5,who),clap=step(h4*.5+.10,uE)*floor(uT*(5.+2.*h)),top=grass?floor(c0.y+.5):step(.5,fract(h5*7.3+(floor(uT*(.04+.08*h)+h4*9.)+clap)*.618));
+        float who=grass?floor(c0.x+.5):fan>.5?float(FAN[int(h2*18.)]):floor(h2*32.),four=mod(who,4.),hi=step(15.5,who),clap=step(h4*.5+.10,E)*floor(uT*(5.+2.*h)),top=grass?floor(c0.y+.5):step(.5,fract(h5*7.3+(floor(uT*(.04+.08*h)+h4*9.)+clap)*.618));
         if(wild>.5&&onfeet<.5){if(fan>.5){int k=WILD[int(h2*9.99)];top=k>31?1.:0.;who=float(k)-32.*top;}
           else{if(four>.5&&four<2.5&&(h5<.55||hi>.5&&four<1.5))who+=four<1.5?-1.:1.;four=mod(who,4.);if(four<.5||four>1.5)who=mod(who,16.)+16.;top=step(2.5,four);}}
         else if(!grass){if(hi>.5){if(four>2.5)who-=16.;else if(four<.5||four>1.5)top=1.;}else if(four>.5&&four<1.5&&h6>.08)top=1.;}
@@ -258,7 +258,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
         if(fan>1.5)w=h4<.75?vec3(.72,.012,.022):h4<.9?vec3(.82,.80,.78):vec3(.05,.05,.06);else if(fan>.5)w=h4<.52?vec3(.95,.53,.015):h4<.93?vec3(.02,.11,.62):vec3(.84,.83,.80);
         float m=max(0.,min(p.r,p.b)-p.g);p=p-vec3(m,0.,m)+w*m*1.6;
         if(lap>.5)p*=(.50+5.2*ly)*(1.-.55*smoothstep(.05,.0,abs(abs(fract(u.x*32.)-.5)*.32-ly+.012)));p=p*p*.56+p*.56;o=p*dk*(.76+.34*h3)*(grass?.62+.42*smoothstep(.0,.42,u.y-base):.12+.95*smoothstep(.22,.62,u.y-hop*.6));
-        o+=night*vec3(5.,5.2,5.6)*step(.9994-uE*.003,fract(h*917.3+floor(uT*8.+h2*8.)*.61803))*smoothstep(.16,.02,length(vec2(fx-.5,(u.y-.66)*1.6)));}
+        o+=night*vec3(5.,5.2,5.6)*step(.9994-E*.003,fract(h*917.3+floor(uT*8.+h2*8.)*.61803))*smoothstep(.16,.02,length(vec2(fx-.5,(u.y-.66)*1.6)));}
       o*=${LIGHT.replace('.40,.46,.56', '.55,.60,.68')};DONE(o)
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
