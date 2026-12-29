@@ -8,4 +8,8 @@ for (const w of [-14, -7, 7, 14]) { const a = releaseFrom(log(6, w), 'spin'), b 
 assert(releaseFrom(log(1, 0), 'pace') === null); assert(releaseFrom([], 'pace') === null);
 const F = [[25, 30], [60, 27], [-62, 28], [-22, 30]].map(([a, r]) => ({ x: Math.sin(a / 57.3) * r, z: -Math.cos(a / 57.3) * r }));
 for (const lv of Object.keys(P.LEVELS)) for (let i = 0; i < 3000; i++) { const d = { kind: i % 2 ? 'spin' : 'pace', speed: 17 + Math.random() * 24, length: 0.9 + Math.random() * 12, turn: Math.random() * 4 - 2, swing: Math.random() * 8 - 4, arrive: { x: Math.random() * 3 - 1.5, y: Math.random() * 2.5, t: 0.6 } }, s = faceBall(d, lv, Math.random() * 6, F); assert(['block', 'drive', 'pull', 'leave'].includes(s.clip)); if (s.contact) assert(Object.values(s.v).every(Number.isFinite) && Math.hypot(s.v.x, s.v.y, s.v.z) < 48); }
+import { TRICKS, tasteOf, suits, landed, trickAfter } from './bowling.js';
+{ const names = Array.from({ length: 200 }, (_, i) => 'Bat ' + i), n = {}; for (const x of names) { const t = tasteOf(x); assert(t.hates !== t.loves); assert.deepEqual(t, tasteOf(x)); n[t.hates] = (n[t.hates] || 0) + 1; } assert(Object.keys(n).length === 7); // everybody the same each time, and all kinds of them
+  for (const k of ['pace', 'spin']) { let id = 'wrist'; const seen = new Set(); for (let i = 0; i < 9; i++) { id = trickAfter(k, id, true); seen.add(id); } assert(seen.size === Object.keys(TRICKS[k]).length + 1); }
+  assert(suits({ length: 9, swing: 0, turn: 0, line: 0 }, { hates: 'short', loves: 'yorker' }) === -1); assert(landed({ length: 6.05, line: 0, want: { length: 6, line: 0.05 } }) === 'right on the spot'); assert(landed({ length: 9, line: 0, want: { length: 6, line: 0 } }) === 'way too short'); }
 console.log('ALL OK');
