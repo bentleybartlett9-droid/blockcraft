@@ -1,4 +1,4 @@
-// Your player at the cricket: ten faces with their names, and the one you picked standing there with a bat. The same person as in the other sports.
+// Your player at the cricket: eleven faces with their names, and the one you picked standing there with a bat. The same person as in the other sports.
 import * as THREE from 'three';
 import { Squad } from './players.js';
 import { Body } from './replay.js';
@@ -25,9 +25,9 @@ export function buildYou(o) {
     page(d, { MW, MH, foot }) {
       const { g, text, btn } = d, who = myLook().who; text('Choose your player', 44, 162, 52, '#fff', 860, 900);
       WHO.forEach((k, i) => {
-        const x = 44 + (i % 5) * 178, y = 204 + (i / 5 | 0) * 212, on = k === who; btn(x, y, 168, 200, '', on, () => Y.pick(k)); d.buttons().at(-1).label = nameOf(k); if (on) { g.strokeStyle = '#ffc93c'; g.lineWidth = 9; g.stroke(); }
-        head(g, k, x + 11, y + 9, 146); text(nameOf(k), x + 84, y + 178, 30, on ? '#0b1638' : '#fff', 150, 900, 'center');
-        if (on) tick(g, x + 146, y + 24);
+        const x = 44 + (i % 6) * 148, y = 204 + (i / 6 | 0) * 212, on = k === who; btn(x, y, 138, 200, '', on, () => Y.pick(k)); d.buttons().at(-1).label = nameOf(k); if (on) { g.strokeStyle = '#ffc93c'; g.lineWidth = 9; g.stroke(); }
+        head(g, k, x + 7, y + 16, 124); text(nameOf(k), x + 69, y + 174, 29, on ? '#0b1638' : '#fff', 130, 900, 'center');
+        if (on) tick(g, x + 116, y + 26);
       });
       const [X, Y0, W, H] = [952, 136, 444, 664], q = g.createRadialGradient(X + W / 2, Y0 + H * 0.45, 20, X + W / 2, Y0 + H / 2, H * 0.62), u = 2.3 / MW; q.addColorStop(0, '#ffffff38'); q.addColorStop(1, '#00000055'); g.fillStyle = q; g.beginPath(); g.roundRect(X, Y0, W, H, 18); g.fill();
       fig.glass.position.set((X + W / 2 - MW / 2) * u, (MH / 2 - Y0 - 50 - (H - 50) / 2) * u, 0.002); fig.glass.scale.set(W * u, (H - 50) * u, 1); fig.cam.aspect = W / (H - 50); fig.glass.visible = true; text(`You are ${nameOf(who)}`, X + W / 2, Y0 + 38, 40, '#ffc93c', W - 30, 900, 'center'); stand(who); if (busy) text('Getting them ready', X + W / 2, Y0 + H - 36, 28, '#fff', W - 20, 600, 'center');

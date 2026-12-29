@@ -19,7 +19,7 @@ export const extra = async image => {
 
 // ---------- the shape of him ----------
 // Every lock is a ribbon that grows out of the scalp, lies over the ones under it, waves as it goes and flicks out at the end.
-const LOCKS = 8, C = new THREE.Vector3(0, 1.7, 0.006), OVAL = new THREE.Vector3(0.077, 0.105, 0.103), UP = new THREE.Vector3(0, 1, 0), CROWN = new THREE.Vector3(-0.012, 1.8, -0.03);
+export const LOCKS = 8; const C = new THREE.Vector3(0, 1.7, 0.006), OVAL = new THREE.Vector3(0.077, 0.105, 0.103), UP = new THREE.Vector3(0, 1, 0), CROWN = new THREE.Vector3(-0.012, 1.8, -0.03);
 const ROOT = [0.014, 0.010, 0.008], BROWN = [0.027, 0.019, 0.014], SAND = [0.050, 0.034, 0.024], PALE = [0.80, 0.61, 0.38], mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 function mop(head, isHair) {
   const P = head.geometry.attributes.position, U = head.geometry.attributes.uv, ix = head.geometry.index, R = dice(11), N = () => R() + R() - 1, V = () => new THREE.Vector3(), a = V(), b = V(), c = V(), tri = []; let sum = 0;
@@ -45,7 +45,7 @@ function mop(head, isHair) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); return g;
 }
 // Strands stay crisp close up and do not thin away in the distance; lit from both sides the same.
-function hairCloth(map) { const m = new THREE.MeshPhongMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.05, alphaToCoverage: true, specular: 0xffffff, shininess: 1 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.34)/max(fwidth(diffuseColor.a),.18)+.5,0.,1.);if(diffuseColor.a<.12)discard;').replace('#include <normal_fragment_begin>', `float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;
+export function hairCloth(map) { const m = new THREE.MeshPhongMaterial({ map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.05, alphaToCoverage: true, specular: 0xffffff, shininess: 1 }); m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.34)/max(fwidth(diffuseColor.a),.18)+.5,0.,1.);if(diffuseColor.a<.12)discard;').replace('#include <normal_fragment_begin>', `float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;
     vec3 hx=dFdx(-vViewPosition),hy=dFdy(-vViewPosition);float ux=dFdx(vMapUv.x),uy=dFdy(vMapUv.x);vec3 strand=normalize((hx*uy-hy*ux)*(ux*dFdy(vMapUv.y)-uy*dFdx(vMapUv.y)<0.?1.:-1.)+1e-9);`)
     .replace('#include <lights_phong_pars_fragment>', `#include <lights_phong_pars_fragment>
     vec3 strandDir;float strandLit;

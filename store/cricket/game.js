@@ -46,7 +46,7 @@ const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
 
 // ---------- settings ----------
-const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, careers: [], name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, book: null, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {}, team: '', foe: '' }), S = {};
+const fresh = () => ({ pick: { by: 'fast', kmh: 0, ball: 'mix', length: 'any', line: 'any' }, mode: 't20', pace: 'all', level: 'club', bowling: 'mix', hand: 'right', lean: 0, bests: {}, saved: null, saves: [], ground: 'mcg', bat: 'classic', role: 'both', field: 'balanced', own: null, round: false, weather: 'sun', voice: true, ball: 'pace', career: null, savedCareer: null, careers: [], name: '', two: false, twoRef: null, ctrl: null, sx: 0, sz: 0, rumble: 2, track: true, replay: 1, overs: 2, together: false, campaign: { open: 1, stars: {} }, daily: null, real: null, goal: { runs: 60, overs: 5, wickets: 5 }, goldOvers: 10, gold: false, tour: null, savedTour: null, tset: null, pid: '', talk: false, hear: 1, card: null, tops: {}, team: '', foe: '' }), S = {};
 // Pass the bat: the second player has their own hand, controller, grip and bat. While they are in, the first player's are put to one side.
 const SETUP = ['hand', 'ctrl', 'two', 'twoRef', 'lean', 'bat', 'real'], setup = () => Object.fromEntries(SETUP.map(k => [k, S[k]]));
 let sd = null; // a Showdown across the four sports: see ../sports/showdown.js
@@ -598,7 +598,7 @@ function boards() {
 }
 // What the other side has worked out about whoever is batting. With several people on one headset, each has their own page.
 let books = {}; const NOT_LEARNT = /nets|pick|targets|zones|round|sixes|daily|slips|high/;
-function mind() { if (!game || !match || net || bowling() || catching() || game.dayNo !== undefined || NOT_LEARNT.test(game.mode)) return null; if (game.f.duel || game.f.trio) return books[match.who + (game.seat ?? '')] ??= learn.book(null); return S.book = learn.book(S.book); }
+function mind() { if (!game || !match || net || bowling() || catching() || game.dayNo !== undefined || NOT_LEARNT.test(game.mode)) return null; if (game.f.duel || game.f.trio) return books[match.who + (game.seat ?? '')] ??= learn.book(null); return game.book = learn.book(game.book); }
 let setMen = null, setTold = '', setFor = null, setStyle = 'balanced'; // the field you bat against only changes at the end of an over, and not for each type of bowler
 function setField(kind) {
   const m = match, rate = m && m.balls > 5 ? m.runs / m.balls : 0, tests = game?.f.test || /survival|rearguard|spinweb/.test(game?.mode);
@@ -626,7 +626,7 @@ function newMatch() {
   launch(new Game(S.mode, S.level, S.pace, S.role, o), S.ground);
 }
 const JUST_US = /tour|versus|team|career|boss|show|sixes/;
-function launch(g, ground, sure) { result = null; if (!sure && kept(g) && slot(g) === 'saves' && S.saves.length >= MAX_SAVES) { if (game) home(); full = () => launch(g, ground, true); sureSave = ''; page = 'saves'; toMenu(); return; } giveBack(); g.him = !g.career && !g.f.duel && !g.f.trio && !g.names && !JUST_US.test(g.mode) && S.clones ? nameOf(myLook().who) : null; tracker.fresh(); game = g; g.ground = ground; books = {}; setTold = ''; if (!g.solo) S.book = learn.newMatch(S.book); wipeBat(); toCrease(); bat.userData.set(batNow()); if (kept(g)) putBy(g, null); toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
+function launch(g, ground, sure) { result = null; if (!sure && kept(g) && slot(g) === 'saves' && S.saves.length >= MAX_SAVES) { if (game) home(); full = () => launch(g, ground, true); sureSave = ''; page = 'saves'; toMenu(); return; } giveBack(); g.him = !g.career && !g.f.duel && !g.f.trio && !g.names && !JUST_US.test(g.mode) && S.clones ? nameOf(myLook().who) : null; tracker.fresh(); game = g; g.ground = ground; books = {}; setTold = ''; wipeBat(); toCrease(); bat.userData.set(batNow()); if (kept(g)) putBy(g, null); toGround(ground); last = { speed: '', name: '' }; caption = ''; begin(game.start()); }
 const playStage = i => { rung = i; const g = stage(i, S.level); launch(g, g.ground); };
 sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: id => { switchUser(id); page = 'showdown'; }, save, hand: h => { if (h) { Object.assign(S, h.hand ? h : { hand: h, ctrl: null, twoRef: null }); batFresh = false; save(); } return { hand: S.hand, ctrl: S.ctrl, twoRef: S.twoRef }; }, play: (lv, seed) => { const g = showGame(seed, lv); launch(g, g.ground); }, draw: () => { if (menuOpen() && !paused) drawMenu(); }, open: () => { page = 'showdown'; if (menuOpen()) drawMenu(); }, home: () => { page = 'play'; } });
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
@@ -732,7 +732,7 @@ function newBall() {
   if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
   fielders.forEach(f => { f.back = null; }); if (catching()) { catchReady(); return; } bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trail.cut(); swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
-  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : null; if (!D) { const q = mind(), make = () => P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', facing().st); D = q ? learn.choose(q, lvl(), off(), make) : make(); } lightParts();
+  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : null; if (!D) { const q = mind(), make = any => P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', any ? null : facing().st); D = q ? learn.choose(q, lvl(), off(), make) : make(); } lightParts();
   if (match.balls === 0 || match.atBreak || (lvl() === 'insane' && Math.random() < 0.3)) roundNow = !/sixes|pick/.test(game.mode) && Math.random() < 0.3; D.round = roundNow;
   bowler.mirror(D.left); umpire.home.x = -Math.sign(action(D).x) * 0.9; // the umpire keeps out of the way of the run-up
   if (game.mode === 'express') D.speed *= 1.45 + match.balls * 0.02; if (game.mode === 'spinweb') { D.turn *= 2.4; D.speed *= 1.14; } if (game.mode === 'rearguard') D.speed *= 1.06 + match.balls * 0.003;

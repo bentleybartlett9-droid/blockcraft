@@ -7,7 +7,7 @@ import { starOf } from './stars.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
 import { rimmed } from './look.js';
 
-const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat'], REGULARS = KINDS.slice(0, -4), PICKED = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire'], HIS = { test: k => !!starOf(k) };
+const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat', 'hartley', 'hartleybat'], REGULARS = KINDS.slice(0, -6), PICKED = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire'], HIS = { test: k => !!starOf(k) };
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
 const FACE = { fielder1: 'fielder1', fielder2: 'fielder2', bowler: 'fielder2' }, CUT = { fielder2: 'fielder2', bowler: 'fielder2', fielder4: 'fielder2', fielder6: 'fielder2' };
 for (const k of PICKED) { KINDS.push(k + 'bat'); FACE[k + 'bat'] = FACE[k] || k; if (CUT[k]) CUT[k + 'bat'] = CUT[k]; } // you, dressed to bat
@@ -64,7 +64,7 @@ export async function loadPeople(want = REGULARS) { // want: only these, for a g
     const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
-  for (const k of ['tarrant', 'louis']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), ...await starOf(k).extra(n => image(n, true), file) };
+  for (const k of ['tarrant', 'louis', 'hartley']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), ...await starOf(k).extra(n => image(n, true), file) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
   await Promise.all(FOR.map(async k => { const own = !HIS.test(k) && /bat$/.test(k) && k !== 'bat', g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : own ? k.slice(0, -3) : k) + '.glb')); if (own) borrow(g, await L.loadAsync(file('batter.glb'))); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
     .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else if (own) { dressUp(g.scene, k.slice(0, -3), models[k].clips); dressUp(g.scene, 'batter', models[k].clips, 'hair'); } else dressUp(g.scene, k, models[k].clips); }));
@@ -150,6 +150,7 @@ export class Player {
       this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) starOf(this.kind).legs(this.skin, this.squad.assets.tex[this.kind].leg);
     }
     const u = this.skin.userData.u; u.uShirt.value.set(k.shirt); u.uPants.value.set(k.pants); u.uTrim.value.set(k.trim); this.wears = k;
+    for (const m of this.meshes) if (m.userData.slot === 'OwnHood') { const n = 'hood' + k.shirt, L = this.squad.mats; if (!L.has(n)) { L.set(n, m.material.clone()); L.get(n).color.set(k.shirt); } m.material = L.get(n); } // the same cloth as the rest of it
     for (const m of this.meshes) if (!m.userData.slot.startsWith('Own')) m.material = m.userData.slot === 'Kit' ? this.skin : this.squad.material(this.kind, m.userData.slot, k); if (this.tag) this.print(...this.tag);
   }
   print(name, number) { // surname and number across the back, sponsor on the front

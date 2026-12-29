@@ -7,7 +7,7 @@ import { BALL_R } from './physics.js';
 import { starOf } from '../cricket/stars.js';
 
 const WHO = { bowler: { skin: 'fielder2', cut: 'fielder2', hair: true, moves: 'move03' }, spinner: { skin: 'spinner', cut: 'fielder1', hair: true, moves: 'move02' }, fielder4: { skin: 'fielder4', cut: 'fielder2', moves: 'move03' }, fielder1: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' },
-  fielder3: { skin: 'fielder3', cut: 'fielder1', hair: true, moves: 'move02' }, fielder5: { skin: 'fielder5', cut: 'fielder1', moves: 'move02' }, fielder6: { skin: 'fielder6', cut: 'fielder2', moves: 'move03' }, umpire: { skin: 'umpire', cut: 'fielder1', moves: 'move02' }, tarrant: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' }, louis: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' } }, REGULARS = ['bowler', 'spinner', 'fielder4', 'fielder1'];
+  fielder3: { skin: 'fielder3', cut: 'fielder1', hair: true, moves: 'move02' }, fielder5: { skin: 'fielder5', cut: 'fielder1', moves: 'move02' }, fielder6: { skin: 'fielder6', cut: 'fielder2', moves: 'move03' }, umpire: { skin: 'umpire', cut: 'fielder1', moves: 'move02' }, tarrant: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' }, louis: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' }, hartley: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' } }, REGULARS = ['bowler', 'spinner', 'fielder4', 'fielder1'];
 const WALK = 1.35, smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
 const PRINT = [0.34, 0.06, 0.32, 0.76];
 const file = n => new URL('../cricket/models/' + n, import.meta.url).href;
@@ -35,7 +35,7 @@ const his = (t, kit, name, kind) => { const m = shirt(t, kit, name); starOf(kind
 export class Bowler {
   constructor(scene, assets, kind, kit, name, lane = 0) {
     const t = assets[kind]; this.name = name; this.lane = lane; this.root = clone(t.scene); scene.add(this.root); if (starOf(kind)) this.root.scale.setScalar(starOf(kind).TALL); this.root.traverse(n => {
-      const j = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (j) (this.j ??= {})[j[1]] = n; if (!n.isMesh) return; const s = n.material.name; n.frustumCulled = false; if (s.startsWith('Own')) return;
+      const j = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (j) (this.j ??= {})[j[1]] = n; if (!n.isMesh) return; const s = n.material.name; n.frustumCulled = false; if (s === 'OwnHood') { n.material = n.material.clone(); n.material.color.set(kit.shirt); return; } if (s.startsWith('Own')) return;
       n.material = s === 'Kit' ? starOf(kind) ? his(t, kit, name, kind) : shirt(t, kit, name) : s === 'Head' ? new THREE.MeshLambertMaterial({ map: t.head }) : s === 'Hair' ? new THREE.MeshLambertMaterial(t.hair ? { map: t.hair, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : new THREE.MeshLambertMaterial({ color: s === 'Cap' && kit.cap != null ? kit.cap : 0x222222, side: s === 'Cap' ? THREE.DoubleSide : THREE.FrontSide }); if (s === 'Cap') { n.visible = kit.cap != null; this.hatted = true; }
     });
     this.raw = ['Spine', 'Spine1', 'Spine2', 'Neck', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot', 'L_UpperArm', 'L_Forearm', 'R_UpperArm', 'R_Forearm'].map(k => this.j[k]).filter(Boolean).map(b => [b, b.quaternion.clone()]);
