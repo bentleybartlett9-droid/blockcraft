@@ -57,7 +57,7 @@ export function gear(c, o = {}) {
 export const HONOURS = [
   ['t0', 'Village Champion', 'Win the village final', c => c.cups[0]], ['t1', 'City Champion', 'Win the city final', c => c.cups[1]], ['t2', 'State Champion', 'Win the state final', c => c.cups[2]], ['t3', 'World Champion', 'Win the world final', c => c.cups[3]],
   ['fifty', 'Half Century', 'Score 50 in an innings', c => c.high >= 50], ['ton', 'Century', 'Score 100 in an innings', c => c.high >= 100], ['six', 'Six Machine', 'Hit five sixes in a match', c => c.most >= 5], ['k', 'Thousand Club', 'Make 1,000 career runs', c => c.runs >= 1000],
-  ['cool', 'Ice Cold', 'Be not out when you win a chase', c => c.cool > 0], ['rival', 'Carved Up', 'Make 50 runs off Vince Carver', c => c.rival.runs >= 50], ['season', 'Batter of the Season', 'Average 7 out of 10 for a season', c => c.bestSeason >= 7], ['cap', 'The Call-up', 'Play for the national team', c => c.top >= 3],
+  ['cool', 'Ice Cold', 'Be not out when you win a chase', c => c.cool > 0], ['rival', 'Carved Up', 'Make 50 runs off Vince Carver', c => c.rival.runs >= 50], ['season', 'Batter of the Season', 'Be rated 7 out of 10 over a season', c => c.bestSeason >= 7], ['cap', 'The Call-up', 'Play for the national team', c => c.top >= 3],
   ['kit', 'Full Kit Bag', 'Own eight bats', c => c.bats.length >= 8], ['max', 'Maxed Out', 'Get one skill to the top', c => Object.values(c.skill).some(v => v >= TOP)], ['duck', 'Quack', 'Get out for a duck', c => c.ducks > 0],
 ];
 function honours(c) { const got = HONOURS.filter(([id, , , ok]) => !c.got.includes(id) && ok(c)); for (const [id] of got) { c.got.push(id); c.coins += id[0] === 't' && id.length === 2 ? 150 : id === 'duck' ? 10 : 50; } if (c.titles && !c.bats.includes('trophy')) c.bats.push('trophy'); return got.map(q => q[1]); }
@@ -77,16 +77,16 @@ function join(c) { // more sides come into a season that is already going, with 
   const l = FOES[c.tier].filter(n => n !== c.club && n !== c.final && !c.foes.some(f => f.n === n)), add = []; while (c.foes.length + add.length < SIDES && l.length) add.push({ n: l.splice(Math.floor(Math.random() * l.length), 1)[0], p: 0, w: 0, pts: 0, k: rnd(-0.6, 0.6) });
   for (let i = 0; i < c.match; i++) for (let j = 0; j + 1 < add.length; j += 2) { const q = Math.random() < 0.5 ? 0 : 1; add[j].p++; add[j + 1].p++; add[j + q].w++; add[j + q].pts += 2; } c.foes.push(...add);
 }
-// After a season, clubs ring you only if you played well enough: one of them at WANT out of ten, and two at STARRING. They come from the league above, or from your new one if your club has just gone up.
-export const WANT = 5.5, STARRING = 7.5, meanOf = c => c.marks?.length ? Math.round(c.marks.reduce((a, b) => a + b, 0) / c.marks.length * 10) / 10 : 0;
-function ring(c, mean, rose) {
-  const at = rose ? c.tier : c.tier + 1; if (mean < WANT || at > 2) return 0; const l = LEAGUES[at].filter(n => n !== c.club), p = Object.keys(PERKS), a = pick(l), x = pick(p);
-  c.bids = [[a, x, at]]; if (mean >= STARRING) c.bids.push([pick(l.filter(n => n !== a)), pick(p.filter(k => k !== x)), at]); return c.bids.length;
+// After a season, clubs ring you only if you played well enough: one of them for WANT runs an innings, and two for STARRING. An innings you never got to bat in does not count. In the state league, WANT gets you picked for the country. They come from the league above, or from your new one if your club has just gone up.
+export const WANT = [30, 38, 45], STARRING = [40, 50], runsOf = c => c.made?.length ? Math.round(c.made.reduce((a, b) => a + b, 0) / c.made.length * 10) / 10 : 0, meanOf = c => c.marks?.length ? Math.round(c.marks.reduce((a, b) => a + b, 0) / c.marks.length * 10) / 10 : 0;
+function ring(c, runs, was, rose) {
+  const at = rose ? c.tier : c.tier + 1; if (runs < WANT[was] || at > 2) return 0; const l = LEAGUES[at].filter(n => n !== c.club), p = Object.keys(PERKS), a = pick(l), x = pick(p);
+  c.bids = [[a, x, at]]; if (runs >= STARRING[was]) c.bids.push([pick(l.filter(n => n !== a)), pick(p.filter(k => k !== x)), at]); return c.bids.length;
 }
 export function answer(c, i) { // i: the one you take, or -1 to stay where you are
   const q = c.bids?.[i]; delete c.bids; if (!q) return false; [c.club] = q; c.word = `${q[0]} have signed you. ${TIERS[q[2]]}, here you come.`; PERKS[q[1]][1](c); if (q[2] !== c.tier) { c.tier = q[2]; c.top = Math.max(c.top, c.tier); c.pos = FIRST_POS; c.form = Math.max(50, c.form); } draw(c); c.goals = newGoals(c); c.news = { head: 'SIGNED!', sub: `${q[0]} get their batter for season ${c.season}.` }; honours(c); return true;
 }
-function draw(c) { const l = FOES[c.tier].filter(n => n !== c.club); c.foes = []; while (c.foes.length < SIDES) c.foes.push({ n: l.splice(Math.floor(Math.random() * l.length), 1)[0], p: 0, w: 0, pts: 0, k: rnd(-0.6, 0.6) }); c.me = { p: 0, w: 0, pts: 0 }; c.res = []; c.marks = []; }
+function draw(c) { const l = FOES[c.tier].filter(n => n !== c.club); c.foes = []; while (c.foes.length < SIDES) c.foes.push({ n: l.splice(Math.floor(Math.random() * l.length), 1)[0], p: 0, w: 0, pts: 0, k: rnd(-0.6, 0.6) }); c.me = { p: 0, w: 0, pts: 0 }; c.res = []; c.marks = []; c.made = []; }
 export const table = c => [{ me: true, n: clubOf(c), ...c.me }, ...c.foes].sort((a, b) => b.pts - a.pts || b.w - a.w || (b.me ? 1 : 0) - (a.me ? 1 : 0)), place = c => table(c).findIndex(q => q.me) + 1;
 function round(c, res) { // yours, and the other four matches of the round
   const i = c.match % SIDES, f = c.foes[i], say = (a, r) => { a.p++; if (r > 0) { a.w++; a.pts += 2; } else if (!r) a.pts++; }; say(c.me, res); say(f, -res); c.res.push(res);
@@ -108,7 +108,7 @@ function shorten(c) {
   c.len = ROUNDS; if (c.match >= 18) { c.match = ROUNDS; return; } if (c.match < ROUNDS) return; const last = ROUNDS - 1, j = c.match % SIDES; [c.foes[j], c.foes[last]] = [c.foes[last], c.foes[j]]; c.res[j] = c.res[last]; c.res = c.res.slice(0, last); c.match = last;
 }
 export function upgradeCareer(c, saved) { // older careers: keep the runs and the coins, and start this season again
-  if (c?.v === 4) { if (!c.size) { c.size = 10; c.len = ROUNDS; if (c.match >= 5) c.match = ROUNDS; else if (c.club) join(c); } else if (!c.len) shorten(c); return c; } /* a league used to be six sides. Anyone already in a final still plays it */ if (c?.v !== 3 && c?.v !== 2) return null; const n = newCareer(); for (const k of ['tier', 'season', 'pos', 'form', 'coins', 'played', 'won', 'inns', 'outs', 'runs', 'balls', 'fours', 'sixes', 'high', 'highNo', 'fifties', 'hundreds', 'goalsMet', 'log']) if (k in c) n[k] = c[k];
+  if (c?.v === 4) { if (!c.size) { c.size = 10; c.len = ROUNDS; if (c.match >= 5) c.match = ROUNDS; else if (c.club) join(c); } else if (!c.len) shorten(c); if (!c.made) c.made = c.log.filter(l => !l.startsWith('Dropped')).slice(0, c.marks?.length || 0).reverse().flatMap(l => /: ([\d* and]+)$/.exec(l)?.[1].split(' and ').map(q => parseInt(q)) || []); /* offers used to go by your rating: count the scores we still have */ return c; } /* a league used to be six sides. Anyone already in a final still plays it */ if (c?.v !== 3 && c?.v !== 2) return null; const n = newCareer(); for (const k of ['tier', 'season', 'pos', 'form', 'coins', 'played', 'won', 'inns', 'outs', 'runs', 'balls', 'fours', 'sixes', 'high', 'highNo', 'fifties', 'hundreds', 'goalsMet', 'log']) if (k in c) n[k] = c[k];
   n.tier = n.top = [0, 2, 3][n.tier] ?? 0; n.pos = Math.min(LAST_POS, n.pos); n.log = n.log.map(l => l.replace(/, \d+-\d+$/, '')); n.bats.push('classic'); n.bat = 'classic'; draw(n); if (saved?.foe) { const twin = n.foes.find(f => f.n === saved.foe); if (twin) twin.n = n.foes[0].n; n.foes[0].n = saved.foe; n.goals = saved.goals || c.goals; } else n.goals = newGoals(n); if (!n.goals.every(g => goalText(g))) n.goals = newGoals(n);
   n.before = Object.keys(STRENGTHS).filter(k => has(n, k)); n.use = n.before.slice(0, 1);
   honours(n); n.news = { head: 'A NEW SEASON', sub: 'There is a league to win now, and a shop to spend those coins in.' }; return n;
@@ -145,8 +145,8 @@ function comesUp(c) { c.next = {}; c.dare = null; if (c.match === 1 && !c.deal) 
 export function choose(c, i) { if (!c.event || c.event.said) return; c.event.said = EVENTS[c.event.id][2 + i][1](c); }
 
 // ---------- after a match ----------
-export function rating(c, mode, m, won) { // out of ten: your runs against a fair match for where you bat
-  const x = m.inns.length ? 2.2 + 3.8 * Math.min(2, m.runs / (PAR[mode] * ORDER[c.pos] * (c.tier ? 1 : 0.8))) + (m.inns.some(i => !i.out && i.r >= 10) ? 0.5 : 0) : 5;
+export function rating(c, mode, m, won) { // out of ten: your runs against a fair match for where you bat. A fair one is 4.5, twice that is about 6, and a ten takes more than four times as many
+  const k = m.runs / (PAR[mode] * ORDER[c.pos] * (c.tier ? 1 : 0.8)), x = m.inns.length ? 2 + 2.5 * Math.min(1, k) + 1.65 * cap(k - 1, 0, 3.4) + (m.inns.some(i => !i.out && i.r >= 10) ? 0.5 : 0) : 5;
   return Math.round(Math.min(10, x + (won ? 0.5 : 0)) * 10) / 10;
 }
 function press(c, f, m, won, mark, off) { // the paper the next morning
@@ -159,13 +159,13 @@ function press(c, f, m, won, mark, off) { // the paper the next morning
   if (mark >= 6.5) return { head: pick(['SOLID WORK', 'GOOD HANDS']), sub: `${n} against ${foe}. The coach nearly smiled.` }; if (won) return { head: 'WE WILL TAKE IT', sub: `${foe} beaten. ${n} from our batter.` }; return { head: pick(['ROUGH DAY', 'BACK TO THE NETS']), sub: `${n}, and a loss to ${foe}. The dog looked disappointed.` };
 }
 function endSeason(c, out, champ) {
-  const mean = meanOf(c), was = c.tier; c.bestSeason = Math.max(c.bestSeason, mean); let rose = false;
+  const mean = meanOf(c), runs = runsOf(c), was = c.tier; c.bestSeason = Math.max(c.bestSeason, mean); let rose = false;
   if (champ) { c.cups[c.tier]++; c.titles++; } else if (!out.some(l => /final/.test(l))) out.push(`You finish the season ${nth(place(c))}.`);
-  if ((champ || c.final || (c.tier === 2 && mean >= WANT)) && c.tier < 3) { rose = true; c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(c.tier === 3 ? `You are picked to play for ${HOME}!` : `${clubOf(c)} go up to the ${TIERS[c.tier].toLowerCase()}!`); }
+  if ((champ || c.final || (c.tier === 2 && runs >= WANT[2])) && c.tier < 3) { rose = true; c.tier++; c.pos = FIRST_POS; c.form = 55; out.push(c.tier === 3 ? `You are picked to play for ${HOME}!` : `${clubOf(c)} go up to the ${TIERS[c.tier].toLowerCase()}!`); }
   else if (c.form < 15 && c.tier > 0) { c.tier--; c.form = 45; out.push(was === 3 ? `You lose your place in the national team, and go back to ${clubOf(c)}.` : `${clubOf(c)} go down to the ${TIERS[c.tier].toLowerCase()}.`); }
   else if (c.tier === 3) out.push(champ ? 'World champions! Now go and defend it.' : 'You keep your place in the national team.');
-  c.top = Math.max(c.top, c.tier); c.season++; c.match = 0; c.dropped = false; c.deal = null; c.final = ''; const n = was < 3 && c.tier < 3 && c.tier >= was ? ring(c, mean, rose) : 0; draw(c);
-  c.word = n ? '' : c.tier === 3 ? '' : `No offers. You averaged ${mean.toFixed(1)} out of 10. Clubs want ${WANT}.`; if (c.tier < 3) out.push(n ? `You averaged ${mean.toFixed(1)} out of 10. ${n > 1 ? 'Two clubs want' : 'A club wants'} to sign you!` : c.word); return c.tier - was;
+  c.top = Math.max(c.top, c.tier); c.season++; c.match = 0; c.dropped = false; c.deal = null; c.final = ''; const n = was < 3 && c.tier < 3 && c.tier >= was ? ring(c, runs, was, rose) : 0; draw(c);
+  c.word = n ? '' : c.tier === 3 ? '' : was > 1 ? `You averaged ${runs} runs. You need ${WANT[2]} to play for ${HOME}.` : `No offers. You averaged ${runs} runs. Clubs want ${WANT[was]}.`; if (c.tier < 3) out.push(n ? `You averaged ${runs} runs. ${n > 1 ? 'Two clubs want' : 'A club wants'} to sign you!` : c.word); return c.tier - was;
 }
 function turnPage(c, out, won) { // on to the next match, the final, or a new season
   let move = 0; if (c.match >= ROUNDS) move = endSeason(c, out, won); else { c.match++; if (c.match >= ROUNDS) { const at = place(c); if (at <= 2) { c.final = table(c).find((q, i) => i < 2 && !q.me).n; c.dropped = false; out.push(`You finish ${nth(at)} and play ${c.final} in the ${FINALS[c.tier].toLowerCase()}!`); } else move = endSeason(c, out, false); } }
@@ -179,7 +179,7 @@ export function careerResult(c, game) { // returns lines to add to the result sc
   c.played++; if (won) c.won++; let firsts = [];
   for (const i of m.inns) { c.inns++; if (i.out) { c.outs++; if (!i.r) c.ducks++; } if (i.r > c.high || (i.r === c.high && !i.out)) { c.high = i.r; c.highNo = !i.out; } if (i.r >= 100) c.hundreds++; else if (i.r >= 50) c.fifties++; }
   c.runs += m.runs; c.balls += m.balls; c.fours += m.fours; c.sixes += m.sixes; c.most = Math.max(c.most, m.sixes); if (won && game.innings?.who === 'you' && game.innings.target !== null && m.inns.length && !m.inns.at(-1).out && m.inns.at(-1).b) c.cool++;
-  const mark = rating(c, game.mode, m, won), was = c.form, star = mark >= 8.5; c.marks.push(mark); c.best = Math.max(c.best, mark); let nf = c.form * 0.6 + mark * 10 * 0.4; if (nf < was && c.use.includes('iron') && has(c, 'iron')) nf = (nf + was) / 2; c.form = Math.round(cap(nf, 0, 100));
+  const mark = rating(c, game.mode, m, won), was = c.form, star = mark >= 8.5; c.marks.push(mark); c.made.push(...m.inns.map(i => i.r)); c.best = Math.max(c.best, mark); let nf = c.form * 0.6 + mark * 10 * 0.4; if (nf < was && c.use.includes('iron') && has(c, 'iron')) nf = (nf + was) / 2; c.form = Math.round(cap(nf, 0, 100));
   give(m.runs, 'Runs'); give(won ? coinsFor(c) * (f.final ? 3 : 1) : 0, f.final ? 'Winning the final' : 'The win'); if (star) { c.stars++; give(30, 'Player of the match'); }
   give(((b.coins || 1) - 1) * (m.fours * 4 + m.sixes * 6), 'Golden ball'); if (c.use.includes('star') && has(c, 'star')) give(2 * (m.fours + m.sixes), 'Crowd favourite'); if (c.deal) give(c.deal.n * m[c.deal.k], 'Your sponsor');
   const goals = c.goals.map(g => { const ok = goalDone(g, m) >= g.n; if (ok) { c.goalsMet++; give(g.coins, 'Goal met'); } return { t: goalText(g), ok, coins: g.coins }; });
