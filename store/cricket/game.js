@@ -44,6 +44,7 @@ import { careerPage, careerOver, goTab } from './careerpage.js';
 import { drillDone, hallPage, showPlaque } from './epicpage.js';
 import * as COMP from './comps.js';
 import { buildActing } from './acting.js';
+import { jobs } from './fielding.js';
 import { compPage, cupCards, drawCup, fresh as compFresh } from './comppage.js';
 import { buildTrophyRoom } from './trophyroom.js';
 import { remembers, edge } from './life.js';
@@ -626,7 +627,8 @@ function setField(kind) {
 const bowlX = () => S.round ? -0.78 : 0.6; // which side of the stumps you bowl from
 // A few steps further out than their mark, for the ones who walk in with the bowler.
 const stepBack = f => { const d = Math.hypot(f.home.x, f.home.z), k = 1 + 2.3 / d; return f.role !== 'field' || yard().r || d < 17 || P.radius(f.home) > P.FIELD.r - 7 ? null : { x: f.home.x * k, z: f.home.z * k }; };
-const goHome = (p, speed = 6) => { const h = p.back || p.home, d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z); if (d > 0.15) p.runTo(h.x, h.z, Math.max(Math.min(speed, 1.6 + d * 0.5), Math.min(6.5, d / 4)), 'idle'); else { p.target = p.focus = null; p.setMode('idle'); } };
+const easy = (d, v) => d / (d / v + 0.55); // room to get going and to slow down, so nobody has to go faster than v in the middle
+const goHome = (p, speed = 6) => { const h = p.back || p.home, d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z); if (d > 0.15) p.runTo(h.x, h.z, easy(d, Math.max(Math.min(speed, 1.6 + d * 0.5), Math.min(7, d / 3.6))), 'idle'); else { p.target = p.focus = null; p.setMode('idle'); } };
 
 // ---------- match flow ----------
 let T = 0, delivery = null, D = null, path = null, plan = null, hitInfo = null, carry = null, timers = [];
@@ -951,6 +953,15 @@ function printBat(c) { const h = { ...c.at, quality: c.edge ? 0.1 : c.quality, s
 function wipeBat() { prints = []; met = ''; bat.userData.clean(); }
 const kick = { t: 9, back: 0, twist: 0 }; // the bat gives a little in your hands, and turns when you miss the middle
 const middle = () => bowling() || !hitInfo ? '' : hitInfo.edge ? '' : hitInfo.quality > 0.82 ? 'Right out of the middle. ' : hitInfo.quality > 0.55 ? '' : (hitInfo.up || 0) < -0.09 ? 'Off the toe. ' : (hitInfo.up || 0) > 0.12 ? 'High on the bat. ' : 'Off-centre. ';
+// The other ten: chase as well, back up, get to the stumps, come in. Nothing here changes what happens to the ball.
+function support(F, chase) {
+  const clear = [{ x: 0, z: 0, r: 0.6 }, { x: 0, z: -P.PITCH, r: 0.6 }, { x: umpire.pos.x, z: umpire.pos.z, r: 0.8 }]; if (!bowling()) clear.push({ x: S.sx || 0, z: S.sz || 0 }); else if (!striker.hidden) clear.push({ x: striker.pos.x, z: striker.pos.z, r: 0.8 });
+  const p = path, live = () => path === p && ['play', 'field', 'done'].includes(state); // the next ball sends them all home again
+  for (const j of jobs({ men: F.map((q, i) => ({ ...q, out: fielders[i].hidden })), chase, plan, pts: p.pts, dt: P.PATH_DT, run: P.LEVELS[lvl()].run, field: P.FIELD, pitch: P.PITCH, small: !!yard().r, clear, busy: bowling() })) {
+    const f = fielders[j.i]; after(j.wait, () => { if (!live() || (state === 'done' && plan?.type !== 'four')) return; f.runTo(j.x, j.z, j.then === 'idle' ? easy(Math.hypot(j.x - f.pos.x, j.z - f.pos.z), j.v * 1.06) : j.v, j.then); });
+    if (j.next) after(j.next.after, () => { if (!live() || state === 'done') return; const n = j.next; f.dive = null; f.runTo(f.pos.x + (n.x - f.pos.x) * n.part, f.pos.z + (n.z - f.pos.z) * n.part, n.v, 'idle'); });
+  }
+}
 function onHit(c) {
   if (yard().soft && !c.soft) { c.v = { x: c.v.x * yard().soft, y: c.v.y * yard().soft, z: c.v.z * yard().soft }; c.soft = true; } // the backyard ball does not fly as far
   replay.mark('hit', c.p); tracked(c.p); hitInfo = c; hitAt = time; carry = null; path = P.simulatePath(c.p, c.v, c.safe ??= !bowling() && Math.random() < P.LEVELS[lvl()].mercy, c.spin); delivery = null; state = 'play'; if (!bowling()) Object.assign(kick, { t: 0, back: clamp(c.batSpeed / 20, 0.25, 1) * (1.25 - c.quality), twist: (c.side || 0) * (1.15 - c.quality) }); if (!bowling() && c.at) printBat(c); T = 0; trail.cut(c.p);
@@ -961,10 +972,11 @@ function onHit(c) {
     if (game.mode === 'targets' && gate) { const i = throughGate(path.pts), n = Math.min(path.pts.length - 1, i || 300); plan = { type: 'gate', hit: !!i, i: n, t: n * P.PATH_DT, runs: 0 }; return; }
     if (bowling()) F[fielders.indexOf(bowler)].x = 500; plan = c.plan || P.planFielding(path, F, bowling() && !net ? P.YOURS : lvl(), Math.random, bowling() && !net ? P.RUN_TIME_AI : P.RUN_TIME * (inCareer() ? myGear().per : 1)); if (plan.type === 'caught' && game.career && !game.luck && myGear().lucky) { game.luck = true; plan = P.planFielding(path, F, lvl(), () => 1, P.RUN_TIME * myGear().per); after(plan.t + 0.5, () => show('Lucky!', 'They dropped it', '#ffc93c', 1.8)); } if (game.mode === 'boundary' && plan.type === 'fielded') plan.runs = 0; hitInfo.plan = plan; if (net?.owner) net.send({ k: 'hit', c: { p: { ...c.p }, v: { ...c.v }, quality: c.quality, edge: c.edge, batSpeed: c.batSpeed, safe: c.safe, spin: c.spin }, plan: { ...plan, p: plan.p && { ...plan.p } } });
     const chase = plan.fielder ?? F.map((f, i) => [Math.hypot(f.x - path.pts.at(-1).x, f.z - path.pts.at(-1).z), i]).sort((a, b) => a[0] - b[0])[0][1];
-    const f = fielders[chase], spot = plan.p || path.pts.at(-1), dist = Math.hypot(spot.x - f.pos.x, spot.z - f.pos.z);
+    const f = fielders[chase]; let spot = plan.p || path.pts.at(-1); if (!plan.p) { const r = P.radius(spot), k = Math.min(1, (P.FIELD.r - 1.2) / r); spot = { x: P.FIELD.cx + (spot.x - P.FIELD.cx) * k, y: spot.y, z: P.FIELD.cz + (spot.z - P.FIELD.cz) * k }; }
+    support(F, chase); const flat = P.LEVELS[lvl()].run * 1.15, dist = Math.hypot(spot.x - f.pos.x, spot.z - f.pos.z);
     const react = f.role === 'keeper' ? 0.1 : 0.3, dive = f.role === 'field' && plan.fielder !== undefined && !plan.dropped && plan.stretch > 0.8 && spot.y < 1.1 && dist > 4.6 && across(plan.i, f.pos) > 7;
     if (plan.type === 'caught' && plan.t > 1.6 && f !== keeper) after(react + 0.2, () => act.mine(f)); const near = Math.max(0.6, 1 - 0.9 / Math.max(0.9, dist)); // he gets a hand to it a step early and skids up to it
-    after(react, () => { if (state !== 'play') return; if (dive) { const k = (dist - 1.8) / dist; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, (dist - 1.8) / Math.max(0.12, plan.t - react - 0.03), 'dive'); } else if (dist > 0.25) { const k = f.role === 'field' && plan.fielder !== undefined ? near : 1; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, plan.fielder === undefined ? P.LEVELS[lvl()].run * 1.15 : dist * k / Math.max(0.12, plan.t - react - 0.05), 'catch'); } else f.setMode('catch', spot); });
+    after(react, () => { if (state !== 'play') return; if (dive) { const k = (dist - 1.8) / dist; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, (dist - 1.8) / Math.max(0.12, plan.t - react - 0.03), 'dive'); } else if (dist > 0.25) { const k = f.role === 'field' && plan.fielder !== undefined ? near : 1; f.runTo(f.pos.x + (spot.x - f.pos.x) * k, f.pos.z + (spot.z - f.pos.z) * k, plan.fielder === undefined ? flat : dist * k / Math.max(0.12, plan.t - react - 0.05), plan.type === 'six' ? 'idle' : plan.type === 'four' && dist > 6 && dist / flat + react < plan.t + 0.7 ? 'dive' : 'catch'); } else f.setMode('catch', spot); });
     if (plan.type === 'fielded') {
       R = { runs: plan.runs, made: 0, home: plan.home, per: plan.per }; if (R.runs) after(0.35, () => state === 'play' && R && !R.over && runLeg(0));
     }
@@ -992,10 +1004,10 @@ function playStep(dt) {
   else if (plan.type === 'four') { sfx.cheer(0.7, 2.5); if (!bowling()) party.four(showing4(whereTo())); world.excite.value = 0.65; world.call.value = 4; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
   else if (plan.type === 'caught') { sfx.glove(); if (R) R.over = true; hold(fielders[plan.fielder]); finish({ wicket: true, how: 'c', by: plan.fielder }, fielders[plan.fielder] === keeper ? 'Caught behind!' : 'Caught!', info); }
   else {
-    const who = fielders[plan.fielder]; state = 'field'; sfx.glove();
+    const who = fielders[plan.fielder]; state = 'field'; sfx.glove(); const stumps = z => ({ x: 0, z }), goal = Math.abs(who.pos.z) < Math.abs(who.pos.z + P.PITCH) ? stumps(0) : stumps(-P.PITCH);
     if (plan.dropped) { act.dropped(who); show('Dropped!', 'You got away with that one', '#ffc93c', 1.4); who.setMode('sad', ball.position); sfx.cheer(0.3, 1); }
     else hold(who);
-    after(plan.dropped ? 1.4 : who.dive || who.target?.then === 'dive' ? 1.2 : 0.55, () => { hold(who); if (who === keeper) return; const from = who.hand(), to = Math.abs(from.z) < Math.abs(from.z + P.PITCH) ? new THREE.Vector3(keeper.pos.x, 1.1, Math.min(keeper.pos.z, 2)) : new THREE.Vector3(0, 1.1, -P.PITCH); who.setMode('throw'); const d = from.distanceTo(to); after(0.28, () => { throwing = { from: who.hand(), to, t: 0, d: Math.max(0.25, d / 31) }; carry = null; }); });
+    after(plan.dropped ? 1.4 : who.dive || who.target?.then === 'dive' ? 1.2 : 0.55, () => { hold(who); if (who === keeper) return; who.focus = goal; const from = who.hand(), to = Math.abs(from.z) < Math.abs(from.z + P.PITCH) ? new THREE.Vector3(keeper.pos.x, 1.1, Math.min(keeper.pos.z, 2)) : new THREE.Vector3(0, 1.1, -P.PITCH); who.setMode('throw'); if (who.role === 'field' && !yard().r) { who.hop = 0.3; const h = Math.hypot(goal.x - who.pos.x, goal.z - who.pos.z) || 1; after(0.3, () => { if (who.mode === 'throw') who.coast = { x: (goal.x - who.pos.x) / h * 2.6, z: (goal.z - who.pos.z) / h * 2.6, said: true }; }); } const d = from.distanceTo(to); after(0.28, () => { throwing = { from: who.hand(), to, t: 0, d: Math.max(0.25, d / 31) }; carry = null; }); });
   }
 }
 let throwing = null, loose = null;

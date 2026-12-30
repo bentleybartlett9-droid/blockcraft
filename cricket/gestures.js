@@ -36,9 +36,18 @@ export const MOVES = {
   sweep: () => ({ drop: 0.36, L: [0.02, 0, 0.36], RL: [-0.04, 0.05, -0.34], back: 0.22 }),
   lunge: () => ({ drop: 0.13, L: [0, 0, 0.3], RL: [0, 0.02, -0.1], back: 0.12 }),
   rock: () => ({ back: -0.1, drop: 0.03 }),
+  scoop: () => ({ drop: 0.34, L: [0.04, 0, 0.34], RL: [-0.04, 0.05, -0.34], back: 0.95, nod: -0.25, U: [0.5, -0.4, -0.55], F: [0.35, -0.35, -0.3], R: { U: [-0.1, -0.95, 0.42], F: [0.05, -0.96, 0.3] } }),
   slide: t => ({ tip: -0.86, down: 0.5, U: [0.75, -0.25, 0.5], F: [0.35, 0.1, 0.9], R: { U: [-0.6, -0.75, 0.1], F: [-0.35, -0.6, 0.7] }, legs: { L: [0.1, -0.74, 0.66, 0.08, -0.8, 0.6], R: [-0.72, -0.36, 0.6, 0.62, 0.05, -0.5] }, back: 0.5, nod: 0.1 }),
 };
-const LAST = { loft: 1.2, sweep: 0.8, lunge: 0.8, slide: 0.75 };
+// Running flat out: elbows bent, and each arm drives against the leg on the other side, however fast the legs are going. big: how hard.
+export function sprint(p, w, big = 1) {
+  const b = p.limbs ??= bonesOf(p), R = p.root; if (!b.L_Thigh || !b.Head) return;
+  const swing = s => clampTo((place(b[s + '_Calf'], R, V()).z - place(b[s + '_Thigh'], R, V()).z) / 0.42), l = swing('L') * big, r = swing('R') * big, mid = (l + r) / 2;
+  const arm = (c, x, q) => { aim(p, b[c + '_UpperArm'], b[c + '_Forearm'], x * 0.3, -0.85, 1.15 * q - 0.12, w); aim(p, b[c + '_Forearm'], b[c + '_Hand'], x * (-0.12 - 0.2 * Math.max(0, q)), 0.15 + 0.75 * q, 0.95 - 0.35 * Math.abs(q), w); };
+  for (const n of ['Spine1', 'Spine2']) lean(p, b[n], Y, (l - r) * -0.07 * w); arm('L', 1, r - mid); arm('R', -1, l - mid);
+}
+const clampTo = v => v < -1 ? -1 : v > 1 ? 1 : v;
+const LAST = { scoop: 0.42, loft: 1.2, sweep: 0.8, lunge: 0.8, slide: 0.75 };
 // w: how far into it he is. Returns nothing: it moves the bones, and the root for a drop or a tilt.
 export function gesture(p, name, t, w, k = 0) {
   const m = MOVES[name](t, k), b = p.limbs ??= bonesOf(p); if (!b.L_UpperArm || !b.Head) return; const R = p.root;

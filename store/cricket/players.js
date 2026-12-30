@@ -1,6 +1,6 @@
 // The cricketers. Bodies are adapted from Microsoft Rocketbox avatars (MIT, see models/ROCKETBOX-LICENSE.md);
 // kit, gear and animation are made by tools/people.py.
-import { gesture, MOVES, lasts } from './gestures.js';
+import { gesture, sprint, MOVES, lasts } from './gestures.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -236,7 +236,7 @@ export class Player {
       if (t > 1.12) { this.dive = null; this.mode = 'catch'; this.modeT = 0; if (this.queue) { const m = this.queue; this.queue = null; this.setMode(m, ball); } }
     } else {
       const c = this.coast; this.vel = 0;
-      if (c) { if (!c.said) { c.said = true; if (Math.hypot(c.x, c.z) > 4.6 && this.role === 'field') this.act('slide', 0.62); } const k = Math.exp(-dt / 0.17); this.pos.x += c.x * dt; this.pos.z += c.z * dt; c.x *= k; c.z *= k; this.vel = Math.hypot(c.x, c.z); if (this.vel < 0.7) this.coast = null; } // feet out in front, skidding to a stop
+      if (c) { if (!c.said) { c.said = true; const v = Math.hypot(c.x, c.z); if (this.role === 'field') { if (v > 4.6 && Math.random() < 0.35) this.act('slide', 0.62); else if (v > 2.2 && this.now === this.actions.low) this.act('scoop', 0.42); } } const k = Math.exp(-dt / 0.17); this.pos.x += c.x * dt; this.pos.z += c.z * dt; c.x *= k; c.z *= k; this.vel = Math.hypot(c.x, c.z); if (this.vel < 0.7) this.coast = null; } // feet out in front, skidding to a stop
       const f = this.focus || this.face || ball; if (f && !this.coast) turn = Math.atan2(f.x - this.pos.x, f.z - this.pos.z);
       if (this.mode === 'throw' && this.modeT > 0.95) this.setMode('idle');
     }
@@ -252,6 +252,7 @@ export class Player {
     for (const k in this.joints) this.joints[k].b.quaternion.copy(this.joints[k].raw); for (const h of this.held) h.b.quaternion.copy(h.raw);
     if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; for (const k in this.joints) this.joints[k].raw.copy(this.joints[k].b.quaternion); for (const h of this.held) h.raw.copy(h.b.quaternion); }
     this.watch(dt, this.gaze || this.focus && { x: this.focus.x, y: 1.6, z: this.focus.z } || ball);
+    const go = this.target && !this.trip.back && !this.dive && this.mode === 'run' && !LOUIS.test(this.kind) && !(this.doing?.w > 0) ? Math.max(0, Math.min(1, (this.vel - 2.6) / 2.4)) : 0; this.pump = (this.pump || 0) + (go - (this.pump || 0)) * Math.min(1, dt * 8); if (this.pump > 0.02) sprint(this, this.pump, Math.min(1.25, this.vel / 5.6));
     const d = this.doing; if (d) { d.t += dt; if (d.t > 0) { const on = d.t < d.T && this.mode !== 'bowl' && !this.dive; d.w = Math.max(0, Math.min(1, d.w + (on ? dt / 0.2 : -dt / 0.24))); if (d.w > 0) gesture(this, d.n, d.t, d.w * d.w * (3 - 2 * d.w), this.index); else if (!on) this.doing = null; } }
   }
   // Eyes on the ball: the chest, neck and head share the turn. Runners bend forward at the waist as well.
