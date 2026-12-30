@@ -6,25 +6,18 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_R } from './physics.js';
 import { starOf } from '../cricket/stars.js';
 import { mend } from '../cricket/gear.js';
+import { kitMaterial, skin, collar, faceMoves, Face, printer, printShirt } from '../cricket/cloth.js';
 
 const WHO = { bowler: { skin: 'fielder2', cut: 'fielder2', hair: true, moves: 'move03' }, spinner: { skin: 'spinner', cut: 'fielder1', hair: true, moves: 'move02' }, fielder4: { skin: 'fielder4', cut: 'fielder2', moves: 'move03' }, fielder1: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' },
   fielder3: { skin: 'fielder3', cut: 'fielder1', hair: true, moves: 'move02' }, fielder5: { skin: 'fielder5', cut: 'fielder1', moves: 'move02' }, fielder6: { skin: 'fielder6', cut: 'fielder2', moves: 'move03' }, umpire: { skin: 'umpire', cut: 'fielder1', moves: 'move02' }, tarrant: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' }, louis: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' }, hartley: { skin: 'fielder1', cut: 'fielder1', moves: 'move02' } }, REGULARS = ['bowler', 'spinner', 'fielder4', 'fielder1'];
 const WALK = 1.35, smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
-const PRINT = [0.34, 0.06, 0.32, 0.76];
 const file = n => new URL('../cricket/models/' + n, import.meta.url).href;
 
 export async function loadPeople(want = REGULARS) {
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }, once = {}, img = (n, s) => once[n] ??= tex(n, s), glb = n => once['g' + n] ??= L.loadAsync(file(n + '.glb'));
-  const out = {}; await Promise.all([...new Set(want)].map(async k => { const w = WHO[k]; const [body, head, hair, mask, normal, model, moves] = await Promise.all([img(w.skin + '_body', true), img(w.skin + '_head', true), w.hair ? img(w.skin + '_opacity', true) : null, img(w.cut + '_mask'), img(w.cut + '_normal'), starOf(k) ? L.loadAsync(file('fielder1.glb')) : glb(k), glb(w.moves)]); out[k] = { body, head, hair, mask, normal, scene: model.scene, clips: Object.fromEntries([...model.animations, ...moves.animations].map(a => [a.name, a])) }; if (starOf(k)) { Object.assign(out[k], starOf(k).paint(out[k]), await starOf(k).extra(n => img(n, true), file)); model.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); starOf(k).shape(model.scene, out[k]); } })); return out;
+  const out = {}; await Promise.all([...new Set(want)].map(async k => { const w = WHO[k]; const [body, head, skinned, hair, mask, normal, model, moves] = await Promise.all([img(w.skin + '_body', true), img(w.skin + '_head', true), img(w.skin + '_face'), w.hair ? img(w.skin + '_opacity', true) : null, img(w.cut + '_mask'), img(w.cut + (starOf(k) ? '_normal' : '_folds')), starOf(k) ? L.loadAsync(file('fielder1.glb')) : glb(k), glb(w.moves)]); out[k] = { plain: !!starOf(k), body, head, face: skinned, hair, mask, normal, scene: model.scene, clips: Object.fromEntries([...model.animations, ...moves.animations].map(a => [a.name, a])) }; { const l = []; model.scene.traverse(n => { if (n.isMesh) l.push(n); }); for (const n of l) if (n.material.name === 'Kit' && !starOf(k)) { mend(n.geometry); collar(n.geometry); } else if (n.material.name === 'Head' && k !== 'louis') await faceMoves(n, starOf(k) ? 'fielder1' : k); } if (starOf(k)) { Object.assign(out[k], starOf(k).paint(out[k]), await starOf(k).extra(n => img(n, true), file)); model.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); starOf(k).shape(model.scene, out[k]); } })); return out;
 }
-function shirt(t, kit, name) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d'), at = (u, v) => [(u - PRINT[0]) / PRINT[2] * 256, (v - PRINT[1]) / PRINT[3] * 512]; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = kit.ink;
-  g.save(); g.translate(...at(0.5, 0.345)); g.rotate(Math.PI); g.font = 'italic 900 34px Arial'; g.fillText(name.toUpperCase(), 0, 10, 104); g.font = '700 17px Arial'; g.fillText('BOWLING LANES', 0, 42, 104); g.restore(); g.save(); g.translate(...at(0.5, 0.595)); g.font = 'italic 900 22px Arial'; g.fillText('BOWLING', 0, 0, 104); g.restore();
-  const p = new THREE.CanvasTexture(c); Object.assign(p, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }); const m = new THREE.MeshLambertMaterial({ map: t.body, normalMap: t.normal, side: THREE.DoubleSide }); m.normalScale.set(0.9, 0.9);
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uMask: { value: t.mask }, uPrint: { value: p }, uShirt: { value: new THREE.Color(kit.shirt) }, uPants: { value: new THREE.Color(kit.pants) }, uTrim: { value: new THREE.Color(kit.trim) } }); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uPrint;uniform vec3 uShirt,uPants,uTrim;').replace('#include <map_fragment>', `#include <map_fragment>
-    vec3 mk=texture2D(uMask,vMapUv).rgb;diffuseColor.rgb*=mix(vec3(1.),uShirt,mk.r);diffuseColor.rgb*=mix(vec3(1.),uPants,mk.g);diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*.8,mk.b);
-    vec2 pu=(vMapUv-vec2(${PRINT[0]},${PRINT[1]}))/vec2(${PRINT[2]},${PRINT[3]});vec4 pr=texture2D(uPrint,pu);diffuseColor.rgb=mix(diffuseColor.rgb,pr.rgb*.92,pr.a*step(0.,pu.x)*step(pu.x,1.)*step(0.,pu.y)*step(pu.y,1.));`); }; return m;
-}
+function shirt(t, kit, name) { const p = printer(); printShirt(p, { ink: kit.ink, trim: kit.trim, name, under: 'BOWLING LANES', sponsor: 'BOWLING' }); return kitMaterial(t, kit.shirt, kit.pants, kit.trim, p); }
 const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion(), ID = new THREE.Quaternion(), F = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(0, 1, 0), knee = new THREE.Vector3(), d1 = new THREE.Vector3();
 const at = (n, o) => o.setFromMatrixPosition(n.matrixWorld);
 // Turn a bone so that its child lies along a direction, by the amount k.
@@ -33,17 +26,18 @@ function spin(bone, by) { bone.parent.getWorldQuaternion(w); bone.quaternion.pre
 
 export const RUNUP = 2.35, REST = { x: 0.42, z: 4.15 }; // seconds from the first step to letting go, and where they wait
 const his = (t, kit, name, kind) => { const m = shirt(t, kit, name); starOf(kind).legs(m, t.leg); return m; };
+const heads = new Map(), MOOD = { cheer: 'cheer', sad: 'sad' };
 export class Bowler {
   constructor(scene, assets, kind, kit, name, lane = 0) {
-    const t = assets[kind]; this.name = name; this.lane = lane; this.root = clone(t.scene); scene.add(this.root); if (starOf(kind)) this.root.scale.setScalar(starOf(kind).TALL); this.root.traverse(n => {
-      const j = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (j) (this.j ??= {})[j[1]] = n; if (!n.isMesh) return; const s = n.material.name; n.frustumCulled = false; if (s === 'OwnHood') { n.material = n.material.clone(); n.material.color.set(kit.shirt); return; } if (s.startsWith('Own')) return;
-      n.material = s === 'Kit' ? starOf(kind) ? his(t, kit, name, kind) : shirt(t, kit, name) : s === 'Head' ? new THREE.MeshLambertMaterial({ map: t.head }) : s === 'Hair' ? new THREE.MeshLambertMaterial(t.hair ? { map: t.hair, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : new THREE.MeshLambertMaterial({ color: s === 'Cap' && kit.cap != null ? kit.cap : 0x222222, side: s === 'Cap' ? THREE.DoubleSide : THREE.FrontSide }); if (s === 'Cap') { n.visible = kit.cap != null; this.hatted = true; }
+    const t = assets[kind]; this.kind = kind; this.name = name; this.lane = lane; this.root = clone(t.scene); scene.add(this.root); if (starOf(kind)) this.root.scale.setScalar(starOf(kind).TALL); this.root.traverse(n => {
+      const j = /^Bip01_(.+)$/.exec(n.name.replace(/ /g, '_')); if (j) (this.j ??= {})[j[1]] = n; if (!n.isMesh) return; const s = n.material.name; n.frustumCulled = false; if (s === 'OwnHood') { n.material = n.material.clone(); n.material.color.set(kit.shirt); return; } if (s.startsWith('Own')) return; if (s === 'Head') this.head = n;
+      n.material = s === 'Kit' ? starOf(kind) ? his(t, kit, name, kind) : shirt(t, kit, name) : s === 'Head' ? (heads.get(t) ?? heads.set(t, skin(t.head, t.face)).get(t)) : s === 'Hair' ? new THREE.MeshLambertMaterial(t.hair ? { map: t.hair, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : new THREE.MeshLambertMaterial({ color: s === 'Cap' && kit.cap != null ? kit.cap : 0x222222, side: s === 'Cap' ? THREE.DoubleSide : THREE.FrontSide }); if (s === 'Cap') { n.visible = kit.cap != null; this.hatted = true; }
     });
-    this.raw = ['Spine', 'Spine1', 'Spine2', 'Neck', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot', 'L_UpperArm', 'L_Forearm', 'R_UpperArm', 'R_Forearm'].map(k => this.j[k]).filter(Boolean).map(b => [b, b.quaternion.clone()]);
+    this.look = new Face(this.head, lane + (name.length % 5)); this.raw = ['Spine', 'Spine1', 'Spine2', 'Neck', 'L_Thigh', 'L_Calf', 'L_Foot', 'R_Thigh', 'R_Calf', 'R_Foot', 'L_UpperArm', 'L_Forearm', 'R_UpperArm', 'R_Forearm'].map(k => this.j[k]).filter(Boolean).map(b => [b, b.quaternion.clone()]);
     this.mixer = new THREE.AnimationMixer(this.root); this.act = {}; for (const k of ['idle', 'walk', 'cheer', 'sad']) if (t.clips[k]) { this.act[k] = this.mixer.clipAction(t.clips[k]); if (k === 'sad') { this.act[k].setLoop(THREE.LoopOnce); this.act[k].clampWhenFinished = true; } }
     this.x = REST.x; this.z = REST.z; this.turn = Math.PI; this.face = Math.PI; this.t = -1; this.low = 0; this.hand = new THREE.Vector3(); this.holding = false; this.play('idle'); this.now.time = Math.random() * 3; this.show(true);
   }
-  drop() { this.root.removeFromParent(); this.root.traverse(n => { if (n.isMesh && !n.material.name.startsWith('Own')) n.material.dispose(); }); }
+  drop() { this.root.removeFromParent(); this.root.traverse(n => { if (n.isMesh && !n.material.name.startsWith('Own') && n !== this.head) { n.material.userData.u?.uPrint.value.dispose(); n.material.dispose(); } }); }
   show(on) { this.root.visible = on; }
   play(n, fade = 0.25) { const c = this.act[n] || this.act.idle; if (c === this.now) return; c.reset().setEffectiveWeight(1).play(); if (this.now) this.now.crossFadeTo(c, fade, false); this.now = c; }
   // Bowl. x: where the ball should leave from. let_go is called with the ball's place at that moment.
@@ -51,6 +45,7 @@ export class Bowler {
   go(x, z, face, then) { this.goal = { x, z, face, then }; }
   cheer(on) { this.play(on ? 'cheer' : 'sad'); this.mood = on ? 2.6 : 2.2; }
   update(dt) {
+    if (this.root.visible) this.look.tick(dt, this.t >= 0 ? 'game' : MOOD[this.mood > 0 ? this.now === this.act.cheer ? 'cheer' : 'sad' : ''] || 'calm', starOf(this.kind) ? 0.55 : 1);
     let v = 0; const T = RUNUP;
     if (this.t >= 0) { // four steps, a slide, and stay down on the follow-through
       const t = this.t += dt, k = smooth(t / T), z = mix(this.from.z, 0.62, Math.min(1, k + 0)), x = mix(this.from.x, this.to, smooth(t / T * 1.6)); v = Math.hypot(x - this.x, z - this.z) / dt; this.x = x; this.z = z;

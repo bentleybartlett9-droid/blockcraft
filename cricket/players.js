@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { starOf } from './stars.js';
 import { dressUp, mend, gearMaterial, batMaterial } from './gear.js';
-import { rimmed } from './look.js';
+import { kitMaterial, skin, collar, faceMoves, Face, printer, printShirt } from './cloth.js';
 
 const KINDS = ['fielder1', 'fielder2', 'fielder3', 'fielder4', 'fielder5', 'fielder6', 'bowler', 'spinner', 'keeper', 'batter', 'umpire', 'tarrant', 'tarrantbat', 'louis', 'louisbat', 'hartley', 'hartleybat'], REGULARS = KINDS.slice(0, -6), PICKED = ['fielder1', 'fielder5', 'fielder6', 'bowler', 'fielder3', 'spinner', 'fielder4', 'umpire'], HIS = { test: k => !!starOf(k) };
 // Whose skin and face each body wears, and which kit cut (texture layout) it has.
@@ -17,36 +17,9 @@ const LOUIS = /^louis/, LOOP = new Set(['run', 'jog', 'walk', 'idle', 'ready', '
 // Natural speed of each gait, m/s, at which the planted foot stays exactly still on the grass.
 const GAIT = { run: 3.47 / 0.62, jog: 2.36 / 0.76, walk: 1.485 / 1.1 };
 const WAITS = new Set(['ready', 'idle', 'squat', 'stance', 'cheer', 'sad']), DIVE = 1.47, UP = 0.34; // how far over a dive goes, and how long he is in the air
+const MOOD = { cheer: 'cheer', sad: 'sad', ready: 'game', stance: 'game', squat: 'game', bowl: 'game', catch: 'puff', dive: 'puff', throw: 'puff' }; // what his face does
 const around = a => { a %= Math.PI * 2; return a > Math.PI ? a - Math.PI * 2 : a < -Math.PI ? a + Math.PI * 2 : a; };
 const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-
-// Shirt, trousers and trim are tinted through a mask, so one texture serves every team.
-const PRINT = [0.34, 0.06, 0.32, 0.76]; // the part of the kit's texture that is the shirt, front and back
-function kitMaterial(t, shirt, pants, trim, print) {
-  const m = new THREE.MeshLambertMaterial({ map: t.body, normalMap: t.normal, side: THREE.DoubleSide });
-  m.normalScale.set(0.9, 0.9);
-  m.userData.u = { uMask: { value: t.mask }, uShirt: { value: new THREE.Color(shirt) }, uPants: { value: new THREE.Color(pants) }, uTrim: { value: new THREE.Color(trim) }, uPrint: { value: print } };
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, m.userData.u);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uPrint;uniform vec3 uShirt,uPants,uTrim;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-      vec3 mk=texture2D(uMask,vMapUv).rgb;
-      diffuseColor.rgb*=mix(vec3(1.),uShirt,mk.r);diffuseColor.rgb*=mix(vec3(1.),uPants,mk.g);
-      diffuseColor.rgb=mix(diffuseColor.rgb,uTrim*.8,mk.b);
-      vec2 pu=(vMapUv-vec2(${PRINT[0]},${PRINT[1]}))/vec2(${PRINT[2]},${PRINT[3]});vec4 pr=texture2D(uPrint,pu);diffuseColor.rgb=mix(diffuseColor.rgb,pr.rgb*.92,pr.a*step(0.,pu.x)*step(pu.x,1.)*step(0.,pu.y)*step(pu.y,1.));`); rimmed(s);
-  };
-  return m;
-}
-
-// Skin: pores and wrinkles from the picture itself, a little sheen, and light that gets into the shadows, as it does through real skin.
-function skin(map) {
-  const m = new THREE.MeshPhongMaterial({ map, bumpMap: map, bumpScale: 1, shininess: 16, specular: 0x241c18, emissive: 0x3a2018, emissiveMap: map });
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
-    float eye_=step(.76,vMapUv.y)*step(vMapUv.y,1.),lip_=smoothstep(.055,.03,abs(vMapUv.x-.5))*smoothstep(.383,.392,vMapUv.y)*smoothstep(.428,.418,vMapUv.y),oil_=smoothstep(.12,.0,length((vMapUv-vec2(.5,.30))*vec2(1.6,1.)));
-    material.specularShininess=mix(mix(material.specularShininess,46.,max(lip_,oil_*.4)),190.,eye_);material.specularColor*=1.+eye_*4.5+lip_*2.2+oil_*1.1;`)
-    .replace('#include <opaque_fragment>', 'float veil=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.5);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.6)*veil*.28;\n#include <opaque_fragment>'); rimmed(s, 0.7, 4); };
-  return m;
-}
 
 // Hand somebody the batter's bat, gloves and strokes: the same bones by name, so the gear moves with them.
 function borrow(to, from) {
@@ -60,15 +33,15 @@ export async function loadPeople(want = REGULARS) { // want: only these, for a g
   const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
   const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
-  const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_normal')]); cut[n] = { mask, normal }; }));
+  const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_folds')]); cut[n] = { mask, normal }; }));
   await Promise.all(KINDS.filter(k => k !== 'batter' && !HIS.test(k) && (!FACE[k] || FACE[k] === k) && FOR.some(w => (HIS.test(w) ? 'fielder1' : FACE[w] || w) === k)).map(async n => {
-    const [body, head, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, opacity, ...cut[CUT[n] || 'fielder1'] };
+    const [body, head, face, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), image(n + '_face'), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, face, opacity, ...cut[CUT[n] || 'fielder1'] };
   }));
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
-  for (const k of ['tarrant', 'louis', 'hartley']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), ...await starOf(k).extra(n => image(n, true), file) };
+  let plain = null; for (const k of ['tarrant', 'louis', 'hartley']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), plain: true, face: tex.fielder1.face, normal: await (plain ??= image('fielder1_normal')), ...await starOf(k).extra(n => image(n, true), file) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
   await Promise.all(FOR.map(async k => { const own = !HIS.test(k) && /bat$/.test(k) && k !== 'bat', g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : own ? k.slice(0, -3) : k) + '.glb')); if (own) borrow(g, await L.loadAsync(file('batter.glb'))); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
-    .map(a => [a.name, a])) }; g.scene.traverse(n => { if (n.isMesh && n.material.name === 'Kit') mend(n.geometry); }); if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else if (own) { dressUp(g.scene, k.slice(0, -3), models[k].clips); dressUp(g.scene, 'batter', models[k].clips, 'hair'); } else dressUp(g.scene, k, models[k].clips); }));
+    .map(a => [a.name, a])) }; { const l = []; g.scene.traverse(n => { if (n.isMesh) l.push(n); }); for (const n of l) if (n.material.name === 'Kit') { mend(n.geometry); if (!HIS.test(k)) collar(n.geometry); } else if (n.material.name === 'Head' && !LOUIS.test(k)) await faceMoves(n, HIS.test(k) ? 'fielder1' : FACE[k] || k); } if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else if (own) { dressUp(g.scene, k.slice(0, -3), models[k].clips); dressUp(g.scene, 'batter', models[k].clips, 'hair'); } else dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }
 
@@ -103,7 +76,7 @@ export class Squad {
     if (!this.mats.has(key)) {
       const flat = c => new THREE.MeshLambertMaterial({ color: c });
       this.mats.set(key, slot === 'Gear' ? gearMaterial(kit.cap) : slot === 'Bat' ? batMaterial() : slot === 'Shell' ? new THREE.MeshPhongMaterial({ color: kit.cap, shininess: 95, specular: 0x262626, side: THREE.DoubleSide })
-        : slot === 'Head' ? skin(t.head)
+        : slot === 'Head' ? skin(t.head, t.face)
         : slot === 'Hair' ? new THREE.MeshLambertMaterial(t.opacity ? { map: t.opacity, alphaTest: 0.45, side: THREE.DoubleSide } : { map: t.head }) : slot === 'Cap' ? new THREE.MeshLambertMaterial({ color: kit.cap, side: THREE.DoubleSide })
         : flat(0xffffff));
     }
@@ -140,6 +113,7 @@ export class Player {
       if (/L_?Finger21$/.test(n.name.replace(/ /g, '_'))) this.lHand = n;
       const j = /_(Spine|Spine2|Neck|Head)$/.exec(n.name.replace(/ /g, '_')); if (j) this.joints[j[1]] = { b: n, raw: n.quaternion.clone() };
     });
+    this.look = new Face(this.meshes.find(m => m.userData.slot === 'Head'), index);
     this.mixer = new THREE.AnimationMixer(this.root); this.actions = {};
     for (const k in src.clips) { const a = this.mixer.clipAction(src.clips[k]); if (!LOOP.has(k)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } this.actions[k] = a; }
   }
@@ -147,7 +121,7 @@ export class Player {
     this.asked = k;
     if (HIS.test(this.kind) && (/bat$/.test(this.kind) || /bowler|you/.test(this.role))) k = starOf(this.kind).KIT; // stars wear their own clothes at the cricket
     if (!this.skin) { // a shirt of their own, for the name on the back
-      const c = document.createElement('canvas'); c.width = 256; c.height = 512; this.paper = new THREE.CanvasTexture(c); Object.assign(this.paper, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
+      this.paper = printer();
       this.skin = kitMaterial(this.squad.assets.tex[FACE[this.kind] || this.kind], 0, 0, 0, this.paper); if (HIS.test(this.kind)) starOf(this.kind).legs(this.skin, this.squad.assets.tex[this.kind].leg);
     }
     const u = this.skin.userData.u; u.uShirt.value.set(k.shirt); u.uPants.value.set(k.pants); u.uTrim.value.set(k.trim); this.wears = k;
@@ -156,10 +130,7 @@ export class Player {
   }
   print(name, number) { // surname and number across the back, sponsor on the front
     const ink = this.wears.ink, key = [name, number, ink, !!this.flip].join(), side = this.flip ? -1 : 1; this.tag = [name, number]; if (!ink || key === this.printed) return; this.printed = key;
-    const c = this.paper.image, g = c.getContext('2d'), F = '"Arial Narrow", Arial, sans-serif', at = (u, v) => [(u - PRINT[0]) / PRINT[2] * 256, (v - PRINT[1]) / PRINT[3] * 512]; g.clearRect(0, 0, 256, 512); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink;
-    g.save(); g.translate(...at(0.5, 0.345)); g.rotate(Math.PI); g.scale(side, 1); g.font = `700 24px ${F}`; g.fillText(name.toUpperCase(), 0, 4, 98); g.font = `900 84px ${F}`; g.fillText(String(number), 0, 62); g.restore();
-    if (this.wears.sponsor) { g.save(); g.translate(...at(0.5, 0.595)); g.scale(side, 1); g.font = `italic 900 25px ${F}`; g.fillText(this.wears.sponsor, 0, 0, 120); g.restore(); }
-    this.paper.needsUpdate = true;
+    printShirt(this.paper, { ink, trim: this.wears.trim, name, number, sponsor: this.wears.sponsor, side, badges: !HIS.test(this.kind) });
   }
   // Something to do with his arms, his back or his knees on top of what he is up to. secs: how long. wait: seconds before it starts.
   act(name, secs, wait = 0) { if (!MOVES[name] || (LOUIS.test(this.kind) && !/sulk|loft|rock/.test(name))) return; this.doing = { n: name, t: -wait, T: secs || lasts(name), w: this.doing?.n === name ? this.doing.w : 0 }; }
@@ -251,6 +222,7 @@ export class Player {
     this.lag += dt; const far = Math.hypot(this.pos.x, this.pos.z) > 24, every = far && (this.mode === 'idle' || this.mode === 'ready') ? 0.07 : 0;
     for (const k in this.joints) this.joints[k].b.quaternion.copy(this.joints[k].raw); for (const h of this.held) h.b.quaternion.copy(h.raw);
     if (this.lag >= every) { this.mixer.update(this.lag); this.lag = 0; for (const k in this.joints) this.joints[k].raw.copy(this.joints[k].b.quaternion); for (const h of this.held) h.raw.copy(h.b.quaternion); }
+    if (!this.hidden) this.look.tick(dt, this.mood || MOOD[this.mode] || (this.mode === 'run' && this.vel > 4 ? 'puff' : 'calm'), HIS.test(this.kind) ? 0.55 : 1);
     this.watch(dt, this.gaze || this.focus && { x: this.focus.x, y: 1.6, z: this.focus.z } || ball);
     const go = this.target && !this.trip.back && !this.dive && this.mode === 'run' && !LOUIS.test(this.kind) && !(this.doing?.w > 0) ? Math.max(0, Math.min(1, (this.vel - 2.6) / 2.4)) : 0; this.pump = (this.pump || 0) + (go - (this.pump || 0)) * Math.min(1, dt * 8); if (this.pump > 0.02) sprint(this, this.pump, Math.min(1.25, this.vel / 5.6));
     const d = this.doing; if (d) { d.t += dt; if (d.t > 0) { const on = d.t < d.T && this.mode !== 'bowl' && !this.dive; d.w = Math.max(0, Math.min(1, d.w + (on ? dt / 0.2 : -dt / 0.24))); if (d.w > 0) gesture(this, d.n, d.t, d.w * d.w * (3 - 2 * d.w), this.index); else if (!on) this.doing = null; } }
