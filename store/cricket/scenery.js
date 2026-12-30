@@ -127,8 +127,8 @@ export const wallTexture = () => once('wall', () => metres(4096, 96, 110, 2.4, g
   for (let x = 0; x < 110; x += 2.75) { g.fillStyle = 'rgba(20,24,30,.4)'; g.fillRect(x, 0, 0.06, 2.4); g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${rnd(0, 0.07)})`; g.fillRect(x, 0, 2.75, 2.4); }
   for (let i = 0; i < 70; i++) { g.fillStyle = 'rgba(40,36,30,.12)'; g.fillRect(R() * 110, 0.1, rnd(0.05, 0.2), rnd(0.4, 1.6)); }
   g.fillStyle = '#d9dde0'; g.fillRect(0, 0.02, 110, 0.07); g.fillRect(0, 0.2, 110, 0.03);
-  const T = ['HIT IT HERE', 'HOWZAT!', 'GO BLUES', 'SIX PLEASE!', 'CATCH THIS', 'BAY 13', 'WE LOVE CRICKET', 'NOT OUT!', 'BOWL HIM A BOUNCER', 'HI MUM!', 'REDS ARMY', 'ONE MORE RUN', 'IS IT TEA YET?', 'SWING HARD'];
-  T.forEach((t, i) => { const w = Math.min(6.2, 1.2 + t.length * 0.36), x = i * 7.8 + rnd(0.3, 7.6 - w), a = rnd(-0.015, 0.015), dark = R() < 0.3, ink = t === 'REDS ARMY' ? '#b3202c' : t === 'GO BLUES' ? '#1b3f9e' : INK[i % 4]; g.save(); g.translate(x + w / 2, 0.68); g.rotate(a);
+  const T = ['HIT IT HERE', 'HOWZAT!', 'GO TEAM', 'SIX PLEASE!', 'CATCH THIS', 'ROW ZED', 'WE LOVE CRICKET', 'NOT OUT!', 'BOWL HIM A BOUNCER', 'HI MUM!', 'LOUD MOB', 'ONE MORE RUN', 'IS IT TEA YET?', 'SWING HARD'];
+  T.forEach((t, i) => { const w = Math.min(6.2, 1.2 + t.length * 0.36), x = i * 7.8 + rnd(0.3, 7.6 - w), a = rnd(-0.015, 0.015), dark = R() < 0.3, ink = t === 'LOUD MOB' ? '#b3202c' : t === 'GO TEAM' ? '#1b3f9e' : INK[i % 4]; g.save(); g.translate(x + w / 2, 0.68); g.rotate(a);
     g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(-w / 2 + 0.05, -0.44, w, 0.98); g.fillStyle = dark ? ink : ['#f3f0e6', '#fbf6d8', '#ffffff'][i % 3]; g.beginPath(); g.moveTo(-w / 2, -0.48); g.quadraticCurveTo(0, -0.42, w / 2, -0.48); g.lineTo(w / 2, 0.46); g.quadraticCurveTo(0, 0.53, -w / 2, 0.46); g.fill();
     for (let k = 0; k < 5; k++) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(-w / 2 + R() * w, -0.44, 0.12, 0.9); } g.fillStyle = dark ? '#fff' : ink; g.font = '900 0.66px "Arial Narrow",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, 0.03, w - 0.35); g.restore(); });
 }));
@@ -165,7 +165,7 @@ export function crowdFlags(spots, time, excite) {
 }
 
 // Signs people hold up. Fours and sixes come out for a four or a six; the rest are up now and then, and all of them when something happens.
-const SAY = [['4', '#1b3f9e', '#ffffff'], ['6', '#c21f2b', '#ffffff'], ['HOWZAT!', '#f7f3e4', '#b3202c'], ['HI MUM!', '#ffe45c', '#141414'], ['4', '#f2b51d', '#141414'], ['6', '#f7f3e4', '#c21f2b'], ['HIT IT HERE', '#f7f3e4', '#1b3f9e'], ['WE LOVE CRICKET', '#d9f0ff', '#1b3f9e'], ['4', '#0c6b3c', '#ffffff'], ['6', '#5b2a8a', '#ffe45c'], ['BOOM!', '#ff7a1a', '#ffffff'], ['BAT ALL DAY', '#f7f3e4', '#0c6b3c'], ['4', '#f7f3e4', '#1b3f9e'], ['6', '#ffe45c', '#141414'], ['MY BOSS THINKS IM SICK', '#f7f3e4', '#141414'], ['GO BLUES', '#1b3f9e', '#ffd02e']];
+const SAY = [['4', '#1b3f9e', '#ffffff'], ['6', '#c21f2b', '#ffffff'], ['HOWZAT!', '#f7f3e4', '#b3202c'], ['HI MUM!', '#ffe45c', '#141414'], ['4', '#f2b51d', '#141414'], ['6', '#f7f3e4', '#c21f2b'], ['HIT IT HERE', '#f7f3e4', '#1b3f9e'], ['WE LOVE CRICKET', '#d9f0ff', '#1b3f9e'], ['4', '#0c6b3c', '#ffffff'], ['6', '#5b2a8a', '#ffe45c'], ['BOOM!', '#ff7a1a', '#ffffff'], ['BAT ALL DAY', '#f7f3e4', '#0c6b3c'], ['4', '#f7f3e4', '#1b3f9e'], ['6', '#ffe45c', '#141414'], ['MY BOSS THINKS IM SICK', '#f7f3e4', '#141414'], ['GO TEAM', '#1b3f9e', '#ffd02e']];
 export function crowdSigns(spots, time, excite, call) {
   const c = canvas(1024, 768), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   SAY.forEach(([t, bg, ink], i) => { const x = i % 4 * 256, y = Math.floor(i / 4) * 192; g.fillStyle = bg; g.fillRect(x, y, 256, 192); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(x + 10, y + 10, 236, 172); g.fillStyle = ink; if (t.length === 1) { g.font = '900 178px Arial,sans-serif'; g.fillText(t, x + 128, y + 104); return; }

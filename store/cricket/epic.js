@@ -98,7 +98,7 @@ export function vinceMet(c, off, final, won, pay) { // after a match where he bo
 export const friend = c => c.tale?.ch >= 5; // he is on your side now
 
 // ---------- the club where it all started ----------
-export const BUILD = { seats: ['Seats', ['Hay bales', 'Two rows of benches', 'A small stand', 'A proper grandstand']], lights: ['Lights', ['A torch', 'Two poles', 'Four poles', 'Real towers']], rooms: ['Clubrooms', ['An old shed', 'New paint and a verandah', 'A second building', 'Flags and a balcony']], shop: ['Food and drink', ['An esky', 'A snag stall', 'A food van', 'A whole row of stalls']] }, COST = [90, 220, 480];
+export const BUILD = { seats: ['Seats', ['Hay bales', 'Two rows of benches', 'A small stand', 'A proper grandstand']], lights: ['Lights', ['A torch', 'Two poles', 'Four poles', 'Real towers']], rooms: ['Clubrooms', ['An old shed', 'New paint and a verandah', 'A second building', 'Flags and a balcony']], shop: ['Food and drink', ['An ice box', 'A snag stall', 'A food van', 'A whole row of stalls']] }, COST = [90, 220, 480];
 export const built = c => sum(Object.values(c.ground)), gate = c => built(c) * 3;
 export function build(c, k) { const lv = c.ground[k]; if (lv >= 3 || c.coins < COST[lv]) return false; c.coins -= COST[lv]; c.ground[k]++; if (k === 'lights' && !lv) c.nets++; return true; }
 export const groundWord = n => n >= 12 ? 'The best little ground in the bush' : n >= 9 ? 'People drive for hours to see it' : n >= 6 ? 'It is starting to look like something' : n >= 3 ? 'A bit of a crowd on Saturdays' : n ? 'A coat of paint goes a long way' : 'A paddock with a mower';

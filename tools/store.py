@@ -24,10 +24,12 @@ SWAP = [
     ('cricket/bats.js', 'A longneck of Coopers Pale Ale.', 'A longneck of pale ale.'), ('cricket/bats.js', "g.fillText('Coopers', 0", "g.fillText('Longneck', 0"), ('cricket/bats.js', 'a longneck of Coopers Pale', 'a longneck of pale'),
     ('cricket/bats.js', '#0c6b3a', '#1d3f7a'), ('cricket/bats.js', '#b3241c', '#b85a12'), ('cricket/bats.js', 'grip: 0x1f8a4c', 'grip: 0x24508f'),
     ('cricket/bats.js', 'Gatorade bottle bong, hose and all.', 'Sports drink bottle bong, hose and all.'), ('cricket/bats.js', "'GATORADE'", "'GUZZLER'"), ('cricket/bats.js', "g.fillText('G', 0, 8, 210)", "g.fillText('H', 0, 8, 210)"), ('cricket/bats.js', "'BLUE BOLT'", "'BLUE STUFF'"), ('cricket/bats.js', "g.strokeStyle = '#0c318a'; g.lineWidth = 12;", "g.strokeStyle = 'rgba(0,0,0,0)';"), ('cricket/bats.js', " bolt(0.86, '#f47b20');", ''),
+    ('cricket/bats.js', 'A bag of coke on a cricket bat handle.', 'A bag of white powder on a cricket bat handle.'), ('cricket/epic.js', "'An esky'", "'An ice box'"),
+    ('cricket/scenery.js', "'GO BLUES'", "'GO TEAM'"), ('cricket/scenery.js', "'REDS ARMY'", "'LOUD MOB'"), ('cricket/scenery.js', "'BAY 13'", "'ROW ZED'"), ('sports/rooms.js', "'UP THE PIES'", "'UP THE EMUS'"),
     ('cricket/tarrant.js', 'Loves bags on a Saturday night. Short king.', 'Can never find his kit bag. Short king.'),
 ]
 EVERY = [('KOOKA COLA', 'KOOKA FIZZ'), ('BILLABONG BANK', 'WATERHOLE BANK'), ('ORROROO CRICKET CLUB', 'COUNTRY CRICKET CLUB'), ('ORROROO TENNIS CLUB', 'COUNTRY TENNIS CLUB'), ('Open this page in your Quest browser to play in VR, or play on this screen.', 'Play it on your headset, or right here on this screen.')]
-BANNED = r"\bMCG\b|\bSCG\b|Gabba\b|Bellerive|Adelaide|Sydney|Brisbane|\bPerth\b|Hobart|Melbourne|Kolkata|Eden Gardens|\bLord'?s\b|\bM\.?C\.?G\b|Coopers|Gatorade|Gay |GAY |Nichols\b|KOOKA COLA|BILLABONG|Kookaburra|Coca|Wimbledon|\bIPL\b|\bICC\b|Slazenger|Wilson|Adidas|Nike|jsdelivr"
+BANNED = r"\bMCG\b|\bSCG\b|Gabba\b|Bellerive|Adelaide|Sydney|Brisbane|\bPerth\b|Hobart|Melbourne|Kolkata|Eden Gardens|\bLord'?s\b|\bM\.?C\.?G\b|Coopers|Gatorade|Gay |GAY |Nichols\b|KOOKA COLA|BILLABONG|Kookaburra|Coca|Wimbledon|\bIPL\b|\bICC\b|Slazenger|Wilson|Adidas|Nike|jsdelivr|\bcoke\b|'An esky|GO BLUES|REDS ARMY|BAY 13|UP THE PIES|Barmy|Baggy Green|Big Bash|The Ashes|Hawk-Eye|Red Bull|Middle Stump|Head Pin Lanes"
 
 def text(f): return f.endswith(('.js', '.html', '.json', '.md', '.css'))
 def lib(tmp):
