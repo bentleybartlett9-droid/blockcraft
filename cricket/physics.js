@@ -196,6 +196,7 @@ export function chooseDelivery(kind, level, off, sixes = false, style = null, on
 
 // ---------- bat on ball ----------
 // ball moves p0->p1 while the bat moves poseA->poseB ({p,q}); batV/batW are its velocity and spin at the hand.
+const RISE = 0.75;
 export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, kind = { w: 1, len: 1, power: 1, sweet: 1 }) {
   const near = Math.min(Math.hypot(p0.x - poseB.p.x, p0.y - poseB.p.y, p0.z - poseB.p.z),
     Math.hypot(p1.x - poseB.p.x, p1.y - poseB.p.y, p1.z - poseB.p.z));
@@ -247,9 +248,13 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
       const x = mix(out.x / flat, bv.x / swing, L.aim), z = mix(out.z / flat, bv.z / swing, L.aim), k = Math.hypot(x, z) || 1; out.x = x / k * flat; out.z = z / k * flat;
       const low = -flat * mix(0.6, 0.06, Math.min(1, L.guide * 2)); if (out.y < low) out.y = low; // not driven straight into the turf
     }
+    // It goes up about as much as the bat was going up. Left alone it leaves far steeper than that, and an ordinary follow-through skies everything.
+    if (!edge && swing > 4 && out.y > 0 && out.x * bv.x + out.z * bv.z > 0) {
+      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), rise = Math.max(0.03, Math.atan2(bv.y, swing)); if (el > rise) { const e1 = mix(el, rise, RISE), c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
+    }
     // Beating the infield is easy; clearing the rope takes a hard swing out of the middle.
     if (!edge && quality > 0.4 && flat > 8) { // well hit and going up: ease it towards the angle that carries furthest
-      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.85 ? 0.75 : el > 0.1 && el < 0.52 ? 0.52 : el, e1 = mix(el, to, Math.min(1, L.guide * 1)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
+      const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.75 ? 0.62 : el > 0.19 && el < 0.5 ? 0.5 : el, e1 = mix(el, to, Math.min(1, L.guide * 1)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
     }
     const s = len(out), fast = 20, most = mix(24, 40, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
     if (s > want) for (const a of ['x', 'y', 'z']) out[a] *= want / s;

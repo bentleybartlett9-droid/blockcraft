@@ -73,11 +73,17 @@ const light = c => (0.3 * (c >> 16 & 255) + 0.59 * (c >> 8 & 255) + 0.11 * (c & 
 const apart = (a, b) => Math.hypot((a >> 16 & 255) - (b >> 16 & 255), (a >> 8 & 255) - (b >> 8 & 255), (a & 255) - (b & 255));
 const make = (all, land) => Object.fromEntries(Object.entries(all).map(([n, [[shirt, pants, trim, cap], line, bowl, eleven]]) => [n, { n, land, line, bowl: bowl.split(','), eleven, look: { shirt, pants, trim, cap, sponsor: land ? n.toUpperCase() : n.split(' ').at(-1).toUpperCase() } }]));
 export const HOMES = { Australia: 'mcg', England: 'lords', India: 'eden', 'New Zealand': 'alps', 'South Africa': 'table', 'West Indies': 'palm', Pakistan: 'lahore', 'Sri Lanka': 'fort', Bangladesh: 'delta', Afghanistan: 'kite', Ireland: 'emerald', Zimbabwe: 'baobab' }; // where each country plays
+// The money league: six made-up sides, each with stars from all over the world.
+const BIG = {
+  'Neon Jellyfish': [[0xff3fb4, 0x3b1a6b, 0x4dfff0, 0x2a1050], 'They glow, and they sting.', 'mystery,death,leftfast'], 'Turbo Kangaroos': [[0xff7a1a, 0x1c2f6b, 0xffffff, 0x14224f], 'Everything at full speed.', 'express,fast,quick'], 'Disco Llamas': [[0xa05cff, 0x20123f, 0xffe04d, 0x180c30], 'Spin, and a lot of dancing.', 'leg,leftwrist,off'],
+  'Cosmic Cockatoos': [[0xf7f7ff, 0x1a1440, 0xffd400, 0x1a1440], 'Very loud, from a long way up.', 'seam,swing,mystery'], 'Lava Geckos': [[0xe0301e, 0x22120f, 0xffb21e, 0x180b09], 'Small, hot, and stuck to you.', 'fast,cutter,leg'], 'Moonlight Moose': [[0x2aa5c9, 0x0e2238, 0xe9f6ff, 0x0a1828], 'Huge. Slow to turn around.', 'leftswing,fast,flight'],
+};
+export const SMASH = Object.fromEntries(Object.entries(make(BIG, false)).map(([n, q], i) => { const N = Object.keys(COUNTRY); return [n, { ...q, eleven: Array.from({ length: 11 }, (_, j) => COUNTRY[N[(i * 2 + j * 5 + (j > 5 ? 1 : 0)) % N.length]][3].split(',')[j]).join(',') }]; }));
 export const INFO = { ...make(CLUB, false), ...make(COUNTRY, true) }, CLUBS = Object.keys(CLUB), NATIONS = Object.keys(COUNTRY), LEAGUES = [CLUBS.slice(0, 17), CLUBS.slice(17, 34), CLUBS.slice(34)];
 
 // Careers used to start against real towns. A season already under way keeps them, in a club's colours.
 const TOWN = { Carrieton: 'Highland Bears', Peterborough: 'Ironbark Miners', Jamestown: 'Northern Comets', Booleroo: 'Harbour Kings', Wilmington: 'Island Storm', Quorn: 'River Tigers', Hawker: 'Outback Emus', Melrose: 'Volcano Vipers', Burra: 'Galah Hill', Cradock: 'Tin Shed Terriers' };
-export const team = n => INFO[n] || INFO[TOWN[n]] || null;
+export const team = n => INFO[n] || SMASH[n] || INFO[TOWN[n]] || null;
 export const bowlers = n => team(n)?.bowl.map(k => STYLES[k].name) || [];
 // Five bowlers for an innings: their three, and two more who change every match. Quick and slow take turns as far as they can.
 export function attackOf(n, spare, r = Math.random) {

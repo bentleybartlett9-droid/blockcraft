@@ -1,6 +1,7 @@
 // The life around the matches of a career: contracts, team-mates, rivals, the captaincy, awards night, records, tours and the World Cup.
 // Rules only: no graphics in here. career.js calls these, and the pages are in lifepage.js.
 import { HOMES, team } from './teams.js';
+import { england, urnOn, moneyOn } from './epic.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], cap = (v, a, b) => Math.min(b, Math.max(a, v)), sum = a => a.reduce((x, y) => x + y, 0), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const DASH = 'Dash Holloway'; // the other young batter everybody talks about. Wherever you go, he turns up too
 const HOME = 'Australia', ENOUGH = [15, 20, 30, 40], WANT = [30, 45, 65, 60]; // a poor season, and a very good one
@@ -68,7 +69,7 @@ export const toss = c => !c.cap ? undefined : Math.random() < 0.5 ? c.plan.first
 
 // ---------- records ----------
 export function noteMatch(c, m, o) { // o: { won, foe, mode, trip }
-  const y = c.yr, R = c.rec, s = c.season; if (!o.trip) { y.m++; if (o.won) y.w++; }
+  const y = c.yr, R = c.rec, s = c.season; if (!o.trip) { y.m++; if (o.won) y.w++; } if (o.big) { y.r += m.runs; y.b += m.balls; y.f += m.fours; y.s += m.sixes; if (c.cap) c.spirit = Math.round(cap(c.spirit + (o.won ? 6 : -5), 0, 100)); return; } // a big moment is only the end of an innings
   for (const i of m.inns) { if (!o.trip) { y.inns++; if (i.out) y.outs++; if (i.r > y.hs || (i.r === y.hs && !i.out)) { y.hs = i.r; y.no = !i.out; } if (i.r >= 100) y.hun++; else if (i.r >= 50) y.fif++; } R.top.push({ r: i.r, no: !i.out, b: i.b, foe: o.foe, s, mode: o.mode }); if (i.b >= 15) { const n = Math.round(i.r / i.b * 100); if (!R.rate || n > R.rate.n) R.rate = { n, r: i.r, b: i.b, foe: o.foe, s }; } }
   if (!o.trip) { y.r += m.runs; y.b += m.balls; y.f += m.fours; y.s += m.sixes; } R.top = R.top.sort((a, b) => b.r - a.r || (b.no ? 1 : 0) - (a.no ? 1 : 0)).slice(0, 5); if (m.sixes && m.sixes > (R.six?.n || 0)) R.six = { n: m.sixes, foe: o.foe, s }; R.run = o.won ? (R.run || 0) + 1 : 0; R.best = Math.max(R.best || 0, R.run);
   if (c.cap) c.spirit = Math.round(cap(c.spirit + (o.won ? 6 : -5), 0, 100));
@@ -77,7 +78,7 @@ export function noteMatch(c, m, o) { // o: { won, foe, mode, trip }
 // ---------- the end of a season: a line in the history book, and a night out in a bow tie ----------
 const SILLY = [['Best Afternoon Tea', 'four plates of sandwiches'], ['Loudest Appeal', 'heard in the next town'], ['Worst Haircut', 'cut it on the bus'], ['Sleepiest Fielder', 'missed two overs'], ['Best Excuse', '"the sun was in my ear"'], ['Muddiest Trousers', 'had to be hosed down'], ['Longest Shower', 'the hot water ran out in March']];
 export function closeYear(c, o) { // o: { club, name, place, champ, cut }
-  const y = c.yr, T = runTable(c, o.name), avg = y.inns ? Math.round(y.r / y.inns * 10) / 10 : 0, got = [], items = [];
+  const y = c.yr, T = runTable(c, o.name), avg = c.made?.length ? Math.round(sum(c.made) / c.made.length * 10) / 10 : 0, got = [], items = [];
   const add = (id, title, l, unit, coins) => { const top = l.slice(0, 3), you = !!top[0]?.me; if (!top.length) return; items.push({ id, title, noms: top.map(q => [q.n, `${q.v} ${unit}`, q.t || '', !!q.me]), you, coins }); if (you) { got.push(title); c.shelf.push({ id, t: title, s: c.season, tier: c.tier }); } };
   add('runs', 'Most Runs in the League', T.map(q => ({ ...q, v: q.r })), 'runs', 60);
   add('sixes', 'Biggest Hitter', [...T].sort((a, b) => b.s - a.s || (b.me ? 1 : -1)).map(q => ({ ...q, v: q.s })), 'sixes', 30);
@@ -101,17 +102,18 @@ export function invite(c, runs, was) { // between two seasons. ask: you have not
   const S = c.season, last = c.hist.at(-1); if (S % 2 === 1 && (c.tier === 3 || (was >= 1 && runs >= WANT[was]))) { // season 2, 4, 6 has just ended
     const l = [...LANDS].sort(() => Math.random() - 0.5), g = [...GROUNDS].sort(() => Math.random() - 0.5); c.trip = { ask: true, cup: true, call: c.tier < 3, side: HOME, at: 0, w: 0, res: [], ms: l.slice(0, 5).map((foe, i) => ({ foe, ground: i === 4 ? 'mcg' : g[i], title: i < 3 ? `World Cup, match ${i + 1} of 3` : i === 3 ? 'World Cup semi-final' : 'World Cup final' })) }; return;
   }
-  if (c.tier < 3 && S % 2 === 1) return; const land = pick((NEAR[c.tier] || LANDS).filter(n => n !== c.trips.at(-1)?.land)); c.trip = { ask: true, land, at: 0, w: 0, res: [], ms: [1, 2, 3].map(i => ({ foe: land, ground: HOMES[land], title: `Tour of ${land}, match ${i} of 3` })) };
+  if (c.tier < 3 && S % 2 === 1) return; if (c.tier === 3 && c.urn && S - (c.urn.last ?? -9) >= 4) { c.urn.last = S; england(c); return; } const land = pick((NEAR[c.tier] || LANDS).filter(n => n !== c.trips.at(-1)?.land)); c.trip = { ask: true, land, at: 0, w: 0, res: [], ms: [1, 2, 3].map(i => ({ foe: land, ground: HOMES[land], title: `Tour of ${land}, match ${i} of 3` })) };
 }
 export const away = c => !!c.trip && !c.trip.ask, leg = c => away(c) ? c.trip.ms[c.trip.at] : null;
 export function go(c, yes) { if (!c.trip) return; if (yes) { c.trip.ask = false; return; } c.trip = null; }
 export function tripOn(c, res, out) { // another match of it has been played
   const t = c.trip; t.res.push(res); if (res > 0) t.w++; t.at++; let over = false, won = false;
-  if (t.cup) {
+  if (t.urn || t.money) { const q = (t.urn ? urnOn : moneyOn)(c, t, res, out); if (q) { over = true; won = q.won; } }
+  else if (t.cup) {
     if (t.at === 3) { if (t.w >= 2) out.push(`${many(t.w, 'win')} from three. You are in the World Cup semi-final!`); else if (t.w === 1 && Math.random() < 0.4) out.push('One win, but you squeeze through on run rate. Into the semi-final!'); else { over = true; out.push('Not enough wins. The World Cup goes on without you.'); } }
     else if (t.at > 3) { if (res <= 0) { over = true; out.push(t.at === 4 ? 'Beaten in the World Cup semi-final. So close.' : 'Beaten in the World Cup final. Second best in the world.'); } else if (t.at === 5) { over = won = true; } else out.push('You are in the World Cup final!'); }
     if (won) { c.wc++; c.shelf.push({ id: 'wc', t: 'World Cup', s: c.season - 1, tier: 3 }); out.push('You have won the World Cup!'); }
   } else if (t.at >= 3) { over = true; won = t.w >= 2; const l = t.res.filter(r => r < 0).length; out.push(won ? `You win the tour of ${t.land}, ${t.w}-${l}!` : t.w === l ? `The tour of ${t.land} ends level.` : `You lose the tour of ${t.land}, ${l}-${t.w}.`); if (won) { c.tours[t.land] = (c.tours[t.land] || 0) + 1; c.shelf.push({ id: 'tour', t: `Tour of ${t.land}`, s: c.season - 1, tier: c.tier, land: t.land }); } }
-  if (over) { c.trips.push({ cup: !!t.cup, land: t.land || '', won, w: t.w, n: t.res.length, s: c.season - 1 }); c.trip = null; } return { over, won };
+  if (over) { c.trips.push({ cup: !!t.cup, ...(t.urn ? { urn: 1 } : t.money ? { money: t.side } : {}), land: t.land || '', won, w: t.w, n: t.res.length, s: c.season - 1 }); c.trip = null; } return { over, won };
 }
 export const newYear = c => { c.yr = freshYear(); c.mates = {}; newRace(c); };

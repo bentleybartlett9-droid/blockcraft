@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FIELD } from './physics.js';
 import { COUNTRY } from './country.js';
 import { treeTextures, foliage, roofTexture, cityTexture, boardTexture, wallTexture, boxTexture, concourseTexture, crowdFlags, crowdSigns } from './scenery.js';
-import { buildHill } from './hill.js';
+import { buildHill, UP, DOWN } from './hill.js';
+import { grown, buildClub } from './homeclub.js';
 import { GROUNDS_ABROAD, buildView } from './abroad.js';
 
 const RAD = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -56,6 +57,7 @@ export const GROUNDS = {
   ...GROUNDS_ABROAD,
 };
 
+const GREEN = GROUNDS.village; export function growVillage(g, name) { GROUNDS.village = g ? grown(GREEN, g, name) : GREEN; } // your old club's ground in a career, or the plain Village Green
 export function buildGround(id, { tex, people, ads, screenTex, time, excite, call, wave, hit, turf, renderer, tv }) {
   const G = GROUNDS[id], group = new THREE.Group(); group.position.z = FIELD.cz; const own = [];
   const keep = x => (own.push(x), x), col = new THREE.Color(), pos = [], cols = [], idx = [];
@@ -124,7 +126,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
       { // a lattice truss, shallow at the front and deep at the back
         const N = 6, up = k => [r0 + 0.8 + (L - 1.2) * k, y0 - 0.65 + (y1 - y0) * k], dn = k => { const [z, y] = up(k); return [z, y - 0.5 - k * 1.7]; }; bar(...up(0), ...up(1), 0.24); bar(...dn(0), ...dn(1), 0.2);
         for (let q = 0; q < N; q++) { bar(...dn(q / N), ...up((q + 0.5) / N), 0.12); bar(...up((q + 0.5) / N), ...dn((q + 1) / N), 0.12); } }
-      if (i % 2 === 0) { const x = tiers.at(-1).r0 + tiers.at(-1).rows * 1.08 - 0.4, h = roofY(x) - 12, c = new THREE.CylinderGeometry(0.26, 0.32, h, 8); c.translate(0, 12 + h / 2 - 0.6, x); c.rotateY(a * RAD); steel.push(c); }
+      if (i % 2 === 0) { const x = tiers.at(-1).r0 + tiers.at(-1).rows * 1.08 - 0.4, low = roofY(x) < 14 ? 1 : 12, h = roofY(x) - low, c = new THREE.CylinderGeometry(0.26, 0.32, h, 8); c.translate(0, low + h / 2 - 0.6, x); c.rotateY(a * RAD); steel.push(c); }
       if (roof.mast && (roof.mastAll || i % 2 === 0)) { const R = roof.mastAt ? r0 + roof.mastAt : r1 - 7, yb = roofY(R); bar(R, yb, R, yb + roof.mast, roof.mastAt ? 0.3 : 0.4); bar(r0 + 0.6, y0 + 0.4, R, yb + roof.mast - 0.4, 0.09); bar(R, yb + roof.mast - 0.4, r1 - 1, y1 + 0.4, 0.09); }
       if (!roof.sail && !roof.shell) { const l = new THREE.BoxGeometry(2.4, 0.12, 0.35); l.translate(0, y0 - 0.65, r0 + 0.7); l.rotateY(a * RAD); lit.push(l); } }
   }
@@ -158,7 +160,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
     put(gable(W + 1.6, p.small ? 4 : 5.2, D + 2.4, 0, y, -0.6), green); for (const x of [-W * 0.32, W * 0.32]) { put(gable(7, 3.8, D * 0.7, x, y + 0.1, 2.6, true), green, 1.1); put(gable(5.6, 2.9, 0.2, x, y + 0.35, 2.7 + D * 0.35, true), cream); }
     if (p.clock) { put(box(4, 6.5, 4, 0, y + 4.6, 0), cream); put(new THREE.ConeGeometry(3.6, 4.6, 4).rotateY(Math.PI / 4).translate(0, y + 10.1, 0), green); put(new THREE.CylinderGeometry(1.35, 1.35, 0.2, 20).rotateX(Math.PI / 2).translate(0, y + 5.7, 2.05), 0xffffff, 1.3); put(box(0.14, 1, 0.1, 0, y + 6.1, 2.2), 0x111111); put(box(0.7, 0.14, 0.1, 0.3, y + 5.7, 2.2), 0x111111); put(new THREE.CylinderGeometry(0.06, 0.06, 5, 5).translate(0, y + 14.4, 0), 0xeeeeee); put(box(2, 1.1, 0.05, 1, y + 16.2, 0), 0x24408e); }
   }
-  // ---- grass bank, trees, scoreboard, cathedral ----
+  if (G.grown) buildClub(G, { add, at, strip, box, arcRow, person, up: UP, down: DOWN });
   // ---- grass hill, trees, scoreboard, cathedral ----
   let hill = null; const compileSun = s => solidSun(s); if (G.hill) { hill = buildHill({ from: G.hill[0], to: G.hill[1], wide: G.hillEnds, keep, group, add, at, person, sunlit, compile: compileSun, turf, time }); spots.push(...hill.spots); signs.push(...hill.signs); }
   const leaves = [], outback = COUNTRY[id]?.({ row, group, keep, tex, renderer, sun: SUN, time });
@@ -184,7 +186,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
     const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w * Z, 9.4 * Z)), keep(new THREE.MeshBasicMaterial({ map: keep(boardTexture()) }))); m.position.set(Math.sin(a * RAD) * (R - 1.62), y - 0.3 + 7.6 * Z, Math.cos(a * RAD) * (R - 1.62)); m.rotation.y = a * RAD + Math.PI; m.userData.themed = true; group.add(m);
   } else if (G.board) { const small = !!G.fence, a = G.board, R = G.out || (G.club ? 82  : small ? 74 : 99), y = small ? 0 : 8, w = small ? 14 : 31, h = small ? 6.2 : 14; add(at(box(w, h, 3, 0, y + h / 2 + (small ? 1.2 : 1.5), 0), a, R), 0x1d2b22); add(at(box(w + 0.8, 0.5, 3.6, 0, y + h + (small ? 1.4 : 1.8), 0), a, R), 0xe6dcc0); for (const x of [-w / 2 + 0.6, w / 2 - 0.6]) add(at(box(0.5, 3, 0.5, x, y + 0.5, 0), a, R), 0x2a3a30);
     if (!small) { const s = new THREE.Shape(); s.moveTo(-4, 0); s.lineTo(4, 0); s.lineTo(0, 2.6); add(at(new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, y + h + 2, 0.6), a, R), 0xe6dcc0); add(at(new THREE.CylinderGeometry(0.8, 0.8, 0.15, 18).rotateX(Math.PI / 2).translate(0, y + h + 2.9, 1.7), a, R), 0xffffff, 1.3); }
-    const t = keep(tex(1024, 470, g => { g.fillStyle = '#18241c'; g.fillRect(0, 0, 1024, 470); g.fillStyle = '#f2efe2'; g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.fillText(G.club || (small ? 'VILLAGE CRICKET CLUB' : 'SCOREBOARD'), 512, 44); g.font = '600 26px Georgia,serif'; ['BATSMEN', 'BOWLERS'].forEach((s, i) => g.fillText(s, 250 + i * 524, 88)); for (let c = 0; c < 2; c++) for (let r = 0; r < 9; r++) { g.fillStyle = r % 2 ? '#22332a' : '#1c2b22'; g.fillRect(24 + c * 512, 104 + r * 39, 464, 36); g.fillStyle = '#f2efe2'; g.textAlign = 'left'; g.font = '600 25px Georgia,serif'; g.fillText(pick(['HARRIS', 'WALSH', 'TAYLOR', 'SINGH', 'OBRIEN', 'COOPER', 'NGUYEN', 'MURRAY', 'KELLY', 'PATEL']), 40 + c * 512, 131 + r * 39); g.textAlign = 'right'; g.fillText(String(Math.floor(Math.random() * 90)), 470 + c * 512, 131 + r * 39); } })), m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w - 1, h - 0.8)), keep(new THREE.MeshBasicMaterial({ map: t }))); m.position.set(Math.sin(a * RAD) * (R - 1.55), y + h / 2 + (small ? 1.2 : 1.5), Math.cos(a * RAD) * (R - 1.55)); m.rotation.y = a * RAD + Math.PI; m.userData.themed = true; group.add(m); }
+    const t = keep(tex(1024, 470, g => { g.fillStyle = '#18241c'; g.fillRect(0, 0, 1024, 470); g.fillStyle = '#f2efe2'; g.font = '700 34px Georgia,serif'; g.textAlign = 'center'; g.fillText(G.club || G.sign || (small ? 'VILLAGE CRICKET CLUB' : 'SCOREBOARD'), 512, 44); g.font = '600 26px Georgia,serif'; ['BATSMEN', 'BOWLERS'].forEach((s, i) => g.fillText(s, 250 + i * 524, 88)); for (let c = 0; c < 2; c++) for (let r = 0; r < 9; r++) { g.fillStyle = r % 2 ? '#22332a' : '#1c2b22'; g.fillRect(24 + c * 512, 104 + r * 39, 464, 36); g.fillStyle = '#f2efe2'; g.textAlign = 'left'; g.font = '600 25px Georgia,serif'; g.fillText(pick(['HARRIS', 'WALSH', 'TAYLOR', 'SINGH', 'OBRIEN', 'COOPER', 'NGUYEN', 'MURRAY', 'KELLY', 'PATEL']), 40 + c * 512, 131 + r * 39); g.textAlign = 'right'; g.fillText(String(Math.floor(Math.random() * 90)), 470 + c * 512, 131 + r * 39); } })), m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w - 1, h - 0.8)), keep(new THREE.MeshBasicMaterial({ map: t }))); m.position.set(Math.sin(a * RAD) * (R - 1.55), y + h / 2 + (small ? 1.2 : 1.5), Math.cos(a * RAD) * (R - 1.55)); m.rotation.y = a * RAD + Math.PI; m.userData.themed = true; group.add(m); }
   if (G.river) { // the Derwent, the far shore, and the mountain behind the city
     const ring = (r0, y0, r1, y1, a0, a1, c, k = 1) => { const g = new THREE.RingGeometry(r0, r1, 40, 1, (a0 - 90) * RAD, (a1 - a0) * RAD).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = Math.hypot(p.getX(i), p.getZ(i)); p.setY(i, y0 + (y1 - y0) * (q - r0) / (r1 - r0)); } add(g, c, k); }; ring(122, 0.4, 268, 5, 60, 226, 0x5b8099, 1.15);
     const ridge = (R, a0, a1, f, c, k) => { const p = [], n = 70, P = (i, y) => { const a = (a0 + (a1 - a0) * i / n) * RAD; return [Math.sin(a) * R, y, Math.cos(a) * R]; }; for (let i = 0; i < n; i++) { const y = f(i / n), z = f((i + 1) / n); p.push(...P(i, 0), ...P(i, y), ...P(i + 1, z), ...P(i, 0), ...P(i + 1, z), ...P(i + 1, 0)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); add(g, c, k, (x, y) => 0.8 + y * 0.004); }, wob = (t, s) => Math.sin(t * 31 + s) * 0.5 + Math.sin(t * 67 + s * 2) * 0.3 + Math.sin(t * 143 + s) * 0.2;

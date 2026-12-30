@@ -4,7 +4,7 @@ import { FIELD } from './physics.js';
 
 const RAD = Math.PI / 180, R = Math.random, rnd = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // Which of the 64 painted people are on their feet and which are sitting down with nothing in the air. Row 1 is the top one.
-const UP = [1, 5, 9, 13, 18, 19, 22, 23, 26, 27, 30, 31].map(i => [i, 0]), DOWN = []; for (let i = 0; i < 32; i++) { if (i < 16 || i % 4 !== 3) DOWN.push([i, 1]); if (i < 16 ? i % 4 !== 1 : i % 4 === 1) DOWN.push([i, 0]); }
+export const UP = [1, 5, 9, 13, 18, 19, 22, 23, 26, 27, 30, 31].map(i => [i, 0]), DOWN = []; for (let i = 0; i < 32; i++) { if (i < 16 || i % 4 !== 3) DOWN.push([i, 1]); if (i < 16 ? i % 4 !== 1 : i % 4 === 1) DOWN.push([i, 0]); }
 const PROFILE = [[70.6, 0.9], [71, 1], [78, 3.2], [84, 5.2], [91, 7.1], [97, 8.2], [104, 8.8], [125, 8.6], [150, 2]];
 
 export function buildHill({ from, to, clearAt = 180, keep, group, add, at, person, sunlit, compile, turf, time, wide = [10, 8] }) {
