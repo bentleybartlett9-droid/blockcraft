@@ -11,6 +11,7 @@ CONTACT = 'https://github.com/bentleybartlett9-droid/blockcraft/issues'
 # (file, what it says on the web, what it says here). Each one must be there, or the build stops: that way a change on the web cannot slip through.
 SWAP = [
     ('sports/edition.js', 'STORE = false', 'STORE = true'),
+    ('cricket/index.html', 'https://github.com/bentleybartlett9-droid/blockcraft/blob/main/cricket/sounds/CREDITS.md', '../credits.html'),
     *[('cricket/grounds.js', a, b) for a, b in [
         ("name: 'MCG', city: 'Melbourne'", "name: 'The Great Southern', city: 'Big Smoke'"), ("name: 'SCG'", "name: 'Harbour Ground'"), ("city: 'Sydney'", "city: 'Harbour City'"), ("name: 'Adelaide Oval', city: 'Adelaide'", "name: 'Cathedral Oval', city: 'Cathedral City'"),
         ("name: 'The Gabba', city: 'Brisbane'", "name: 'The Furnace', city: 'Rivertown'"), ("name: 'Bellerive Oval', city: 'Hobart'", "name: 'River Oval', city: 'Rivermouth'"), ("name: 'Perth Stadium', city: 'Perth'", "name: 'The Cauldron', city: 'Westport'"),

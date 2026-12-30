@@ -1,4 +1,4 @@
-// Real recordings (all CC0, listed in sounds/CREDITS.md). Until they arrive, or if one fails to load, synthesised versions play.
+// Real recordings (listed in sounds/CREDITS.md, with who made them; the full shots are CC BY and must keep their credit). Until they arrive, or if one fails to load, synthesised versions play.
 const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
 let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, clean, bus, under, ducked = 1;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
