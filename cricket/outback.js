@@ -43,7 +43,7 @@ const MAT = { paint: ['paint', 4, 4, 0.03], enamel: ['paint', 6, 6, 0.5], iron: 
 let detail = null, paints = null, done = 0;
 function paintLayer() { const i = done++, q = paints ??= { data: new Uint8Array(S * S * 4 * LAYERS.length), g: canvas(S, S).getContext('2d', { willReadFrequently: true }) }; q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.globalAlpha = 1; PAINT[LAYERS[i]](q.g); q.data.set(q.g.getImageData(0, 0, S, S).data, i * S * S * 4); }
 // One picture at a time while the game loads, so that Orroroo and Broken Hill open sooner.
-export function warmSurfaces() { if (detail) return; if (done < LAYERS.length) { paintLayer(); setTimeout(warmSurfaces, 60); } else surfaces(); }
+export async function warmSurfaces() { while (!detail && done < LAYERS.length) { paintLayer(); await new Promise(r => setTimeout(r, 0)); } if (!detail) surfaces(); }
 function surfaces() {
   if (detail) return detail; while (done < LAYERS.length) paintLayer(); const data = paints.data; paints = null;
   detail = new THREE.DataArrayTexture(data, S, S, LAYERS.length); Object.assign(detail, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return detail;

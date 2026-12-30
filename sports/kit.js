@@ -11,11 +11,12 @@ import * as Users from '../cricket/saves.js';
 import { showdown } from './showdown.js';
 import { steady } from './steady.js';
 import { guard, warmUp } from './guard.js';
+import { gentle } from './soon.js';
 import { STORE, mainMenu, waitSign } from './edition.js';
 import { startAudio, sfx } from '../cricket/audio.js';
 
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw?.(c.getContext('2d'), w, h); return c; };
-export const tex = (w, h, draw, o = {}) => { const t = new THREE.CanvasTexture(canvas(w, h, draw)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return Object.assign(t, o); };
+export const tex = (w, h, draw, o = {}) => { const t = gentle(new THREE.CanvasTexture(canvas(w, h, draw))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return Object.assign(t, o); };
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), ease = (r, dt) => 1 - Math.exp(-r * dt), pick = a => a[Math.floor(Math.random() * a.length)];
 export const FONT = FACE, FAT = FACE;
 const SPORTS = [['cricket', 'Cricket'], ['bowling', 'Bowling'], ['tennis', 'Tennis'], ['baseball', 'Baseball'], ['tabletennis', 'Table tennis'], ['darts', 'Darts'], ['bowls', 'Lawn bowls']];

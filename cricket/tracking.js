@@ -1,5 +1,6 @@
 // The ball tracking board: where each ball landed, what it did, and whether it was hitting the stumps.
 import * as THREE from 'three';
+import { soon } from '../sports/soon.js';
 import { stepDelivery, hitsStumps, BALL_R, PITCH, STUMP_H, STUMP_HALF_W } from './physics.js';
 const FONT = 'system-ui,"Segoe UI",sans-serif';
 
@@ -29,7 +30,8 @@ export function buildTracking(scene, tex) {
       const I = T.info = readBall(pts, ahead, o); if (I.at) { past.push({ x: I.at.x * o, z: I.at.z }); if (past.length > 6) past.shift(); } draw(I, o, ahead, title, name);
     },
   };
-  function draw(I, o, ahead, title, name) {
+  const draw = (...a) => soon('track', () => paint(...a));
+  function paint(I, o, ahead, title, name) {
     const { g } = boardTex.userData, W = 1024, H = 600, t = (s, x, y, size, col = '#fff', align = 'left', w = 600, weight = 700) => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y, w); }, box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }; g.textBaseline = 'middle';
     g.clearRect(0, 0, W, H); box(0, 0, W, H, '#0b1536'); box(0, 0, W, 84, '#12307e'); box(0, 84, W, 5, '#ffc93c'); t('BALL TRACKING', 28, 44, 44, '#ffc93c', 'left', 420, 900); t(title || '', 996, 44, 50, '#fff', 'right', 280, 900); t(name || '', 700, 46, 32, '#c9d4f4', 'right', 240, 700);
     // from above: the pitch, the line between the stumps, and where the last few landed

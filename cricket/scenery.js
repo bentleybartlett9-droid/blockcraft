@@ -23,7 +23,7 @@ function paintTree(g, S, gum) {
 let wood = null, grown = 0;
 function growTree() { const S = 512, i = grown++, g = (wood ??= canvas(S * 4, S * 2)).getContext('2d'); g.save(); g.translate(i % 4 * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 4); g.clip(); paintTree(g, S, i % 4 === 3 || i === 5); g.restore(); }
 // One tree at a time while the game loads, so that the first big ground does not have to wait for all eight.
-export function growTrees() { if (atlas) return; if (grown < 8) { growTree(); setTimeout(growTrees, 60); } else treeTextures(); }
+export async function growTrees() { while (!atlas && grown < 8) { growTree(); await new Promise(r => setTimeout(r, 0)); } if (!atlas) treeTextures(); }
 export function treeTextures() {
   if (atlas) return { atlas, line };
   while (grown < 8) growTree(); const S = 512, c = wood; atlas = texture(c); wood = null;

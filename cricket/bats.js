@@ -450,6 +450,11 @@ export function buildBat(onShow = false, alone = false) { // onShow: a floating 
   hand().then(parts => parts.forEach(([g, m]) => { const o = new THREE.Mesh(g, m); o.castShadow = !onShow; o.frustumCulled = false; gloves.add(o); })).catch(e => console.warn('No hand', e));
   const made = {}; let now = '', prints = null, ring = null, hits = [], glow = 0, puff = null;
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), p = new THREE.Vector3(), n = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), S = new THREE.Vector3(), tint = new THREE.Color(), roll = new THREE.Quaternion();
+  // The prints are there from the start, with none showing: made at the first hit, they stopped the picture just as you hit it.
+  const inky = () => { if (prints) return;
+      prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: smudge(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS); prints.frustumCulled = false; prints.renderOrder = 2; prints.setColorAt(0, tint.set(0xffffff)); prints.count = 0;
+      ring = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); ring.renderOrder = 3; ring.frustumCulled = false; bat.add(prints, ring);
+  }; if (!onShow) inky();
   const draw = () => { if (!prints) return; hits.forEach((h, i) => { spot(BATS[now], h, p, n); Q.setFromUnitVectors(z, n).multiply(roll.setFromAxisAngle(z, h.roll)); const d = h.size, old = 1 - (hits.length - 1 - i) / MARKS * 0.55; S.set(h.side === 'edge' ? Math.min(d, BATS[now].edge * 0.8) : d, d, 1); prints.setMatrixAt(i, M.compose(p, Q, S)); prints.setColorAt(i, tint.set(h.red ? 0xa3161c : 0x5a5f78).lerp(new THREE.Color(h.red ? 0xb5835a : 0xb49a6e), 1 - old)); }); prints.count = hits.length; prints.instanceMatrix.needsUpdate = true; if (prints.instanceColor) prints.instanceColor.needsUpdate = true; };
   bat.userData = { blade, gloves, get hits() { return hits; }, set(id) {
     if (!BATS[id]) id = 'classic'; if (now === id) return; const old = made[now]; if (old?.userData.wood) { delete made[now]; old.geometry.dispose(); old.material.map.dispose(); old.material.dispose(); } now = id; const b = BATS[id]; // the last one is not kept: trying them all on used to fill the headset up
@@ -458,11 +463,7 @@ export function buildBat(onShow = false, alone = false) { // onShow: a floating 
   },
   // Leave the ball's print where it struck, with a ring round the newest one for a few seconds.
   mark(h) {
-    if (!prints) {
-      prints = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: smudge(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS); prints.frustumCulled = false; prints.renderOrder = 2;
-      ring = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })); ring.renderOrder = 3; ring.frustumCulled = false; bat.add(prints, ring);
-    }
-    if (BATS[now].puff) { let top = bat; while (top.parent) top = top.parent; puff ??= puffer(); if (puff.o.parent !== top) top.add(puff.o); spot(BATS[now], h, p, n); bat.updateWorldMatrix(true, false); const a = bat.localToWorld(p.clone()); puff.go(a, bat.localToWorld(p.clone().add(n)).sub(a), 0.6 + clamp((h.speed || 10) / 30, 0, 1), BATS[now].puff); }
+    inky(); if (BATS[now].puff) { let top = bat; while (top.parent) top = top.parent; puff ??= puffer(); if (puff.o.parent !== top) top.add(puff.o); spot(BATS[now], h, p, n); bat.updateWorldMatrix(true, false); const a = bat.localToWorld(p.clone()); puff.go(a, bat.localToWorld(p.clone().add(n)).sub(a), 0.6 + clamp((h.speed || 10) / 30, 0, 1), BATS[now].puff); }
     hits.push({ roll: Math.random() * 3.1, size: 0.034 + 0.018 * clamp((h.speed || 10) / 30, 0, 1), ...h }); if (hits.length > MARKS) hits.shift(); draw();
     spot(BATS[now], h, p, n); ring.position.copy(p).addScaledVector(n, 0.0012); ring.quaternion.setFromUnitVectors(z, n); ring.material.color.set(h.quality > 0.82 ? 0x4dff9a : h.quality > 0.55 ? 0xffd23c : 0xff6a4d); glow = 6;
   },

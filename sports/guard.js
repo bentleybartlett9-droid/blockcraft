@@ -3,6 +3,8 @@
 // 2. If the headset takes the graphics away, the page starts again by itself instead of staying black.
 // 3. When you go on to another sport, the pictures of this one are given back at once.
 // 4. If the headset cannot keep up, the sharpness goes first at the edges, and then the shadows get simpler.
+import { WebGLRenderTarget, SRGBColorSpace } from 'three';
+import { flow } from './soon.js';
 const BOX = 'shedBox', LIST = 'shedCrashes', DAY = 864e5, EVERY = 5000;
 const get = (k, no) => { try { return JSON.parse(localStorage.getItem(k)) ?? no; } catch { return no; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 export const crashes = () => { const l = get(LIST, []); return Array.isArray(l) ? l.filter(c => c && c.sport && c.at) : []; };
@@ -30,7 +32,7 @@ export function guard(renderer, o) {
   g.sharp = full => g.light ? Math.min(full, 0.95) : full;
   // Every frame, before it is drawn. real: seconds since the last one.
   g.tick = real => {
-    if (!renderer.xr.isPresenting) return; const now = performance.now(); if (last && now - last > EVERY) { last = now; put(BOX, note()); }
+    flow(); if (!renderer.xr.isPresenting) return; const now = performance.now(); if (last && now - last > EVERY) { last = now; put(BOX, note()); }
     if (g.step > 1) { odd = !odd; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = odd; } // shadows every second picture
     if (!o.pace || !(real > 0 && real < 0.25)) return; n++; t += real; if (n < 144) return; const low = n / t < (S()?.frameRate || 72) * 0.9; n = t = 0; slow = low ? slow + 1 : 0; if (slow < 2 || g.step > 1) return; slow = 0; if (++g.step === 1) renderer.xr.setFoveation(1); else simple();
   };
@@ -43,5 +45,11 @@ export const spent = t => { t.onUpdate = () => { t.onUpdate = null; const c = t.
 export const warmUp = async (renderer, scene, camera) => {
   await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]).catch(e => console.warn('Not warmed up:', e.message));
   const L = new Set(); scene.traverseVisible(o => { for (const m of [o.material].flat()) if (m) for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture && !v.isRenderTargetTexture && !v.isVideoTexture && v.image && v.version > 0) L.add(v); });
-  let n = 0; for (const t of L) { try { renderer.initTexture(t); } catch { /* it goes over with the first picture */ } n += (t.image?.width || 0) * (t.image?.height || 0); if (n > 2e6) { n = 0; await new Promise(r => setTimeout(r, 8)); } }
+  let n = 0; for (const t of L) { try { renderer.initTexture(t); } catch { /* it goes over with the first picture */ } n += (t.image?.width || 0) * (t.image?.height || 0); if (n > 2e6) { n = 0; await new Promise(r => setTimeout(r, 8)); } }  prime(renderer, scene, camera);
+};
+// Draw everything once, very small, the parts behind you as well. Otherwise each part goes over to the graphics chip the first time you turn your head to it, and the picture stops for a moment.
+let speck = null; export const prime = (renderer, scene, camera) => {
+  if (!speck) { speck = new WebGLRenderTarget(8, 8, { colorSpace: SRGBColorSpace, internalFormat: 'RGBA8', samples: 2 }); speck.isXRRenderTarget = true; } // the same make as the headset's own picture, so nothing is set up twice
+  const L = [], old = renderer.getRenderTarget(), xr = renderer.xr.enabled; scene.traverseVisible(o => { if (o.frustumCulled) { L.push(o); o.frustumCulled = false; } }); renderer.xr.enabled = false; renderer.setRenderTarget(speck);
+  try { renderer.render(scene, camera); } catch (e) { console.warn('Not primed:', e.message); } finally { renderer.setRenderTarget(old); renderer.xr.enabled = xr; for (const o of L) o.frustumCulled = true; }
 };

@@ -10,7 +10,7 @@ def read(f, at=0, secs=None): return np.frombuffer(subprocess.run(['ffmpeg', '-v
 MATCH, WILLOW = sys.argv[1:3]
 CUTS = {'knock': (WILLOW, [(9.27, .22), (12.27, .22), (3.36, .22), (8.43, .22), (10.47, .22), (5.03, .22)])}
 # When the ball met the bat in the match, seen in the picture as well as heard: pulls, drives, a sweep and a slog. Then the willow that goes under it, and how long before the next noise.
-SHOTS = [(4534.873, 12.277, .22), (4492.423, 3.361, .22), (3018.860, 21.874, .22), (3288.321, 2.479, .22), (3433.920, 12.277, .22), (4456.460, 3.361, .2), (2951.076, 21.874, .22), (1637.334, 2.479, .22)]
+SHOTS = [(4534.873, 12.277, .22), (3018.860, 21.874, .22), (3288.321, 2.479, .22), (3433.920, 12.277, .22), (2951.076, 21.874, .22), (1637.334, 2.479, .22)]
 UNDER = 0.22 # how much of the close recording goes under it. The match was filmed from the boundary, and you are holding the bat
 def clean(y, noise): # takes away the birds and the wind that were there just before the shot, and leaves the crack alone
     _, _, N = stft(noise, SR, nperseg=512, noverlap=448); f, t, Y = stft(y, SR, nperseg=512, noverlap=448); n = np.sqrt((np.abs(N) ** 2).mean(1))[:, None]; g = np.clip(1 - 1.6 * (n / (np.abs(Y) + 1e-12)) ** 2, 0.12, 1); return istft(Y * uniform_filter1d(g, 3, axis=1), SR, nperseg=512, noverlap=448)[1][:len(y)]

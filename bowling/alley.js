@@ -1,5 +1,6 @@
 // The bowling alley: lanes, pins, the pin machine and the hall around them. Everything is made here except the maple grain.
 import * as THREE from 'three';
+import { gentle } from '../sports/soon.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LANE_W, HEAD, GUT, TAIL, KICK, PROFILE, PIN_H, SPOTS, BALL_R, BIG, POSTS, POST_R } from './physics.js';
@@ -10,7 +11,7 @@ export const PITCH = 2.05, NEAR = 3; // NEAR: the layer the pin camera sees
 const LANES = [-4, -3, -2, -1, 0, 1, 2, 3, 4], WALL = 4.5 * PITCH + 0.5, BACK = 11, MASK = -HEAD + 0.62, LAMP = 3.2, CEIL = 3.5;
 const C = { teal: '#0e9594', cream: '#f5dfbb', orange: '#f2542d', navy: '#11324d', mustard: '#f0a202', night: '#0a1626', wine: '#7d1d3f' };
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
-const tex = (c, o = {}) => Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }, o);
+const tex = (c, o = {}) => Object.assign(gentle(new THREE.CanvasTexture(c)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }, o);
 const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4711);
 
 // Builds many plain coloured shapes into one mesh.
