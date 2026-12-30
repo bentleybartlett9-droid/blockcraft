@@ -3,10 +3,10 @@
 import { NATIONS, SMASH, team } from './teams.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], cap = (v, a, b) => Math.min(b, Math.max(a, v)), sum = a => a.reduce((x, y) => x + y, 0), mix = l => [...l].sort(() => Math.random() - 0.5);
 const HOME = 'Australia', WANT = [30, 45, 65, 60];
-export const YEARS = 2, START = 17; // a season stands for two years of your life, so a World Cup comes round every four
+export const YEARS = 1, START = 17; // a season is a year of your life
 
 export function grow(c) { // what a career needs that older ones do not have yet
-  c.age ??= Math.min(31, START + YEARS * ((c.season || 1) - 1)); c.net ??= { power: 0, timing: 0, running: 0, eye: 0 }; c.nets ??= sessions(c); c.book ??= {}; c.ground ??= { seats: 0, lights: 0, rooms: 0, shop: 0 }; c.old ??= c.clubs?.[0] || c.club || ''; c.pals ??= {};
+  { const now = START + YEARS * ((c.season || 1) - 1); c.age = Math.min(c.age ?? 31, now); if (c.age < 33) c.told = false; } /* for a while a season was two years: anybody who aged that fast gets the years back */ c.net ??= { power: 0, timing: 0, running: 0, eye: 0 }; c.nets ??= sessions(c); c.book ??= {}; c.ground ??= { seats: 0, lights: 0, rooms: 0, shop: 0 }; c.old ??= c.clubs?.[0] || c.club || ''; c.pals ??= {};
   c.tale ??= { ch: 0, m: 0 }; c.money ??= { n: 0, won: 0, paid: 0, best: 0 }; c.urn ??= { n: 0, won: 0, held: 'England', home: true }; c.big ??= null; c.bigs ??= { n: 0, ok: 0 }; return c;
 }
 
