@@ -2,6 +2,7 @@
 // It carries on from page to page, so it is kept in this browser. Each game gives it a way to draw, to start a go, and says when the go is over.
 import { openLink, newCode } from '../cricket/net.js';
 import * as Users from '../cricket/saves.js';
+import { travel } from './edition.js';
 const KEY = 'sportsShowdown', WINS = 'sportsShowdownWins', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* private window */ } };
 export const EVENTS = {
   cricket: { name: 'Cricket', what: 'One over, six balls. Most runs. Getting out costs 5.', unit: 'run' }, bowling: { name: 'Bowling', what: 'Three frames. Most points.', unit: 'point' },
@@ -52,7 +53,7 @@ export function showdown(o) {
   addEventListener('pagehide', () => { send({ k: 'bye' }); });
   function crown() { const w = d && champion(d); if (w === null || w === undefined || w < 0 || d.told) return; d.told = true; keep(); const W = read(WINS) || {}; W[name(w)] = (W[name(w)] || 0) + 1; write(WINS, W); }
 
-  const go = s => { going = true; keep(); o.save?.(); send({ k: 'bye' }); setTimeout(() => { location.href = `../${s}/${location.search}#showdown`; }, d?.net ? 250 : 0); };
+  const go = s => { going = true; keep(); o.save?.(); send({ k: 'bye' }); travel(`../${s}/${location.search}#showdown`, d?.net ? 250 : 0); };
   const begin = p => { d = fresh(o.sport, p, { sports: picked() }); gone = false; keep(); note = ''; view = ''; }, end = () => { const u = d?.net ? null : d?.p[0].u; if (d?.net) { send({ k: 'end' }); const l = link; link = null; up = false; clearTimeout(timer); setTimeout(() => quietly(() => l?.close()), 300); } tidyHand(); d = null; keep(); if (location.hash === '#showdown') history.replaceState(null, '', location.pathname + location.search); view = ''; note = ''; if (u !== null && u !== undefined && u !== people().find(q => q.on)?.id) o.swap(u); };
   function play() { const i = round(d), t = upNext(d, mine()); if (t === null) return; const q = d.p[t]; if (!d.net && q.u !== null && q.u !== people().find(u => u.on)?.id) o.swap(q.u); else if (!d.net && q.u === null && o.hand) { d.back = { s: o.sport, h: o.hand() }; keep(); o.hand(q.h || 'right'); } note = ''; his = null; sd.playing = { i, t }; o.play(q.lv, hash(d.id + i)); }
   Object.defineProperties(sd, { on: { get: () => !!d }, here: { get: () => !!d && (location.hash === '#showdown' || !!d.net && !d.p[1]) }, state: { get: () => d }, up: { get: () => up } });

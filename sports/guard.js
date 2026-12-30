@@ -17,7 +17,7 @@ export const lastCrash = () => { const c = crashes()[0]; return c && Date.now() 
 
 // o: { sport, scene, doing(): a few words on what is on, pace: true if this should keep up with the headset (cricket and ten-pin have their own way) }
 export function guard(renderer, o) {
-  const g = { light: lighter(o.sport), step: 0 }, S = () => renderer.xr.getSession?.(); let since = 0, last = 0, ours = false, n = 0, t = 0, slow = 0, odd = false;
+  const g = { light: lighter(o.sport), step: 0 }, S = () => renderer.xr.getSession?.(); globalThis.vrNow = S; let since = 0, last = 0, ours = false, n = 0, t = 0, slow = 0, odd = false;
   const note = off => { const i = renderer.info.memory; let doing = ''; try { doing = String(o.doing?.() || '').slice(0, 60); } catch { /* not ready yet */ } return { sport: o.sport, at: Date.now(), sec: Math.round((performance.now() - since) / 1000), doing, tex: i.textures, geo: i.geometries, off }; };
   const signOff = () => { if (last) { last = 0; put(BOX, null); } };
   renderer.xr.addEventListener('sessionstart', () => { since = performance.now(); last = 1; g.step = n = t = slow = 0; S()?.addEventListener?.('visibilitychange', e => { if (e.session?.visibilityState !== 'visible') signOff(); else last = 1; }); if (g.light) simple(); });
