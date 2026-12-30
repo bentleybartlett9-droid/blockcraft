@@ -25,7 +25,7 @@ import { buildDogs, reached, RUNS } from './dogs.js';
 import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { buildBagTime } from './bagtime.js';
-import { STORE, mainMenu } from '../sports/edition.js';
+import { STORE, mainMenu, cameIn } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
 import { growTrees } from './scenery.js';
 import { TRICKS, WRIST, trickOf, trickAfter, TASTES, tasteOf, suits, landed as howClose } from './bowling.js';
@@ -1668,7 +1668,7 @@ async function setupVR() {
 setupVR(); navigator.xr?.addEventListener?.('devicechange', setupVR);
 navigator.xr?.addEventListener?.('sessiongranted', async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
 // Who is playing: tap your own name, or add one. Everybody has their own save, and typing a new name never writes over somebody else's.
-let adding = false, picked = false; const nameless = () => users().length === 1 && (!S.name || adding === 'first');
+let adding = false, picked = cameIn(); /* you said who you are at the main menu */ const nameless = () => users().length === 1 && (!S.name || adding === 'first');
 function whoShows() {
   const first = nameless(), box = $('chips'), L = users(); box.replaceChildren(...(first ? [] : L.map(u => Object.assign(document.createElement('button'), { type: 'button', textContent: u.name, ariaPressed: String(u.on), onclick: () => { adding = false; picked = true; if (!u.on) switchUser(u.id); whoShows(); } }))), ...(first || L.length >= MAX_USERS ? [] : [Object.assign(document.createElement('button'), { type: 'button', className: 'new', textContent: '+ Add a player', onclick: () => { adding = true; whoShows(); $('name').value = ''; $('name').focus(); } })]));
   $('named').hidden = !first && !adding; $('add').hidden = !adding || first; $('whose').hidden = first; $('own').hidden = first; if (first) $('name').value = S.name;
