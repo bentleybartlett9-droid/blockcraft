@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <script>/* Every visit starts at the main menu: that is where you say who you are and go into VR. Only a page of ours lets you past, once. */(()=>{let ok=true;try{ok=sessionStorage.shed==='1';sessionStorage.removeItem('shed')}catch{}window.cameIn=ok;if(!ok&&false&&!/[?&](local|stay)\b/.test(location.search)&&location.hash!=='#showdown')location.replace('../hub/'+location.search)})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="./app.json"><script type="module" src="./install.js"></script>
 <title>Shed Sports</title>
 <meta name="description" content="Seven sports for your headset. Pick one and play.">
 <style>html,body{margin:0;background:#1a120b}</style>

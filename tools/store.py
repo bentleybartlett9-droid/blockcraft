@@ -11,6 +11,7 @@ CONTACT = 'https://github.com/bentleybartlett9-droid/blockcraft/issues'
 # (file, what it says on the web, what it says here). Each one must be there, or the build stops: that way a change on the web cannot slip through.
 SWAP = [
     ('sports/edition.js', 'STORE = false', 'STORE = true'),
+    ('hub/index.html', '<link rel="manifest" href="./app.json"><script type="module" src="./install.js"></script>\n', ''), # it has its own way of being installed
     ('cricket/index.html', 'https://github.com/bentleybartlett9-droid/blockcraft/blob/main/cricket/sounds/CREDITS.md', '../credits.html'),
     *[('cricket/grounds.js', a, b) for a, b in [
         ("name: 'MCG', city: 'Melbourne'", "name: 'The Great Southern', city: 'Big Smoke'"), ("name: 'SCG'", "name: 'Harbour Ground'"), ("city: 'Sydney'", "city: 'Harbour City'"), ("name: 'Adelaide Oval', city: 'Adelaide'", "name: 'Cathedral Oval', city: 'Cathedral City'"),
@@ -96,7 +97,7 @@ def pages(tmp):
     json.dump({'id': './hub/', 'name': NAME, 'short_name': SHORT, 'description': 'Seven sports for your headset.', 'start_url': './hub/', 'scope': './', 'display': 'standalone', 'orientation': 'landscape', 'background_color': '#1a120b', 'theme_color': '#1a120b', 'icons': [{'src': f'./icons/{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p} for n in (192, 512) for p in ('any', 'maskable')]}, open(tmp + '/manifest.json', 'w'), indent=1)
 
 def main():
-    tmp = tempfile.mkdtemp(); skip = shutil.ignore_patterns('*.test.mjs', '*.rules.json')
+    tmp = tempfile.mkdtemp(); skip = shutil.ignore_patterns('*.test.mjs', '*.rules.json', 'app.json', 'install.js')
     for g in GAMES + ['sports']: shutil.copytree(g, f'{tmp}/{g}', ignore=skip)
     shutil.copytree('tools/icons', tmp + '/icons'); bad = []
     def edit(f, fn): p = f'{tmp}/{f}'; s = open(p, encoding='utf8').read(); open(p, 'w', encoding='utf8').write(fn(s))
