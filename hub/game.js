@@ -8,7 +8,6 @@ import { Hitter } from '../tennis/foe.js';
 import { sfx } from '../cricket/audio.js';
 import { STORE, VERSION, pass, waitSign, cameIn } from '../sports/edition.js';
 import { lastCrash } from '../sports/guard.js';
-import { again, travel } from '../sports/trip.js';
 import { AWARDS, NAMES, progress } from '../sports/awards.js';
 import { cup } from '../sports/pop.js';
 import * as B from '../sports/backup.js';
@@ -33,7 +32,7 @@ function card(id, w, h, turn, y, r, tint, paint, act) {
   face.userData.card = c; cards.push(c); c.draw(); return c;
 }
 const pics = {}, dark = (g, W, H, a = '#232c3b', b = '#141a25') => { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H); };
-const tintOf = k => LIST.find(l => l[0] === k)?.[3]; let going = null; const off = (k, n) => { if (going) return; K.save(); going = n; for (const c of cards) c.G.visible = false; K.panel.visible = false; card('wait', 1.5, 0.84, 0, 1.6, 2.2, '#ffc93c', (g, W, H) => { const p = pics[k]; if (p?.complete && p.naturalWidth) { const s = Math.max(W / p.naturalWidth, H / p.naturalHeight); g.drawImage(p, (W - p.naturalWidth * s) / 2, (H - p.naturalHeight * s) / 2, p.naturalWidth * s, p.naturalHeight * s); } waitSign(g, W, H, n, FONT, tintOf(k), 0.68); }, () => {}); sfx.cheer?.(0.3, 1); pass(); travel(k, 120); };
+const tintOf = k => LIST.find(l => l[0] === k)?.[3]; let going = null; const off = (k, n) => { if (going) return; K.save(); going = n; for (const c of cards) c.G.visible = false; K.panel.visible = false; card('wait', 1.5, 0.84, 0, 1.6, 2.2, '#ffc93c', (g, W, H) => { const p = pics[k]; if (p?.complete && p.naturalWidth) { const s = Math.max(W / p.naturalWidth, H / p.naturalHeight); g.drawImage(p, (W - p.naturalWidth * s) / 2, (H - p.naturalHeight * s) / 2, p.naturalWidth * s, p.naturalHeight * s); } waitSign(g, W, H, n, FONT, tintOf(k), 0.68); }, () => {}); sfx.cheer?.(0.3, 1); setTimeout(() => { pass(); location.href = `../${k}/`; }, 120); };
 LIST.forEach(([k, name, what, tint], i) => {
   const c = card(k, 0.9, 0.66, i < 4 ? (i - 1.5) * 21.6 : (i - 5) * 21.6, i < 4 ? 1.98 : 1.26, 2.5, tint, (g, W, H) => { dark(g, W, H); const p = pics[k]; if (p?.complete && p.naturalWidth) { const s = Math.max(W / p.naturalWidth, H / p.naturalHeight); g.drawImage(p, (W - p.naturalWidth * s) / 2, (H - p.naturalHeight * s) / 2 - H * 0.03, p.naturalWidth * s, p.naturalHeight * s); }
     const q = g.createLinearGradient(0, H * 0.42, 0, H); q.addColorStop(0, 'rgba(12,16,24,0)'); q.addColorStop(0.55, 'rgba(12,16,24,.82)'); q.addColorStop(1, 'rgba(12,16,24,.97)'); g.fillStyle = q; g.fillRect(0, H * 0.42, W, H); g.fillStyle = tint; g.beginPath(); g.roundRect(40, H - 174, 64, 10, 5); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff'; fit(g, name, W - 80, 88, FAT, 900); g.fillText(name, 38, H - 108); g.fillStyle = '#b6bfd0'; const s = going === name ? 'Here we go' : what; fit(g, s, W - 80, 34, FONT, 600); g.fillText(s, 40, H - 42); }, () => off(k, name));
@@ -70,7 +69,7 @@ K.pages.awards = ui => { ui.title('Achievements'); const L = progress(me().id, m
 // ---------- save backup ----------
 let bk = { view: '', note: '', got: null, code: '', typed: '', list: [], stop: null }; const redo = () => { if (K.page === 'backup' && !shown) K.draw(); }, quit = () => { bk.stop?.(); bk = { view: '', note: '', got: null, code: '', typed: '', list: bk.list, stop: null }; }, gotOne = q => { bk.view = 'sure'; bk.got = q; bk.note = ''; redo(); };
 const list = () => B.spares().then(l => { bk.list = l; redo(); });
-const load = async () => { bk.note = 'Loading it'; redo(); try { const d = bk.got.data; K.save = () => {}; await B.restore(d); pass(); again(); } catch (e) { quit(); bk.note = e.message; redo(); } };
+const load = async () => { bk.note = 'Loading it'; redo(); try { const d = bk.got.data; K.save = () => {}; await B.restore(d); pass(); location.reload(); } catch (e) { quit(); bk.note = e.message; redo(); } };
 K.pages.backup = ui => { const say = (s, y, c = '#e4e9f2', px = 33) => ui.text(s, 44, y, px, c, 1352), no = (l = 'Back') => ui.btn(l, 44, 812, 360, 92, () => { quit(); }); ui.title(bk.view === 'sure' ? 'Load this copy?' : 'Save backup');
   if (bk.view === 'sure') { say(`From ${B.ago(bk.got.when)}.`, 190, '#ffc93c', 42); say(`Players: ${bk.got.names.join(', ')}`, 260, '#fff', 38); say('It takes the place of everything saved on here now: every player, career and record.', 360); say('A spare copy of what you have now is kept first, so you can go back.', 410); say(bk.note, 480, '#ffc93c'); if (K.xr()) say('You will drop out of VR for a moment. Just press Play in VR again.', 560); no('No, leave it'); ui.btn('Yes, load it', 418, 812, 978, 92, load, { main: true, size: 46 }); return; }
   if (bk.view === 'send') { say('On the other headset: main menu, Save backup, I have a code. Then type this in.', 170); ui.text(bk.code ? bk.code.replace(/(...)/, '$1 ') : '', 720, 420, 190, '#ffc93c', 1300, 800, 'center'); ui.text(bk.note, 720, 600, 38, '#e4e9f2', 1300, 700, 'center'); no(bk.sent ? 'Done' : 'Cancel'); return; }

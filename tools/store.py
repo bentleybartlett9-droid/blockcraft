@@ -57,7 +57,7 @@ def voices(tmp):
     json.dump(out, open(at + '.json', 'w'), separators=(',', ':')); open(at + '.bin', 'wb').write(data); return len(new)
 
 START = """// Every page in the shop's copy runs this: keep the game on the headset, and go straight in when it was opened from its own icon.
-const app = 'getDigitalGoodsService' in window || 'getDigitalGoodsService' in parent || new URLSearchParams(location.search).has('app'); let granted = !!window.vrAsked; addEventListener('vrgiven', () => { granted = true; }); navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; });
+const app = 'getDigitalGoodsService' in window || new URLSearchParams(location.search).has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; });
 const sw = navigator.serviceWorker, tell = (done, all) => { window.__kept = { done, all }; dispatchEvent(new Event('kept')); };
 if (sw) { if (sw.controller) tell(1, 1); sw.addEventListener('message', e => { if (e.data?.kept) tell(...e.data.kept); }); sw.register(new URL('../sw.js', import.meta.url)).catch(() => { /* it still plays, with internet */ }); }
 if (app) { const t0 = performance.now(), go = () => { const b = document.getElementById('vr'), s = document.getElementById('start'); if (granted || !s || s.hidden) return granted ? undefined : setTimeout(go, 60); if (!b || b.hidden || b.disabled) { if (performance.now() - t0 < 60000) setTimeout(go, 60); return; } b.click(); }; go(); }
