@@ -26,11 +26,6 @@ button{font:700 21px Figtree,system-ui;padding:16px 32px;border:0;border-radius:
 #spin{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;background:#0a1626d0;border-radius:30px;padding:12px 20px;pointer-events:auto;font:600 15px Figtree,system-ui;white-space:nowrap}#spin input{width:min(44vw,240px);accent-color:#f0a202;height:28px}
 @media (min-aspect-ratio:1/1){#spin{left:auto;right:max(16px,env(safe-area-inset-right));transform:none}#tip{bottom:24px;right:380px;text-align:left;padding-left:24px}#sheet:not(.tv){width:min(42vw,560px)}}
 </style>
-<script type="importmap">
-{"imports":{
-"three":"../lib/three/three.js",
-"three/addons/":"../lib/three/addons/"}}
-</script>
 <script type="module" src="../lib/start.js"></script>
 </head>
 <body>
@@ -49,6 +44,6 @@ button{font:700 21px Figtree,system-ui;padding:16px 32px;border:0;border-radius:
   <button id="pc" class="alt" disabled>Play on this screen</button>
   <button id="talk" class="alt" hidden aria-pressed="false">Voice chat with friends: off</button>
 </div>
-<script type="module" src="./game.js"></script>
+<script type="module" src="./game.min.js"></script>
 </body>
 </html>

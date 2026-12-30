@@ -28,6 +28,7 @@ import { Squad, loadPeople } from './players.js';
 import { buildDogs, reached, RUNS } from './dogs.js';
 import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
+import { guard, warmUp } from '../sports/guard.js';
 import { buildBagTime } from './bagtime.js';
 import { STORE, mainMenu, cameIn } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
@@ -104,7 +105,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = FINISH; renderer.toneMappingExposure = 1.15; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); seat(renderer);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 420), rig = new THREE.Group();
-rig.add(camera); scene.add(rig);
+rig.add(camera); scene.add(rig); const picture = () => renderer.render(scene, camera), care = guard(renderer, { sport: 'Cricket', scene, doing: () => [state, match?.mode, S.ground, replay?.on ? 'replay' : '', net ? 'online' : ''].filter(v => typeof v === 'string' && v).join(', ') });
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 const world = buildWorld(scene, renderer), bat = buildBat(); scene.add(bat); bat.userData.set(S.bat); const tv = world.tv = new TV(renderer, scene); tv.spare = () => world.screen;
@@ -289,8 +290,8 @@ let swap = null; const canSwap = () => state === 'menu' || (!net && ['ready', 'g
 function swapHands(side, ctrl) { if (canSwap()) { swap = null; if (side === S.hand && ctrl === holder()) return; setSide(side, ctrl); if (state !== 'menu') { if (state === 'ready') again = true; menuHere(); } } else swap = side === S.hand && ctrl === holder() ? null : { side, ctrl }; }
 let again = false; const swapNow = () => { if (!swap) return false; const q = swap; swap = null; setSide(q.side, q.ctrl); return true; };
 const carryOn = () => { paused = false; mid = ''; if (again) { again = false; if (state === 'ready') { state = 'guard'; toGuard(); } } };
-let snapped = 0; const batPic = photos(renderer, id => { const b = buildBat(true); b.remove(b.userData.gloves); b.userData.set(id); return b; }, { raw: true, w: 150, h: 300, tilt: [-0.05, 0.35, -0.12] });
-const onePic = id => { if (batPic.has(id)) return batPic(id); if (snapped) { snapped = 2; return null; } snapped = 1; return batPic(id); }; // one new photo at a time, so that the page opens at once
+const batPic = photos(renderer, id => { const b = buildBat(true); b.remove(b.userData.gloves); b.userData.set(id); return b; }, { raw: true, w: 150, h: 300, tilt: [-0.05, 0.35, -0.12] });
+const onePic = id => batPic.soon(id, relook); // one new photo at a time, made on the side, so that the page opens at once
 const pages = buildPages({ bats: BATS, pic: onePic, mine: (k, b) => game?.career && paused ? S.career.bats.includes(k) : !b.career, bat: batNow, setBat: id => { if (game?.career && paused) S.career.bat = id; else S.bat = id; lent = false; bat.userData.set(id); save(); }, hands: () => ({ side: swap?.side || S.hand, ctrl: swap?.ctrl || holder(), set: swapHands, later: !!swap, bowling: paused && bowling() }), two: () => S.two, real: () => !!S.real?.on, lean: () => S.lean, setLean: v => { S.lean = v ? clamp(S.lean + v, -30, 30) : 0; save(); },
   setTwo: v => { if (v === 'real') { page = 'realbat'; return; } S.two = v === 'two'; if (S.real) S.real = { ...S.real, on: false }; batFresh = false; if (paused && state === 'ready') again = true; save(); }, paused: () => paused, on: () => carryOn(), back: () => { if (paused) mid = ''; else page = wasPage; }, done: () => { page = wasPage; } });
 const bossPic = new Image(); bossPic.src = new URL('../sports/heads/tarrant.webp', import.meta.url).href;
@@ -304,7 +305,7 @@ function pickRows(next) {
 }
 let group = Object.keys(GROUPS).find(k => GROUPS[k].includes(S.mode)) || 'Matches';
 function drawMenu() {
-  paintMenu(); if (snapped === 2) setTimeout(relook, 30); snapped = 0;
+  paintMenu(); 
 }
 function paintMenu() {
   const { g } = menuTex.userData; buttons = []; youUp.hide();
@@ -914,7 +915,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (!net && !gate && !game.many && !game.hs && !game.drill) feats(r, bw, bt, wicket);
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
-  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
+  if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
   if (!wicket && !r.wide && !gate) { const p = plan?.p || path?.pts.at(-1); if (r.runs === 6 && p) { const fan = Math.random() < 0.22 && !yard().r; act.six(p, fan); if (fan) small += '. Caught by a fan in the crowd!'; } else if (r.runs === 4 && p) act.four(p); else if (!r.runs && !path && D) { if (Math.abs(D.arrive?.x ?? 9) < 0.42) act.close(); else act.dot(); } else if (!r.runs) act.dot(); }
   if (wicket && !bw) {
     const how = big.replace('!', ''), who = match.catcher?.(r.by ?? 0); wait = 4; buzz(1, 400); newBat = !match.done && !!bt && match.striker !== bt;
@@ -1186,7 +1187,7 @@ function caught(who, both) {
   show(five ? `${match.runs} catches!` : one(both ? ['Taken!', 'Safe hands!', 'Caught!'] : ['One hand!', 'What a grab!', 'One-hander!']), n > 2 ? `${n} in a row` : '', '#7df0ae', 1.3); if (five || odds(0.6)) tell(['catch'], { rank: five ? 2 : 1 }); drawScore(); after(1.25, afterBall);
 }
 function dropped() {
-  state = 'done'; T = 0; landing.visible = false; match.held = 0; match.add({ wicket: true, how: 'c' }); const b = C.b; loose = b.p.y > 0.1 ? { p: { ...b.p }, v: { x: b.v.x, y: b.v.y, z: b.v.z } } : { p: { x: b.p.x, y: 0.05, z: b.p.z }, v: { x: b.v.x * 0.3, y: 1.4, z: b.v.z * 0.3 } }; sfx.aww(); const left = match.maxWickets - match.wickets;
+  state = 'done'; T = 0; landing.visible = false; match.held = 0; match.add({ wicket: true, how: 'c' }); const b = C.b; loose = b.p.y > 0.1 ? { p: { ...b.p }, v: { x: b.v.x, y: b.v.y, z: b.v.z } } : { p: { x: b.p.x, y: 0.05, z: b.p.z }, v: { x: b.v.x * 0.3, y: 1.4, z: b.v.z * 0.3 } }; const left = match.maxWickets - match.wickets;
   show('Dropped!', left > 0 ? `${left} left` : 'That was the last one', '#ff6b6b', 1.6); if (left <= 0 || odds(0.5)) tell(['drop'], { rank: left <= 0 ? 2 : 1 }); drawScore(); after(1.6, afterBall);
 }
 function holdCatch() { if (state === 'done' && C?.held !== undefined && catching()) { if (C.two) ball.position.copy(palmNow[0]).lerp(palmNow[1], 0.5); else ball.position.copy(palmNow[C.held]); } }
@@ -1612,7 +1613,7 @@ function roomTick(dt) {
   hands.forEach((h, i) => { const b = h.src?.gamepad?.buttons, p = !!(b?.[4]?.pressed || b?.[5]?.pressed); if (p && denWas[i] === false && den.on) den.out(); denWas[i] = p; if (b) for (const k of [3, 4, 5]) h.was[k] = !!b[k]?.pressed; });
 }
 function frame(now) {
-  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (den?.on) { safely(roomTick, dt); renderer.render(den.on ? den.scene : scene, camera); return; } if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); safely(tick, dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) safely(() => replay.shoot([hud, popup, ...hands.map(h => h.line)])); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; safely(onAir, dt); renderer.render(scene, camera);
+  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (den?.on) { safely(roomTick, dt); care.tick(real); safely(() => renderer.render(den.on ? den.scene : scene, camera)); return; } if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); safely(tick, dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) safely(() => replay.shoot([hud, popup, ...hands.map(h => h.line)])); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; safely(onAir, dt); care.tick(real); safely(picture);
 }
 // If a headset cannot keep up, give up a little detail, a step at a time: first the edges of the view, then the loose grass.
 let pace = { n: 0, t: 0, slow: 0, step: 0 };
@@ -1684,7 +1685,7 @@ function simulate(dt) {
 
 // ---------- start ----------
 crew(); setField(S.ball); dress(S.mode); place(); [...fielders, umpire].forEach(p => { p.pos.x = p.home.x; p.pos.z = p.home.z; }); drawScore(); drawMenu(); menu.visible = false;
-renderer.setAnimationLoop(frame);
+await warmUp(renderer, scene, camera); renderer.setAnimationLoop(frame);
 $('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); };
 let vrReady = false, starting = false;
 async function setupVR() {
@@ -1711,7 +1712,7 @@ $('start').onclick = async e => {
   starting = true; startAudio();
   try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
-    renderer.xr.setFramebufferScaleFactor(1.1); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
+    renderer.xr.setFramebufferScaleFactor(care.sharp(1.1)); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
     $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
     let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button

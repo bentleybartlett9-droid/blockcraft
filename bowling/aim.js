@@ -6,7 +6,7 @@ export const BALLS = [ // pounds, kilograms, colours
   { lb: 8, kg: 3.63, a: '#ff5fa2', b: '#ffd1e6' }, { lb: 10, kg: 4.54, a: '#19a974', b: '#b8ffd9' }, { lb: 12, kg: 5.44, a: '#ff8a1f', b: '#ffe08a' },
   { lb: 14, kg: 6.35, a: '#1d5fe0', b: '#9fd0ff' }, { lb: 15, kg: 6.8, a: '#7a2be0', b: '#ff7ad9' }, { lb: 16, kg: 7.26, a: '#15161c', b: '#d8283c' }];
 // help: how much a wobbly swing is straightened, how much the game points it at the pins for you, and how much it allows for the hook.
-export const HELP = { easy: { name: 'Easy', yaw: 0.12, wrist: 3.4, point: 0.86, hook: 0.88, spin: 0.8 }, normal: { name: 'Normal', yaw: 0.25, wrist: 2.4, point: 0.42, hook: 0.4, spin: 1 }, pro: { name: 'Pro', yaw: 0.5, wrist: 1.4, point: 0, hook: 0, spin: 1.15 } };
+export const HELP = { easy: { name: 'Easy', yaw: 0.3, wrist: 3, point: 0.52, hook: 0.6, spin: 0.8 }, normal: { name: 'Normal', yaw: 0.36, wrist: 2, point: 0.2, hook: 0.2, spin: 1 }, pro: { name: 'Pro', yaw: 0.6, wrist: 1.2, point: 0, hook: 0, spin: 1.15 } };
 // How far sideways a spinning ball has moved by the time it gets to the pins.
 export const hookOf = (side, v) => -Math.sign(side) * 0.041 * Math.abs(side) ** 0.93 * (7.5 / v) ** 1.5;
 // Where to send the ball to knock down what is standing.

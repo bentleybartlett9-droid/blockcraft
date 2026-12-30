@@ -21,6 +21,7 @@ import { coach } from '../sports/coach.js';
 import { showdown } from '../sports/showdown.js';
 import { Fx } from '../sports/fx.js';
 import { steady } from '../sports/steady.js';
+import { guard } from '../sports/guard.js';
 import { online } from '../sports/online.js';
 import { Tape, reel, lookAt } from './online.js';
 import { STORE, mainMenu } from '../sports/edition.js';
@@ -42,7 +43,7 @@ const rename = name => { const s = Users.load(); s.name = name; Users.store(s); 
 
 // ---------- the room ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); seat(renderer); renderer.xr.setFoveation(0.5); $('view').append(renderer.domElement);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 60), rig = new THREE.Group(); rig.add(camera); scene.add(rig); camera.position.set(0, 1.6, 3);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 60), rig = new THREE.Group(); rig.add(camera); scene.add(rig); camera.position.set(0, 1.6, 3); const care = guard(renderer, { sport: 'Ten-pin bowling', scene, doing: () => [state, G?.mode, S.place || S.theme, replay?.on ? 'replay' : ''].filter(v => typeof v === 'string' && v).join(', ') });
 await init(); const lane = new Lane(), A = await buildAlley(scene, renderer); lane.rack(); A.showPins(lane); $('sheet').append(A.score, A.toon); A.toon.className = 'toon';
 const fx = new Fx(scene, 160), trail = new Ribbon(scene, 90, 0.045), replay = new Replay(), toon = new Toons(A.toon, n => sfx.toon(n));
 const inXR = () => renderer.xr.isPresenting; let state = 'title', paused = false, G = null, time = 0;
@@ -478,7 +479,7 @@ function filmYou() {
 }
 function render() { film++; const busy = lane.ball || lane.job || replay.on; if (!busy && state === 'ready' && inXR() && !menuOpen()) { if (film % 6 === 0 && !filmYou()) A.film(); } else if (film % (busy ? 2 : 20) === 0 && (inXR() || camera.position.z > -5)) { if (replay.on && inXR()) replay.show(A, ball, A.film); else A.film(); } renderer.render(scene, camera); }
 const clock = new THREE.Clock(); const hurry = () => G && !menuOpen() && !G.net && bot() && (pressing || hands.some(h => h.src?.gamepad?.buttons[0]?.pressed)); let pressing = false; addEventListener('pointerdown', () => { pressing = true; }); for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { pressing = false; });
-const loop = () => { const dt = clock.getDelta(); steady(tick, dt); if (hurry()) for (let i = 0; i < 3; i++) steady(tick, Math.min(dt, 0.02)); steady(render); }; renderer.setAnimationLoop(loop);
+const loop = () => { const dt = clock.getDelta(); care.tick(dt); steady(tick, dt); if (hurry()) for (let i = 0; i < 3; i++) steady(tick, Math.min(dt, 0.02)); steady(render); }; renderer.setAnimationLoop(loop);
 const fit = () => { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 66 : 55; camera.updateProjectionMatrix(); if (!inXR()) renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); screenCamera(9);
 A.glow(S.glow); A.theme(LK.open('place', S.alley) ? S.alley : 'retro'); A.dress(S.ball, LK.open('gear', S.look) ? S.look : 'own'); sheet();
 

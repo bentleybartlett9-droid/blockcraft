@@ -5,7 +5,7 @@ The full shots off the bat are from a real match: Nambour v Landsborough, 2021-2
 Everything else, unless it says otherwise, is from freesound.org and Creative Commons 0 (public domain). The real cricket recordings are cut with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
 
 - Cricket (Sport), batting and bowling in practice nets, by OroborosNZ: https://freesound.org/s/141249/ (ball on bat, ball on the pitch)
-- Cricket (Sport), in the crowd at a 20/20, by OroborosNZ: https://freesound.org/s/141250/ (crowd, roar, roar2, gasp)
+- Cricket (Sport), in the crowd at a 20/20, by OroborosNZ: https://freesound.org/s/141250/ (crowd, roar, roar2)
 - single bark - small to medium dog by haulaway: https://freesound.org/s/630648/
 - Dog bark2.wav by MisterTood: https://freesound.org/s/9032/
 - Catching a baseball glove by Luisa_Sanchez: https://freesound.org/s/813394/
@@ -18,7 +18,6 @@ Everything else, unless it says otherwise, is from freesound.org and Creative Co
 - Falling Bamboo by AyeJayCee: https://freesound.org/s/326299/
 - Soccer stadium Oehh.wav by Sandermotions: https://freesound.org/s/494362/
 - Drum Stick Fall.WAV by myfreesoundaccount1998: https://freesound.org/s/595720/
-- Crowd Ooohs and Ahhhs in Excitement by noah0189: https://freesound.org/s/264499/
 - Weapon Swings - Variations by SecureSubset: https://freesound.org/s/784302/
 - Crowd Cheer by FoolBoyMedia: https://freesound.org/s/397434/
 - bowling pins stereo.aif by Bruce Burbank: https://freesound.org/s/151204/

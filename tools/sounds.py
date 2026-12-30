@@ -27,7 +27,7 @@ save(np.concatenate(parts), OUT + 'hits.ogg', 6); json.dump(table, open(OUT + 'h
 def level(x, db): x = x * 10 ** (db / 20) / np.sqrt((x ** 2).mean()); m = np.abs(x).max(); return np.tanh(x / 0.95) * 0.95 if m > 0.95 else x
 def swell(a, d, db, f, up=0.03, down=2.5):
     x = hp(load(SRC + '/t20.mp3', 2, a, d), 120); n, m = int(up * SR), int(down * SR); x[:n] *= np.linspace(0, 1, n)[:, None]; x[-m:] *= np.linspace(1, 0, m)[:, None] ** 1.5; save(level(x, db), OUT + f, 3)
-swell(103.6, 13, -17, 'roar.ogg'); swell(464.0, 12, -17, 'roar2.ogg'); swell(345.6, 6.5, -18, 'gasp.ogg', down=2)
+swell(103.6, 13, -17, 'roar.ogg'); swell(464.0, 12, -17, 'roar2.ogg')
 x = hp(load(SRC + '/t20.mp3', 2, 200, 27), 120); k = 3 * SR; w = np.sqrt(np.linspace(0, 1, k))[:, None]; loop = x[k:].copy(); loop[-k:] = loop[-k:] * w[::-1] + x[:k] * w; save(level(loop, -18), OUT + 'crowd.ogg', 3)
 # The other sports: each has a file of its own in sports/sounds
 def pack(name, kinds):

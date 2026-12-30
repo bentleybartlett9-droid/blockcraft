@@ -1,0 +1,40 @@
+// Looks after the headset, the same way in every sport.
+// 1. If the game stops all of a sudden, it remembers where and what was on, and says so in About. After that, the sport that stopped runs a bit lighter for a few days.
+// 2. If the headset takes the graphics away, the page starts again by itself instead of staying black.
+// 3. When you go on to another sport, the pictures of this one are given back at once.
+// 4. If the headset cannot keep up, the sharpness goes first at the edges, and then the shadows get simpler.
+const BOX = 'shedBox', LIST = 'shedCrashes', DAY = 864e5, EVERY = 5000;
+const get = (k, no) => { try { return JSON.parse(localStorage.getItem(k)) ?? no; } catch { return no; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+export const crashes = () => { const l = get(LIST, []); return Array.isArray(l) ? l.filter(c => c && c.sport && c.at) : []; };
+const keep = c => put(LIST, [{ ...c }, ...crashes()].slice(0, 5));
+// Was the last visit cut off? It writes itself down every few seconds in a headset, and signs off when it is put away properly.
+{ const b = get(BOX, null); if (b && !b.off && b.sport && Date.now() - b.at < DAY) keep({ ...b, why: 'stopped' }); put(BOX, null); }
+export const lighter = sport => crashes().some(c => c.sport === sport && Date.now() - c.at < 3 * DAY);
+const mins = s => s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`;
+export const lastCrash = () => { const c = crashes()[0]; return c && Date.now() - c.at < 7 * DAY ? `Last crash: ${c.sport}${c.doing ? `, ${c.doing}` : ''}, ${mins(c.sec || 0)} in. ${c.why === 'graphics' ? 'Graphics ran out' : 'It just stopped'} (${c.tex}, ${c.geo}).` : ''; };
+
+// o: { sport, scene, doing(): a few words on what is on, pace: true if this should keep up with the headset (cricket and ten-pin have their own way) }
+export function guard(renderer, o) {
+  const g = { light: lighter(o.sport), step: 0 }, S = () => renderer.xr.getSession?.(); let since = 0, last = 0, ours = false, n = 0, t = 0, slow = 0, odd = false;
+  const note = off => { const i = renderer.info.memory; let doing = ''; try { doing = String(o.doing?.() || '').slice(0, 60); } catch { /* not ready yet */ } return { sport: o.sport, at: Date.now(), sec: Math.round((performance.now() - since) / 1000), doing, tex: i.textures, geo: i.geometries, off }; };
+  const signOff = () => { if (last) { last = 0; put(BOX, null); } };
+  renderer.xr.addEventListener('sessionstart', () => { since = performance.now(); last = 1; g.step = n = t = slow = 0; S()?.addEventListener?.('visibilitychange', e => { if (e.session?.visibilityState !== 'visible') signOff(); else last = 1; }); if (g.light) simple(); });
+  renderer.xr.addEventListener('sessionend', signOff);
+  // ---------- the graphics are gone ----------
+  renderer.domElement.addEventListener('webglcontextlost', () => { if (ours) return; if (renderer.xr.isPresenting) keep({ ...note(), why: 'graphics' }); signOff(); let again = 0; try { again = +sessionStorage.shedAgain || 0; sessionStorage.shedAgain = Date.now(); } catch { /* private window */ } if (Date.now() - again < 60000) return; /* not round and round */
+    ours = true; const go = () => { try { sessionStorage.shed = '1'; } catch { /* private window */ } location.reload(); }; setTimeout(go, 400); S()?.end?.().catch(() => {}); });
+  addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { renderer.setAnimationLoop(null); renderer.forceContextLoss(); } catch { /* it was going anyway */ } });
+  addEventListener('pageshow', e => { if (e.persisted && ours) location.reload(); });
+  // ---------- keeping up ----------
+  const simple = () => { let s = null; o.scene.traverse(l => { if (l.isLight && l.castShadow) s ??= l.shadow; }); if (!s || s.mapSize.x <= 1024) return; s.mapSize.set(1024, 1024); s.map?.dispose(); s.map = null; };
+  g.sharp = full => g.light ? Math.min(full, 0.95) : full;
+  // Every frame, before it is drawn. real: seconds since the last one.
+  g.tick = real => {
+    if (!renderer.xr.isPresenting) return; const now = performance.now(); if (last && now - last > EVERY) { last = now; put(BOX, note()); }
+    if (g.step > 1) { odd = !odd; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = odd; } // shadows every second picture
+    if (!o.pace || !(real > 0 && real < 0.25)) return; n++; t += real; if (n < 144) return; const low = n / t < (S()?.frameRate || 72) * 0.9; n = t = 0; slow = low ? slow + 1 : 0; if (slow < 2 || g.step > 1) return; slow = 0; if (++g.step === 1) renderer.xr.setFoveation(1); else simple();
+  };
+  return g;
+}
+// Get everything ready to be drawn before the first picture. The headset does this on the side, all at once; left to the first picture, it does it one by one while everybody waits.
+export const warmUp = (renderer, scene, camera) => Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]).catch(e => console.warn('Not warmed up:', e.message));

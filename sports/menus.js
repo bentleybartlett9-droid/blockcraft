@@ -7,16 +7,27 @@ import { DIM } from './style.js';
 const AMBER = '#4d3c17';
 // Photos of real things for the menu, each taken once. build(id): the thing itself. o: { w, h, raw: it already stands up straight, tilt: [x, y, z], keep: somebody else needs its parts }
 export function photos(renderer, build, o = {}) {
-  const pics = {}, w = o.w || 240, h = o.h || 240, take = id => {
-    if (pics[id]) return pics[id]; const R = renderer, rt = new THREE.WebGLRenderTarget(w, h, { samples: 4 }), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, w / h, 0.05, 9), g = build(id), up = new THREE.Group(), was = [R.getRenderTarget(), R.xr.enabled, R.getClearAlpha(), R.shadowMap.autoUpdate], px = new Uint8Array(w * h * 4), box = new THREE.Box3();
+  const R = renderer, pics = {}, w = o.w || 240, h = o.h || 240;
+  // The thing on a little stage of its own.
+  const pose = id => {
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, w / h, 0.05, 9), g = build(id), up = new THREE.Group(), box = new THREE.Box3();
     if (!o.raw) g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))); // things you hold point along -z
     up.add(g); up.rotation.set(...(o.tilt || [-0.12, -0.45, -0.2]), 'ZYX'); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(1, 2, 3); sc.add(up, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.7), sun); up.updateMatrixWorld(true); box.setFromObject(up).getCenter(cam.position);
-    const c = cam.position.clone(), tall = Math.max(box.max.y - box.min.y, (box.max.x - box.min.x) * h / w); cam.position.z = c.z + tall * 0.54 / Math.tan(Math.PI / 18); cam.lookAt(c); R.xr.enabled = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(rt); R.setClearAlpha(0); R.clear(); R.render(sc, cam); R.readRenderTargetPixels(rt, 0, 0, w, h, px); R.setRenderTarget(was[0]); R.xr.enabled = was[1]; R.setClearAlpha(was[2]); R.shadowMap.autoUpdate = was[3]; rt.dispose();
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), im = x.createImageData(w, h), srgb = v => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const a = ((h - 1 - y) * w + q) * 4, b = (y * w + q) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = srgb(px[a + k] / 255); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0);
-    if (!o.keep) g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); for (const k of ['map', 'matcap', 'normalMap']) m.material[k]?.dispose(); m.material.dispose(); } }); return pics[id] = cv;
-  }; take.has = id => !!pics[id];
-  // One new photo each time the page is drawn, so that a page full of them opens at once. again(): draw the page once more
-  let snapped = false; take.soon = (id, again) => { if (pics[id]) return pics[id]; if (snapped) return null; snapped = true; setTimeout(() => { snapped = false; again(); }, 40); return take(id); };
+    const c = cam.position.clone(), tall = Math.max(box.max.y - box.min.y, (box.max.x - box.min.x) * h / w); cam.position.z = c.z + tall * 0.54 / Math.tan(Math.PI / 18); cam.lookAt(c); return { g, sc, cam, rt: new THREE.WebGLRenderTarget(w, h, { samples: 4 }) };
+  };
+  // do(): with the stage in front of the camera, and everything put back after
+  const on = (q, act) => { const was = [R.getRenderTarget(), R.xr.enabled, R.getClearAlpha(), R.shadowMap.autoUpdate]; R.xr.enabled = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(q.rt); try { return act(); } finally { R.setRenderTarget(was[0]); R.xr.enabled = was[1]; R.setClearAlpha(was[2]); R.shadowMap.autoUpdate = was[3]; } }, draw = q => { R.setClearAlpha(0); R.clear(); R.render(q.sc, q.cam); };
+  const pack = q => { q.rt.dispose(); if (!o.keep) q.g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); for (const k of ['map', 'matcap', 'normalMap']) m.material[k]?.dispose(); m.material.dispose(); } }); };
+  const print = px => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), im = x.createImageData(w, h), srgb = v => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055); for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) { const a = ((h - 1 - y) * w + q) * 4, b = (y * w + q) * 4; for (let k = 0; k < 3; k++) im.data[b + k] = srgb(px[a + k] / 255); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0); return cv; };
+  const take = id => { if (pics[id]) return pics[id]; const q = pose(id), px = new Uint8Array(w * h * 4); on(q, () => { draw(q); R.readRenderTargetPixels(q.rt, 0, 0, w, h, px); }); pack(q); return pics[id] = print(px); }; take.has = id => !!pics[id];
+  // The same, without making the game wait: the headset gets it ready on the side, and hands the photo over when it is done. One at a time. again(): draw the page once more
+  let busy = false; const nap = t => new Promise(r => setTimeout(r, t));
+  const slowly = async id => {
+    const gl = R.getContext(), q = pose(id), px = new Uint8Array(w * h * 4); try { await Promise.race([on(q, () => R.compileAsync(q.sc, q.cam)), nap(4000)]); const buf = gl.createBuffer();
+      const done = on(q, () => { draw(q); R.state.bindFramebuffer(gl.FRAMEBUFFER, R.properties.get(q.rt).__webglFramebuffer); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, px.length, gl.STREAM_READ); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return f; });
+      for (let i = 0; i < 300; i++) { await nap(12); const s = gl.clientWaitSync(done, 0, 0); if (s !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(done); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); pics[id] = print(px); } finally { pack(q); }
+  };
+  take.soon = (id, again) => { if (pics[id]) return pics[id]; if (busy) return null; busy = true; setTimeout(() => slowly(id).catch(e => { console.warn('No photo:', e.message); try { take(id); } catch { pics[id] = document.createElement('canvas'); } }).then(() => { busy = false; again(); }), 0); return null; };
   return take;
 }
 // Fit a picture inside a box, in the middle of it.

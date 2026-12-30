@@ -63,17 +63,18 @@ if (sw) { if (sw.controller) tell(1, 1); sw.addEventListener('message', e => { i
 if (app) { const t0 = performance.now(), go = () => { const b = document.getElementById('vr'), s = document.getElementById('start'); if (granted || !s || s.hidden) return granted ? undefined : setTimeout(go, 60); if (!b || b.hidden || b.disabled) { if (performance.now() - t0 < 60000) setTimeout(go, 60); return; } b.click(); }; go(); }
 """
 SW = """// Keeps every file of the game on the headset, so it plays with no internet. Made by tools/store.py.
-const V = '%s', FILES = %s, NAME = 'shed-' + V, HERE = new URL('./', location).href;
-const say = async m => { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(m); };
+// Each file is kept once, under a mark made from what is in it. A new version only fetches the files that changed, and touches nothing else, so it never gets in the way of a game.
+const V = '%s', FILES = %s, NAME = 'shed-files', HERE = new URL('./', location).href, tag = h => HERE + '~' + h;
+const say = async m => { for (const c of await self.clients.matchAll({ includeUncontrolled: true })) c.postMessage(m); }, nap = t => new Promise(r => setTimeout(r, t));
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const now = await caches.open(NAME), L = Object.entries(FILES), all = L.reduce((a, [, [, n]]) => a + n, 0); let done = 0, at = 0;
-  const one = async () => { while (at < L.length) { const [f, [h, n]] = L[at++], key = HERE + f, tag = HERE + '~' + h; // files that have not changed are not fetched again
-    if (!await now.match(key)) { let r = null; for (const c of await caches.keys()) if (!r && c.startsWith('shed-') && c !== NAME) r = await (await caches.open(c)).match(tag); if (!r) { r = await fetch(new Request(key + '?' + h, { cache: 'no-cache' })); if (!r.ok) throw Error(f + ' ' + r.status); } const b = await r.blob(), head = { headers: { 'content-type': r.headers.get('content-type') || '' } }; await now.put(key, new Response(b, head)); await now.put(tag, new Response(b, head)); }
-    done += n; say({ kept: [done, all] }); } };
-  await Promise.all([1, 2, 3, 4].map(one)); })()));
-self.addEventListener('activate', e => e.waitUntil((async () => { for (const c of await caches.keys()) if (c.startsWith('shed-') && c !== NAME) await caches.delete(c); await self.clients.claim(); say({ kept: [1, 1] }); })()));
-self.addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(HERE)) return; let k = u.origin + u.pathname; if (k.endsWith('/')) k += 'index.html';
-  e.respondWith((async () => { const c = await caches.open(NAME); return await c.match(k) || fetch(e.request); })()); });
+  const now = await caches.open(NAME), got = new Set((await now.keys()).map(r => r.url)), first = !got.size, olds = await Promise.all((await caches.keys()).filter(n => n.startsWith('shed-') && n !== NAME).map(n => caches.open(n))), L = Object.entries(FILES), all = L.reduce((a, [, [, n]]) => a + n, 0); let done = 0, at = 0, told = 0;
+  const one = async () => { while (at < L.length) { const [f, [h, n]] = L[at++], t = tag(h);
+    if (!got.has(t)) { let r = null; for (const c of olds) r ??= await c.match(t); if (!r) { r = await fetch(new Request(HERE + f + '?' + h, { cache: 'no-cache' })); if (!r.ok) throw Error(f + ' ' + r.status); } await now.put(t, new Response(await r.blob(), { headers: { 'content-type': r.headers.get('content-type') || '' } })); got.add(t); if (!first) await nap(30); }
+    done += n; if (done - told > all / 60 || done === all) { told = done; say({ kept: [done, all] }); } } };
+  await Promise.all((first ? [1, 2, 3, 4] : [1]).map(one)); })()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const n of await caches.keys()) if (n.startsWith('shed-') && n !== NAME) await caches.delete(n); const c = await caches.open(NAME), want = new Set(Object.values(FILES).map(([h]) => tag(h))); for (const r of await c.keys()) if (!want.has(r.url)) await c.delete(r); await self.clients.claim(); say({ kept: [1, 1] }); })()));
+let box = null; self.addEventListener('fetch', e => { const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(HERE)) return; let k = decodeURIComponent((u.origin + u.pathname).slice(HERE.length)); if (!k || k.endsWith('/')) k += 'index.html'; const f = FILES[k]; if (!f) return;
+  e.respondWith((async () => await (await (box ??= caches.open(NAME))).match(tag(f[0])) || fetch(e.request))()); });
 """
 CSS = "body{margin:0;background:#1a120b;color:#f3e9da;font:18px/1.6 system-ui,sans-serif}main{max-width:44rem;margin:auto;padding:40px 20px 80px}h1{font-size:2.4rem;line-height:1.1;color:#ffc93c}h2{margin-top:2em;color:#ffc93c}a{color:#ffd977}img{width:100%;border-radius:12px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.b{display:inline-block;background:#ffc93c;color:#241500;padding:14px 26px;border-radius:10px;font-weight:800;text-decoration:none}"
 def page(title, body): return f'<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>{title}</title>\n<link rel="manifest" href="./manifest.json">\n<link rel="icon" href="./icons/192.png">\n<style>{CSS}</style>\n</head>\n<body><main>\n{body}\n<p><a href="./">Home</a> · <a href="./privacy.html">Privacy</a> · <a href="./support.html">Help</a> · <a href="./credits.html">Credits</a></p>\n</main></body>\n</html>\n'
@@ -99,6 +100,13 @@ def pages(tmp):
     w('credits.html', page(f'{NAME}: credits', '<h1>Credits</h1>' + ''.join(lic(tmp + '/' + f, t) for f, t in [('cricket/sounds/CREDITS.md', 'Cricket sounds and voices'), ('sports/sounds/CREDITS.md', 'Other sounds'), ('sports/music/CREDITS.md', 'Music'), ('bowling/sounds/CREDITS.md', 'Bowling sounds'), ('cricket/models/ROCKETBOX-LICENSE.md', 'People: Microsoft Rocketbox'), ('cricket/models/HAND-LICENSE.md', 'Hands'), ('bowling/vendor/RAPIER-LICENSE', 'Ten-pin physics: Rapier'), ('lib/three/LICENSE', '3D: three.js'), ('lib/peerjs-LICENSE', 'Online play: PeerJS')])))
     json.dump({'id': './hub/', 'name': NAME, 'short_name': SHORT, 'description': 'Seven sports for your headset.', 'start_url': './hub/', 'scope': './', 'display': 'standalone', 'orientation': 'landscape', 'background_color': '#1a120b', 'theme_color': '#1a120b', 'icons': [{'src': f'./icons/{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png', 'purpose': p} for n in (192, 512) for p in ('any', 'maskable')]}, open(tmp + '/manifest.json', 'w'), indent=1)
 
+def bundle(tmp):
+    """One file of code for each sport in place of sixty: a headset opens one big file much quicker than many small ones."""
+    at = os.path.join(os.path.expanduser('~'), '.cache', 'shop-esbuild')
+    if not os.path.exists(at + '/node_modules/esbuild'): os.makedirs(at, exist_ok=True); subprocess.run(['npm', 'i', '--silent', '--prefix', at, 'esbuild@0.25.0'], check=True, capture_output=True)
+    subprocess.run(['node', 'tools/preload.mjs', at + '/node_modules/esbuild/lib/main.js', *GAMES], check=True, capture_output=True) # the browser's copy
+    subprocess.run(['node', 'tools/bundle.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True)
+
 def main():
     tmp = tempfile.mkdtemp(); skip = shutil.ignore_patterns('*.test.mjs', '*.rules.json', 'app.json', 'install.js')
     for g in GAMES + ['sports']: shutil.copytree(g, f'{tmp}/{g}', ignore=skip)
@@ -123,7 +131,7 @@ def main():
             for i, l in enumerate(open(f, encoding='utf8'), 1):
                 for m in re.finditer(BANNED, l): bad.append(f'{os.path.relpath(f, tmp)}:{i}: {l[max(0, m.start() - 30):m.end() + 30].strip()}')
     if bad: print('NOT MADE. Fix these first:', *bad, sep='\n  '); sys.exit(1)
-    files = sorted(os.path.relpath(f, tmp) for f in glob.glob(tmp + '/**/*', recursive=True) if os.path.isfile(f)); L = {f: [hashlib.sha256(open(f'{tmp}/{f}', 'rb').read()).hexdigest()[:12], os.path.getsize(f'{tmp}/{f}')] for f in files if not f.endswith('.md')}
+    bundle(tmp); files = sorted(os.path.relpath(f, tmp) for f in glob.glob(tmp + '/**/*', recursive=True) if os.path.isfile(f)); L = {f: [hashlib.sha256(open(f'{tmp}/{f}', 'rb').read()).hexdigest()[:12], os.path.getsize(f'{tmp}/{f}')] for f in files if not f.endswith('.md')}
     v = hashlib.sha256(json.dumps(L).encode()).hexdigest()[:10]; open(tmp + '/sw.js', 'w').write(SW % (v, json.dumps(L, separators=(',', ':'))))
     if os.path.exists(OUT): shutil.rmtree(OUT)
     shutil.copytree(tmp, OUT); shutil.rmtree(tmp); print(f'{OUT}/ {v}: {len(L)} files, {sum(n for _, n in L.values()) / 1e6:.1f} MB, {spoken} new ground calls')

@@ -30,11 +30,6 @@ canvas{display:block}
 #meter b{position:absolute;left:80%;width:10%;top:0;bottom:0;border:solid #7df0ae;border-width:0 3px}
 #meter[hidden]{display:none}
 </style>
-<script type="importmap">
-{"imports":{
-"three":"../lib/three/three.js",
-"three/addons/":"../lib/three/addons/"}}
-</script>
 <script type="module" src="../lib/start.js"></script>
 </head>
 <body>
@@ -51,6 +46,6 @@ canvas{display:block}
 </div>
 <div id="help" hidden>Batting: mouse aims, left click hits, right click lofts. Bowling: hold and let go, right click swaps pace and spin, 1 2 3 for movement. Esc: menu</div>
 <div id="meter" hidden><i></i><b></b></div>
-<script type="module" src="./game.js"></script>
+<script type="module" src="./game.min.js"></script>
 </body>
 </html>
