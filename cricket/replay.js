@@ -62,7 +62,7 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
     const part = (T, a, b, from) => { const l = []; if (!ball.visible || b - a < 0.01) { T.mesh.visible = false; return from; } let i = frameAt(quickT, nQ, a)[1], e = frameAt(quickT, nQ, b)[0]; const step = Math.max(1, Math.ceil((e - i + 1) / 330)); l.push(ballAt(a, lines[from++])); for (; i <= e; i += step) if (quickT[i] > a) l.push(lines[from++].set(get(i, 0), get(i, 1), get(i, 2))); l.push(ballAt(b, lines[from++])); T.u.thin.value = k * 0.0036; T.draw(l, null, 0.95); return from; };
     part(tail, h, at, part(came, r, Math.min(at, h), 0));
   }
-  let rt = null; const screen = new THREE.Group(); screen.visible = false; scene.add(screen); const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4 * 9 / 16), new THREE.MeshBasicMaterial({ color: 0xffffff })); { const f = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 3.4 * 9 / 16 + 0.12), new THREE.MeshBasicMaterial({ color: 0x0b1536, toneMapped: false })); f.position.z = -0.012; screen.add(f, glass); }
+  let rt = null; const screen = new THREE.Group(); screen.visible = false; scene.add(screen); const glass = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4 * 9 / 16), new THREE.ShaderMaterial({ uniforms: { map: { value: null }, dark: { value: 0 } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D map;uniform float dark;varying vec2 vUv;void main(){vec3 c=texture2D(map,vUv).rgb;gl_FragColor=vec4(mix(c,pow(c,vec3(.4545)),dark),1.);}' })); { const f = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 3.4 * 9 / 16 + 0.12), new THREE.MeshBasicMaterial({ color: 0x0b1536, toneMapped: false })); f.position.z = -0.012; screen.add(f, glass); }
   function words(big, small, skip) {
     const { g } = tagTex.userData, F = 'system-ui,"Segoe UI",sans-serif'; g.clearRect(0, 0, 1280, 128); g.fillStyle = 'rgba(8,14,44,.88)'; g.beginPath(); g.roundRect(0, 14, 1280, 100, 16); g.fill(); g.fillStyle = '#e0303e'; g.beginPath(); g.roundRect(0, 14, 250, 100, 16); g.fill(); g.textBaseline = 'middle';
     const w = (s, x, size, c, a, m, k = 800) => { g.font = `${k} ${size}px ${F}`; g.fillStyle = c; g.textAlign = a; g.fillText(s, x, 66, m); }; w('REPLAY', 125, 46, '#fff', 'center', 220, 900); w(big, 276, 46, '#ffc93c', 'left', 260, 900); g.font = `900 46px ${F}`; const x = 276 + Math.min(260, g.measureText(big).width) + 24; w(small, x, 34, '#fff', 'left', 990 - x, 600); w(skip, 1256, 28, '#9fb0e2', 'right', 250, 600); tagTex.needsUpdate = true;
@@ -114,6 +114,12 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
   function hold(b) { // your bat and body as they were
     const [a, c, k] = frameAt(quickT, nQ, at), o = a * FAST, p = c * FAST; bat.position.fromArray(quick, o + 4).lerp(A.fromArray(quick, p + 4), k); bat.quaternion.fromArray(quick, o + 7).slerp(qa.fromArray(quick, p + 7), k); const v = !!quick[o + 11]; bat.visible = v; bat.userData.gloves.visible = false; you.p.show(v && !!b); if (v) you.pose(pq.fromArray(quick, o + 12).lerp(A.fromArray(quick, p + 12), k), bat, left, ball.position);
   }
+  // The picture is made exactly as the headset's own view is, as in sports/tv.js. Any other way, every surface in the ground has to be set up again, all at once, the first time a replay comes on: enough to lock up a headset.
+  // plain: this headset cannot do that, so the old way it is.
+  const film = plain => {
+    if (rt) return; rt = plain ? new THREE.WebGLRenderTarget(1152, 648) : new THREE.WebGLRenderTarget(1152, 648, { colorSpace: THREE.SRGBColorSpace, internalFormat: 'RGBA8', samples: 2 }); if (!plain) rt.isXRRenderTarget = true;
+    glass.material.uniforms.map.value = rt.texture; glass.material.uniforms.dark.value = plain ? 1 : 0;
+  };
   const R = {
     head: null, bat: null, get on() { return on; }, get rolling() { return rolling; }, cam, get you() { return you; }, marks: () => marks, get line() { return line; }, get at() { return at; }, set at(v) { at = v; }, screen,
     begin() { nS = nQ = 0; t = 0; marks = {}; rolling = true; },
@@ -125,7 +131,7 @@ export function buildReplay({ scene, renderer, squad, players, world, ball, bat,
     // o: { kind: 'six' | 'four' | 'out', big, small, left, bowling, xr, eye, yaw }
     start(o) {
       info = o; left = !!o.left; rolling = false; marks.end = Math.min(marks.end, t); plan(); on = true; seg = 0; at = line[0].from; rate = 1; heard = at > (marks.hit ?? 9e9); you.p.kit(o.kit || kit); words(o.big, o.small, o.xr ? 'Trigger to skip' : 'Click to skip');
-      if (o.xr) { if (!rt) { rt = new THREE.WebGLRenderTarget(1152, 648, { type: THREE.HalfFloatType, samples: 4 }); glass.material.map = rt.texture; glass.material.needsUpdate = true; } cam.aspect = 16 / 9; screen.position.set(o.eye.x - Math.sin(o.yaw) * 3.1, 1.62, o.eye.z - Math.cos(o.yaw) * 3.1); screen.rotation.y = o.yaw; screen.visible = true; }
+      if (o.xr) { film(o.plain); cam.aspect = 16 / 9; screen.position.set(o.eye.x - Math.sin(o.yaw) * 3.1, 1.62, o.eye.z - Math.cos(o.yaw) * 3.1); screen.rotation.y = o.yaw; screen.visible = true; }
       showPeople(at); showThings(at); aimCam(line[0], at, 0, true);
     },
     step(dt) { // false once it has been shown

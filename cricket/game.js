@@ -962,7 +962,7 @@ const REPLAYS = { 0: 'Off', 1: 'Sixes and outs', 2: 'Fours as well' };
 function worthReplay(r) { return S.replay && !net && !/nets|targets|zones/.test(game.mode) && (r.wicket || (r.runs === 6 && (game.mode !== 'sixes' || r.carry >= (match.best || 0))) || (r.runs === 4 && S.replay === 2)); }
 function showReplay() {
   const r = replay.of; replay.of = null; if (!r || !replay.ready || !S.replay) return false; const xr = renderer.xr.isPresenting; popup.visible = false; timers = []; state = 'replay'; const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
-  if (r.kind !== 'out' || odds(0.5)) tell(['again'], { rank: 0, after: true }); replay.start({ ...r, left: off() < 0, bowling: bowling(), kit: kits().you, xr, eye: eyeP.setFromMatrixPosition(camera.matrixWorld), yaw: Math.atan2(-f.x, -f.z) }); return true;
+  if (r.kind !== 'out' || odds(0.5)) tell(['again'], { rank: 0, after: true }); replay.start({ ...r, left: off() < 0, bowling: bowling(), kit: kits().you, xr, plain: tv.plain, eye: eyeP.setFromMatrixPosition(camera.matrixWorld), yaw: Math.atan2(-f.x, -f.z) }); return true;
 }
 function endReplay() { if (state !== 'replay') return; replay.stop(); state = 'done'; T = 0; ball.visible = false; loose = null; carry = null; camera.fov = 62; camera.updateProjectionMatrix(); afterBall(); }
 // ---------- the hit ----------
@@ -1589,7 +1589,7 @@ function pcCamera(dt) {
 const shotP = new THREE.Vector3(), shotL = new THREE.Vector3(), airHead = new THREE.Vector3(); let hitAt = 0;
 function onAir(dt) {
   const real = tv.due(dt, camera); if (!real) return; const xr = renderer.xr.isPresenting, s = off(), bw = bowling(), menuing = menuOpen() || state === 'title';
-  if (state === 'replay') { if (xr) { tv.picture(replay.screen.children[1].material.map); return; } tv.aim('replay' + Math.random(), 0, replay.cam.position, shotL.set(0, 0, -5).applyQuaternion(replay.cam.quaternion).add(replay.cam.position), replay.cam.fov); tv.draw([hud, popup]); return; }
+  if (state === 'replay') { if (xr) { tv.picture(replay.screen.children[1].material); return; } tv.aim('replay' + Math.random(), 0, replay.cam.position, shotL.set(0, 0, -5).applyQuaternion(replay.cam.quaternion).add(replay.cam.position), replay.cam.fov); tv.draw([hud, popup]); return; }
   airHead.copy(replay.head()); const man = bw && !striker.hidden ? shotL.set(striker.pos.x, 1.2, striker.pos.z) : shotL.set(airHead.x, clamp(airHead.y - 0.42, 0.9, 1.5), airHead.z);
   if (menuing) { const a = time * 0.05; tv.aim('ground', real, shotP.set(Math.sin(a) * 50, 15, Math.cos(a) * 50), shotL.set(0, 2, -8), 46); }
   else if (['play', 'field', 'done'].includes(state) && hitInfo && (state === 'play' ? T > 0.25 : ball.visible && T < (result ? 9 : 2.2))) { // after the ball, from high up behind where it was hit
