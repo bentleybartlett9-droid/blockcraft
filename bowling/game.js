@@ -104,7 +104,7 @@ function rackPicture(g, x, y, d, up) { let n = 1; for (let r = 0; r < 4; r++) fo
 
 // ---------- menus ----------
 const MW = 1000, MH = 1240, pageC = canvas(MW, MH, () => {}), pageT = tex(pageC), panel = new THREE.Mesh(new THREE.PlaneGeometry(1.29, 1.6), new THREE.MeshBasicMaterial({ map: pageT, transparent: true, depthTest: false })); panel.renderOrder = 30; panel.visible = false; scene.add(panel);
-let page = '', buttons = [], hover = -1, typed = '', back = 'home'; const menuOpen = () => state === 'menu' || paused;
+let page = '', buttons = [], hover = -1, typed = '', back = 'home'; const menuOpen = () => state === 'menu' || state === 'over' || paused; // the scores at the end are a menu too: without that, the trigger did nothing on them in a headset
 const PALS = { easy: 'Ricky', club: 'Priya', pro: 'Jules', champ: 'Big Kev' };
 let rival = null; // who you are up against in your career
 const LK = locks(() => S, { sets: { gear: LOOKS, place: THEMES }, wins: () => S.wins + S.tours * 4, tiers: () => CAREER.tiers.map(q => q.name) });
