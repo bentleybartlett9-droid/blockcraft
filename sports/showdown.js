@@ -2,7 +2,8 @@
 // It carries on from page to page, so it is kept in this browser. Each game gives it a way to draw, to start a go, and says when the go is over.
 import { openLink, newCode } from '../cricket/net.js';
 import * as Users from '../cricket/saves.js';
-import { travel } from './edition.js';
+import * as Ed from './edition.js';
+const travel = Ed.travel || ((url, ms = 0) => setTimeout(() => { if (url) location.href = url; else location.reload(); }, ms)); // just after an update a browser can still have the old edition.js
 const KEY = 'sportsShowdown', WINS = 'sportsShowdownWins', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* private window */ } };
 export const EVENTS = {
   cricket: { name: 'Cricket', what: 'One over, six balls. Most runs. Getting out costs 5.', unit: 'run' }, bowling: { name: 'Bowling', what: 'Three frames. Most points.', unit: 'point' },

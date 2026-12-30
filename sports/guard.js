@@ -23,7 +23,7 @@ export function guard(renderer, o) {
   renderer.xr.addEventListener('sessionstart', () => { since = performance.now(); last = 1; g.step = n = t = slow = 0; S()?.addEventListener?.('visibilitychange', e => { if (e.session?.visibilityState !== 'visible') signOff(); else last = 1; }); if (g.light) simple(); });
   renderer.xr.addEventListener('sessionend', signOff);
   // ---------- the graphics are gone ----------
-  renderer.domElement.addEventListener('webglcontextlost', () => { if (ours) return; if (renderer.xr.isPresenting) keep({ ...note(), why: 'graphics' }); signOff(); let again = 0; try { again = +sessionStorage.shedAgain || 0; sessionStorage.shedAgain = Date.now(); } catch { /* private window */ } if (Date.now() - again < 60000) return; /* not round and round */
+  renderer.domElement.addEventListener('webglcontextlost', () => { if (ours) return; if (renderer.xr.isPresenting) keep({ ...note(), why: 'graphics' }); signOff(); if (globalThis.shedOne) { ours = true; globalThis.shedOne.fail('the graphics were lost'); return; } let again = 0; try { again = +sessionStorage.shedAgain || 0; sessionStorage.shedAgain = Date.now(); } catch { /* private window */ } if (Date.now() - again < 60000) return; /* not round and round */
     ours = true; const go = () => { try { sessionStorage.shed = '1'; } catch { /* private window */ } location.reload(); }; setTimeout(go, 400); S()?.end?.().catch(() => {}); });
   addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { renderer.setAnimationLoop(null); renderer.forceContextLoss(); } catch { /* it was going anyway */ } });
   addEventListener('pageshow', e => { if (e.persisted && ours) location.reload(); });

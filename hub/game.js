@@ -6,11 +6,13 @@ import { hero, loadWith, kitOf, hatOf, myLook, head, nameIt, onHeads } from '../
 import { Squad } from '../cricket/players.js';
 import { Hitter } from '../tennis/foe.js';
 import { sfx } from '../cricket/audio.js';
-import { STORE, VERSION, pass, waitSign, cameIn, travel } from '../sports/edition.js';
+import { STORE, VERSION, pass, waitSign, cameIn } from '../sports/edition.js';
+import * as Ed from '../sports/edition.js';
 import { lastCrash } from '../sports/guard.js';
 import { AWARDS, NAMES, progress } from '../sports/awards.js';
 import { cup } from '../sports/pop.js';
 import * as B from '../sports/backup.js';
+const travel = Ed.travel || ((url, ms = 0) => setTimeout(() => { if (url) location.href = url; else location.reload(); }, ms)); // just after an update a browser can still have the old edition.js
 
 export const NAME = 'Shed Sports';
 const LIST = [['cricket', 'Cricket', 'Real grounds. Real bowlers. Swing for the fence.', '#ffc93c'], ['bowling', 'Bowling', 'Ten pins, big hooks and a very silly telly.', '#ff6a3d'], ['tennis', 'Tennis', 'Clay, grass, hard court. Five rivals to beat.', '#d9f542'], ['baseball', 'Baseball', 'Step up to the plate and send one downtown.', '#ff5a4f'], ['tabletennis', 'Table tennis', 'Quick games, small space, plenty of spin.', '#ff8a2b'], ['darts', 'Darts', '501, round the clock and pub nights with mates.', '#3ed07f'], ['bowls', 'Lawn bowls', 'Curl it in close, or smash them all away.', '#8fd45a']];

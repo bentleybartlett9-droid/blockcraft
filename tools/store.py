@@ -105,6 +105,7 @@ def bundle(tmp):
     at = os.path.join(os.path.expanduser('~'), '.cache', 'shop-esbuild')
     if not os.path.exists(at + '/node_modules/esbuild'): os.makedirs(at, exist_ok=True); subprocess.run(['npm', 'i', '--silent', '--prefix', at, 'esbuild@0.25.0'], check=True, capture_output=True)
     subprocess.run(['node', 'tools/preload.mjs', at + '/node_modules/esbuild/lib/main.js', *GAMES], check=True, capture_output=True) # the browser's copy
+    subprocess.run(['node', 'tools/one.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True, env={**os.environ, 'ONE': os.path.abspath('one')}) # all of them in one page. For now a test on its own link, one/: when it is good enough for the app, take ONE out here and it goes in the shop's copy
     subprocess.run(['node', 'tools/bundle.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True)
 
 def main():
