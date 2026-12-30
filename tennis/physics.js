@@ -64,19 +64,20 @@ export function shot(from, to, T, spin, s, over = 0.18, side = 0) { let b; for (
 // ---------- the racket ----------
 export const LEVELS = { // help: how much a serve is steered into the box. tip, turn: how far off, in radians, the strings can be up or down, or sideways, and a shot still go in. soft: the gentlest hit that still carries, in m/s
   // head: how much bigger the strings are than a real racket's. top: the most pace in m/s. feet: how fast you are carried to the ball
-  easy: { name: 'Easy', help: 0.9, tip: 0.23, turn: 0.25, soft: 6, head: 1.6, top: 26, feet: 8.4 }, club: { name: 'Club', help: 0.82, tip: 0.145, turn: 0.16, soft: 8, head: 1.35, top: 32, feet: 7.2 }, pro: { name: 'Pro', help: 0.7, tip: 0.105, turn: 0.115, soft: 9.5, head: 1.16, top: 40, feet: 6.5 }, legend: { name: 'Legend', help: 0.5, tip: 0.072, turn: 0.08, soft: 10.5, head: 1, top: 52, feet: 6 },
+  easy: { name: 'Easy', help: 0.9, tip: 0.23, turn: 0.25, soft: 6, head: 1.6, top: 26, feet: 8.4 }, club: { name: 'Club', help: 0.82, tip: 0.145, turn: 0.16, soft: 8, head: 1.35, top: 32, feet: 7.2 }, pro: { name: 'Pro', help: 0.7, tip: 0.105, turn: 0.115, soft: 9.5, head: 1.16, top: 40, feet: 6.5 }, legend: { name: 'Legend', help: 0.5, tip: 0.072, turn: 0.08, soft: 10.5, head: 1, top: 52, feet: 6 }, real: { name: 'Real', help: 0.2, tip: 0.05, turn: 0.056, soft: 11, head: 1, top: 58, feet: 5.6 },
 };
 // How fast the ball you throw up comes down, next to a real one. Slower gives you time to line it up.
-export const FALL = { easy: 0.5, club: 0.62, pro: 0.8, legend: 0.94 };
+export const FALL = { easy: 0.5, club: 0.62, pro: 0.8, legend: 0.94, real: 1 };
 // How far under the top of the net a ball gets there.
 function under(b0) { const b = copy(b0); for (let t = 0; t < 3; t += DT) { const z = b.z, sp = Math.hypot(b.vx, b.vy, b.vz); b.vy += (-G - DRAG * sp * b.vy) * DT; b.vz -= DRAG * sp * b.vz * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.z += b.vz * DT; if ((z > 0) !== (b.z > 0)) return netAt(b.x) - b.y; if (b.y < -3) return 1.6; } return 1; }
+const lev = o => { const L = LEVELS[o.level] || LEVELS.club, q = o.tune; return q ? { ...L, top: L.top * q.power, tip: L.tip * q.control, turn: L.turn * q.control } : L; }; // tune: what you have trained, in your career
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.hypot(a[0], a[1], a[2]);
 // b: the ball. rv: how fast that part of the strings is moving. n: which way the strings face. o: { level, serve: 'deuce'|'ad'|null, lob, across, side }. off: how far from the middle, 0 to 1, and more than 1 on the frame.
 // side: which way is across the strings, and across: how far that way the ball hit, -1 to 1. Off the middle, the racket twists in your hand and gives less.
 export function strike(b, rv, n, o, s, off = 0) {
   const help = (LEVELS[o.level] || LEVELS.club).help, rim = off > 1; if (o.side && o.across) { const k = o.across * (rim ? 0.55 : 0.26) * (1.1 - help); n = n.map((v, i) => v + o.side[i] * k); const l = len(n); n = n.map(v => v / l); } off = Math.min(1, off);
   const bv = [b.vx, b.vy, b.vz], rel = [bv[0] - rv[0], bv[1] - rv[1], bv[2] - rv[2]]; let d = dot(rel, n); if (d > 0) { n = n.map(v => -v); d = -d; }
-  const e = rim ? 0.3 : 0.74 - 0.34 * off * off, grab = (1 - help) * R, sp = [(b.wy * n[2] - b.wz * n[1]) * -grab, (b.wz * n[0] - b.wx * n[2]) * -grab, (b.wx * n[1] - b.wy * n[0]) * -grab], v = bv.map((q, i) => q - (1 + e) * d * n[i]), t = rel.map((q, i) => q - d * n[i]), L = LEVELS[o.level] || LEVELS.club; for (let i = 0; i < 3; i++) v[i] -= (t[i] + sp[i]) * 0.22; // the strings grip a spinning ball, so topspin climbs off them and slice dives
+  const e = rim ? 0.3 : 0.74 - 0.34 * off * off, grab = (1 - help) * R, sp = [(b.wy * n[2] - b.wz * n[1]) * -grab, (b.wz * n[0] - b.wx * n[2]) * -grab, (b.wx * n[1] - b.wy * n[0]) * -grab], v = bv.map((q, i) => q - (1 + e) * d * n[i]), t = rel.map((q, i) => q - d * n[i]), L = lev(o); for (let i = 0; i < 3; i++) v[i] -= (t[i] + sp[i]) * 0.22; // the strings grip a spinning ball, so topspin climbs off them and slice dives
   { const q = dot(bv, n); for (let i = 0; i < 3; i++) v[i] -= (bv[i] - q * n[i]) * 0.5; } // it goes where you swing, more than where it was already going: a falling ball does not drag a smash into the net
   const speed = len(v), flat = Math.hypot(v[0], v[2]) || 1, rub = -t[1]; let spin = Math.max(-260, Math.min(330, rub * 34)); // strings going up the back of the ball: topspin
   const raw = ball([b.x, b.y, b.z], v, [spin * v[2] / flat, 0, -spin * v[0] / flat]); if (speed < 0.5) return raw;

@@ -6,7 +6,7 @@ export const ARMS = ['fast', 'change', 'curve', 'slider', 'split', 'knuckle']; /
 export const HITTERS = [{ n: 'Contact hitter', free: 0.04, eye: 0.06, hit: 0.09, hard: -0.12 }, { n: 'Patient', free: -0.14, eye: 0.2, hit: 0.02, hard: 0 }, { n: 'Swings at anything', free: 0.2, eye: -0.24, hit: -0.02, hard: 0.05 }, { n: 'Slugger', free: 0.06, eye: -0.04, hit: -0.09, hard: 0.24 }, { n: 'All-rounder', free: 0, eye: 0, hit: 0, hard: 0 }];
 export const hitter = i => ({ ...HITTERS[[4, 0, 3, 3, 2, 1, 4, 2, 0][i % 9]], left: [1, 4, 6].includes(i % 9), no: [7, 12, 24, 33, 5, 18, 9, 41, 2][i % 9] });
 // How far off your target it goes, by how much help you get, in metres. aim: 0 a perfect release to 1 a poor one.
-export const WILD = { easy: 0.1, club: 0.15, pro: 0.2, legend: 0.25 };
+export const WILD = { easy: 0.1, club: 0.15, pro: 0.2, legend: 0.25, real: 0.32 };
 export const stray = (level, aim, R = Math.random) => { const w = (WILD[level] ?? 0.15) * (0.18 + 1.5 * aim), a = R() * Math.PI * 2, r = Math.sqrt(R()) * w; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; };
 // A throw from the hand. H: where the hand has been, oldest first, { x, y, z, t }. You throw towards +z. to: where you were looking. drift: how your throws usually miss, which is learnt and taken off.
 // Returns null if it was not really a throw, or { x, y, v, drift }. v is for a fastball.

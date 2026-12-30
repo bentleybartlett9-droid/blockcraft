@@ -73,6 +73,13 @@ export class Halve extends Game {
   get lit() { const w = this.want; return [w === 'D' ? [0, 2] : w === 'T' ? [0, 3] : w === 'B' ? [25, 0] : [w, 0]]; }
   aim(k) { const w = this.want; return w === 'D' ? [20, 2] : w === 'T' ? [20, 3] : w === 'B' ? [25, 1] : [w, k > 1 ? 3 : 1]; } main(i) { return this.score[i]; } sub() { return ''; } get hint() { return `Round ${Math.min(9, this.round)} of 9: hit ${HNAME[this.want] || `any ${this.want}`}`; }
 }
+// Shanghai: seven rounds, and only that round's number scores. Hit its single, double and treble in one go and you win there and then.
+export class Shanghai extends Game {
+  constructor(n, { rounds = 7 } = {}) { super(n); this.rounds = rounds; this.score = Array(n).fill(0); this.name = 'Shanghai'; this.did = false; } get want() { return Math.min(this.round, this.rounds); }
+  on(h) { const i = this.i, w = this.want, on = h.n === w, last = this.darts.length === 3 && this.round >= this.rounds && i === this.n - 1; if (on) this.score[i] += worth(h); const got = new Set(this.darts.filter(d => d.n === w).map(d => d.m)); if (got.size === 3) { this.did = true; this.score[i] += 100; return { win: i, big: 'Shanghai!', small: 'Single, double and treble', tone: 'good' }; } const r = on ? { big: `+${worth(h)}`, small: got.size === 2 && this.darts.length < 3 ? `The ${got.has(1) ? got.has(2) ? 'treble' : 'double' : 'single'} wins it` : '', tone: 'good' } : {}; if (last) r.win = this.n > 1 ? this.best(this.score) : 0; return r; }
+  get lit() { return [[this.want, 0]]; } aim() { const got = new Set(this.darts.filter(d => d.n === this.want).map(d => d.m)); return [this.want, got.has(3) ? got.has(1) ? 2 : 1 : 3]; }
+  main(i) { return this.score[i]; } sub() { return ''; } get hint() { return `Round ${this.want} of ${this.rounds}: only ${this.want}s score`; }
+}
 // Ten scores to finish, three darts at each.
 export const OUTS = [[32, 40, 16, 20, 24, 36, 8, 12, 50, 28], [48, 52, 56, 60, 44, 57, 58, 64, 70, 41], [81, 96, 100, 90, 76, 84, 110, 72, 87, 95], [121, 101, 132, 141, 124, 120, 161, 116, 107, 170]];
 export class Outs extends Game {

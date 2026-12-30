@@ -36,12 +36,12 @@ export const strike = p => Math.abs(p.x) <= ZONE.x && p.y >= ZONE.lo - R && p.y 
 // ---------- the bat ----------
 export const LONG = 0.84, SWEET = 0.62; // from the bottom hand: the end of the bat and the best part of it
 export const LEVELS = { // help: how much a hit is steered. fat: how much thicker the bat is than it looks. boost: how much harder it hits, because a controller weighs nothing
-  easy: { name: 'Easy', help: 0.85, fat: 2.6, boost: 1.95 }, club: { name: 'Club', help: 0.6, fat: 1.95, boost: 1.74 }, pro: { name: 'Pro', help: 0.32, fat: 1.45, boost: 1.6 }, legend: { name: 'Legend', help: 0.1, fat: 1.1, boost: 1.48 },
+  easy: { name: 'Easy', help: 0.85, fat: 2.6, boost: 1.95 }, club: { name: 'Club', help: 0.6, fat: 1.95, boost: 1.74 }, pro: { name: 'Pro', help: 0.32, fat: 1.45, boost: 1.6 }, legend: { name: 'Legend', help: 0.1, fat: 1.1, boost: 1.48 }, real: { name: 'Real', help: 0, fat: 0.92, boost: 1.42 },
 };
 // b: the ball. d: which way the bat points. bv: how fast it is moving there. along: how far up the bat it met. o: how far above (+) or below (-) the middle of the bat, -1 to 1.
-export function hit(b, d, bv, along, o, level) {
+export function hit(b, d, bv, along, o, level, power = 1) { // power: what you have trained, in your career
   const L = LEVELS[level] || LEVELS.club, vp = Math.hypot(b.vx, b.vy, b.vz), sw = Math.hypot(...bv); let nx = -d[2], nz = d[0]; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; if (nx * bv[0] + nz * bv[2] < 0) { nx = -nx; nz = -nz; } // square to the bat
-  const far = clamp(1 - ((along - SWEET) / 0.36) ** 2, 0.12, 1), mid = 1 - 0.5 * o * o, hard = (0.2 * vp + 1.18 * sw * L.boost) * (0.35 + 0.65 * far) * mid, ev = clamp(hard > 40 ? 40 + (hard - 40) * 0.6 : hard, 3, 52); let yaw = Math.atan2(nx, -nz); if (Math.abs(yaw) > 2.4) return null; if (Math.abs(yaw) < 1.25) yaw = clamp(yaw, -1.25, 1.25) * (1 - 0.38 * L.help);
+  const far = clamp(1 - ((along - SWEET) / 0.36) ** 2, 0.12, 1), mid = 1 - 0.5 * o * o, hard = (0.2 * vp + 1.18 * sw * L.boost * power) * (0.35 + 0.65 * far) * mid, ev = clamp(hard > 40 ? 40 + (hard - 40) * 0.6 : hard, 3, 52); let yaw = Math.atan2(nx, -nz); if (Math.abs(yaw) > 2.4) return null; if (Math.abs(yaw) < 1.25) yaw = clamp(yaw, -1.25, 1.25) * (1 - 0.38 * L.help);
   const path = Math.atan2(bv[1], Math.hypot(bv[0], bv[2]) || 1), raw = path * 0.7 + o * 0.95 + 0.12, want = 0.33 + o * 0.3, el = clamp(raw + (want - raw) * L.help, -0.8, 1.35), c = Math.cos(el), vx = Math.sin(yaw) * c * ev, vz = -Math.cos(yaw) * c * ev, back = clamp(130 + o * 170, -160, 260); // under the ball: backspin, and it carries
   return Object.assign(ball([b.x, b.y, b.z], [vx, Math.sin(el) * ev, vz], [back * Math.cos(yaw), yaw * -60, back * Math.sin(yaw)]), { fly: 1, far, el, ev });
 }

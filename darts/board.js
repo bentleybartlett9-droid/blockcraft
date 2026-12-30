@@ -20,11 +20,11 @@ export function swing(H) { // the quickest bit of the last eighth of a second, a
   if (!best) return null; const a = L.at(-4), b = L.at(-1), T = b.t - a.t || 1; return { x: best.x, y: best.y, z: best.z, last: { x: (b.x - a.x) / T, y: (b.y - a.y) / T, z: (b.z - a.z) / T } }; }
 // A throw from the hand. from: where the dart is. aim: { x, y } where you were pointing, or null. drift: { x, y } how your throws usually miss, which is learnt and taken off.
 // Returns null if it was not really a throw, or { x, y: where it hits, T: how long it takes, v: how fast, drift }.
-export function thrown(H, from, aim, level = 'club', drift = { x: 0, y: 0 }) {
+export function thrown(H, from, aim, level = 'club', drift = { x: 0, y: 0 }, miss = 1) { // miss: how much of what is left of the mistake counts. Training brings it down
   const L = LEVELS[level] || LEVELS.club, s = swing(H); if (!s || -s.z < 0.75 || Math.hypot(s.x, s.y, s.z) < 0.9) return null; const D = from.z + LINE; if (D < 0.3) return null;
   if (!L.help) { const v = s.last.z < -0.6 ? s.last : s, k = 2.15, vz = Math.max(4, -v.z * k), T = D / vz; return { x: from.x + v.x * k * T, y: from.y - BULL + v.y * k * T - G * T * T / 2, T, v: Math.hypot(v.x, v.y, v.z) * k, drift }; }
   const to = aim || { x: 0, y: 0 }, f = -s.z, hit = { x: from.x + clamp(s.x / f, -1, 1) * D, y: from.y - BULL + clamp(s.y / f, -1, 1) * D }, e = { x: clamp(hit.x - to.x, -1.2, 1.2), y: clamp(hit.y - to.y, -1.2, 1.2) }, learn = 0.16, d = { x: clamp(drift.x + (e.x - drift.x) * learn, -0.9, 0.9), y: clamp(drift.y + (e.y - drift.y) * learn, -0.9, 0.9) };
-  const ex = e.x - drift.x, ey = e.y - drift.y, r = Math.hypot(ex, ey) || 1, q = L.wild * Math.tanh(r / L.wild) / r * (1 - L.help), v = clamp(5.5 + Math.hypot(s.x, s.y, s.z) * 1.5, 7.5, 14); return { x: to.x + ex * q, y: to.y + ey * q, T: D / v, v, drift: d };
+  const ex = e.x - drift.x, ey = e.y - drift.y, r = Math.hypot(ex, ey) || 1, q = L.wild * Math.tanh(r / L.wild) / r * (1 - L.help) * miss, v = clamp(5.5 + Math.hypot(s.x, s.y, s.z) * 1.5, 7.5, 14); return { x: to.x + ex * q, y: to.y + ey * q, T: D / v, v, drift: d };
 }
 // The curve it flies along: k from 0 to 1. a, b: from and to.
 export const along = (a, b, T, k) => { const t = k * T, vy = (b.y - a.y) / T + G * T / 2; return { x: a.x + (b.x - a.x) * k, y: a.y + vy * t - G * t * t / 2, z: a.z + (b.z - a.z) * k, dx: (b.x - a.x) / T, dy: vy - G * t, dz: (b.z - a.z) / T }; };
