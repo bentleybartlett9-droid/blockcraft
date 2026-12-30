@@ -16,7 +16,11 @@ import { openLink, findMatch, openHub, newCode, newTourCode, isTourCode } from '
 import { newTour, report, simGame, settle, table, waiting, readTour, roundName, isFinal, canTie, lastRound, cleanName, cleanTitle } from './tour.js';
 import { showdown } from '../sports/showdown.js';
 import { gloveHand } from '../sports/kit.js';
-import { readSticks, turnRig, TURN, turnWith, setTurnWith } from '../sports/stick.js';
+import { readSticks, turnRig } from '../sports/stick.js';
+import { rows as comfortRows, NOTE as COMFORT, seat, rise, hue, clearColours } from '../sports/comfort.js';
+import { mood } from '../sports/music.js';
+import { pops } from '../sports/pop.js';
+import { coach } from '../sports/coach.js';
 import { Timing } from './timing.js';
 import { CATCH, feed, stepCatch, near, palmSize } from './catching.js';
 import { users, load as loadSave, store, pickUser, addUser, dropUser, keepSafe, MAX_USERS } from './saves.js';
@@ -89,7 +93,7 @@ function guestBats(on, id) {
   const i = +on || 0, at = S.mine ? S.seat || 1 : 0, box = n => n === 2 ? 'guest2' : 'guest'; if (i === at) return; if (at) S[box(at)] = { ...setup(), id: S.seatId }; else S.mine = setup();
   if (i) { const g = S[box(i)], { id: was, ...set } = g || {}; Object.assign(S, g && was === id ? set : theirs(id) || (g ? set : S.mine)); S.seat = i; S.seatId = id; } else { Object.assign(S, S.mine); S.mine = null; S.seat = 0; } bat.userData.set(S.bat); batFresh = false; save(); castYou();
 }
-let canSave = true; const save = () => { canSave = store(S); }; addEventListener('pagehide', save);
+let canSave = true, pop = null; const save = () => { pop?.saved(); canSave = store(S); }; addEventListener('pagehide', save);
 const bowling = () => !!game?.bowling, lvl = () => game?.level ?? S.level, team = () => !!net && game?.mode === 'team', watching = () => team() && !!match?.striker && match.striker.p !== (net.host ? 0 : 1), catching = () => game?.f.hands, off = () => (game?.f.hands ? 1 : bowling() ? net?.side ?? 1 : watching() ? net.hand ?? 1 : S.hand === 'right' ? 1 : -1); // which way the batter's off side is: +1 for a right-hander
 let match = null, last = { speed: '', name: '' }, game = null, gate = null, caption = '';
 
@@ -97,7 +101,7 @@ let match = null, last = { speed: '', name: '' }, game = null, gate = null, capt
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = FINISH; renderer.toneMappingExposure = 1.15; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor');
+renderer.toneMapping = FINISH; renderer.toneMappingExposure = 1.15; renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); seat(renderer);
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 420), rig = new THREE.Group();
 rig.add(camera); scene.add(rig);
@@ -173,8 +177,8 @@ const DULL = { sun: 1, cloud: 0.74, rain: 0.6 };
 function dress(mode = game?.mode ?? S.mode) { // daylight and whites, or floodlights and colours; the sides swap kit when you bowl
   const f = game?.mode === mode ? game.f : MODES[mode], bw = bowling() || (!!f.hands && !!game), key = [!!f.day, !!f.white, bw, S.weather, mode === 'zones', dusk, inCareer() ? S.career.ball : '', ...sidesOn()].join(); if (key === look) return; look = key;
   world.setTheme(!!f.day, !!f.white, DULL[S.weather] * dusk); rain.visible = S.weather === 'rain'; sfx.rain(rain.visible); squad.night(!f.day); const k = kits(f.white); fielders.forEach(p => p.kit(bw ? k.you : k.foe)); striker.kit(k.foe);
-  striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(f.day ? 0xb3161f : 0xe0202c); ball.material.emissive.set(f.day ? 0x3a0408 : 0x8a0f18); // red in every match, brighter under the lights
-  const own = inCareer() && S.career.ball !== 'match' && KIT_BALLS[S.career.ball]; if (own) { ball.material.color.set(own.col); ball.material.emissive.set(own.glow); }
+  striker.show(bw && !net && mode !== 'zones'); ball.material.color.set(hue(f.day ? 0xb3161f : 0xe0202c, 0xffffff)); ball.material.emissive.set(hue(f.day ? 0x3a0408 : 0x8a0f18, 0x8a8a8a)); // red in every match, brighter under the lights
+  const own = inCareer() && S.career.ball !== 'match' && KIT_BALLS[S.career.ball]; if (own && !clearColours()) { ball.material.color.set(own.col); ball.material.emissive.set(own.glow); }
 }
 // Rain: streaks that fall for ever round the player.
 const rain = (() => {
@@ -225,11 +229,11 @@ function need() {
 }
 const oversOf = (b, set) => set === 5 ? `${b}` : `${Math.floor(b / 6)}.${b % 6}`;
 const teamName = who => !game ? '' : game.f.duel ? game.name(who) : who === 'foe' ? game.foe : game.many ? game.name('you') : game.side || 'Your team';
-const BALLS = { W: '#e0303e', 4: '#1c9a5f', 6: '#8a4dff', Wd: '#c98a00' };
+const BALLS = { get W() { return hue('#e0303e', '#d55e00'); }, get 4() { return hue('#1c9a5f', '#0072b2'); }, 6: '#8a4dff', Wd: '#c98a00' };
 // The television scoreboard: the total, both batters with runs and balls, the bowler's figures and this over.
 function board(g, H, foot) {
   const m = match, W = 1024, t = (s, x, y, size, col = '#fff', align = 'left', w = 600, weight = 700) => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y, w); }, box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; box(0, 0, W, H, '#0b1536'); if (!m) { t('MIDDLE STUMP', W / 2, H / 2, 96, '#ffc93c', 'center', 960, 900); return; }
+  g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; box(0, 0, W, H, '#0b1536'); if (!m) { t('CRICKET', W / 2, H / 2, 96, '#ffc93c', 'center', 960, 900); return; }
   if (game.f.hands) { catchBoard(t, box, W, H); return; } box(0, 0, W, 118, barsFor(...sidesOn())[m.who]); box(0, 118, W, 6, '#ffc93c');
   t(teamName(m.who).toUpperCase(), 30, 38, 34, '#ffffffd8', 'left', 440, 800); t(game.f.name, 30, 82, 32, '#ffffffb0', 'left', 440, 600);
   t(m.maxWickets < 99 ? `${m.runs}/${m.wickets}` : `${m.runs}`, 700, 62, 104, '#fff', 'right', 330, 900); t(m.overs, 990, 44, 54, '#fff', 'right', 200, 800); t(m.set === 5 ? 'BALLS' : 'OVERS', 990, 90, 26, '#ffffffb0', 'right', 200, 700);
@@ -255,7 +259,7 @@ function board(g, H, foot) {
 // The big screens in the stands: fewer things, in letters you can read from the middle. A four, a six or a wicket takes the whole screen.
 function bigBoard(g, foot) {
   const m = match, W = 1024, H = 512, t = (s, x, y, size, col = '#fff', align = 'left', w = 600, weight = 800) => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(s, x, y, w); }, box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-  g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; box(0, 0, W, H, '#0b1536'); if (!m) { t('MIDDLE', W / 2, 170, 210, '#ffc93c', 'center', 960, 900); t('STUMP', W / 2, 360, 210, '#fff', 'center', 960, 900); return; }
+  g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; box(0, 0, W, H, '#0b1536'); if (!m) { t('CRICKET', W / 2, H / 2, 230, '#ffc93c', 'center', 960, 900); return; }
   if (intro) { nameBoard(g, t, box, W, H); return; } if (game.f.hands) { catchBoard(t, box, W, H); return; }
   if (toast) { // fifties and hundreds get the whole screen, with your name on it
     const ton = toast.n >= 100, q = g.createLinearGradient(0, 0, W, H); q.addColorStop(0, ton ? '#a8660a' : '#123a8c'); q.addColorStop(0.5, ton ? '#f2b632' : '#3f7fe0'); q.addColorStop(1, ton ? '#8c4f06' : '#0d2a6b'); g.fillStyle = q; g.fillRect(0, 0, W, H); g.save(); g.translate(W / 2, H * 0.55); g.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 16; i++) { g.rotate(Math.PI / 8); g.beginPath(); g.moveTo(0, 0); g.lineTo(-60, -800); g.lineTo(60, -800); g.fill(); } g.restore();
@@ -330,7 +334,7 @@ function paintMenu() {
       let y = 132; const next = (...a) => { row(y, ...a, 64); y += 72; }, yes = [[true, 'On'], [false, 'Off']]; if (!paused) next('Your player', [['me', nameOf(myLook().who)], ['all', 'Change your player']], 'me', v => { if (v === 'all') pickYou('settings'); });
       next('Bat and hands', [['bat', `Bat: ${BATS[batNow()].name}`], ['hands', 'Your hands and how you hold it']], null, v => { if (paused) mid = v; else { wasPage = 'settings'; page = v; } });
       next('Vibration', [[0, 'Off'], [1, 'Gentle'], [2, 'Strong']], S.rumble, v => { S.rumble = v; feel({ quality: 1, batSpeed: 20 }); }); next('Effects', [[2, 'Big'], [1, 'Small'], [0, 'Off']], S.show ?? 2, v => { S.show = v; }); next('Ball tracking', yes, S.track, v => S.track = v); next('Replays', Object.entries(REPLAYS).map(([k, l]) => [+k, l]), S.replay, v => S.replay = v);
-      next('Turn with the stick', Object.entries(TURN), turnWith(), v => setTurnWith(v)); next('Spoken commentary', yes, S.voice, v => { S.voice = v; if (!v) box.hush(); });
+      next('Sound and comfort', [['go', 'Music, volume, turning, sitting down, colours']], null, () => { if (paused) mid = 'comfort'; else page = 'comfort'; }); next('Spoken commentary', yes, S.voice, v => { S.voice = v; if (!v) box.hush(); });
       if (paused) { btn(44, 828, 300, 92, 'Back', 0, () => { mid = ''; }, 0, 38); btn(358, 828, MW - 402, 92, 'Carry on playing', 0, carryOn, 1, 44); } y = Math.min(y + 8, 740); text('Flick one stick sideways to turn, push the other to walk. With two hands on the bat, hold the', 44, y + 18, 26); text('other controller next to the first when you take guard. Everything saves by itself.', 44, y + 50, 26);
   };
   if (moving !== null) fieldPage(g, text, btn);
@@ -348,6 +352,7 @@ function paintMenu() {
     c.bowl.filter(b => b.b || b.r).forEach((b, i) => { const y = 190 + i * 56; text(b.n, 950, y, 28, '#fff', 230, 600); col(oversOf(b.b, set), 1250, y, 27, '#b6bfd0'); col(b.r, 1322, y, 27, '#b6bfd0'); col(b.w, 1394, y, 32, '#ffc93c', 900); });
   } else if (paused && mid === 'bat') pages.bat(d);
   else if (paused && mid === 'hands') pages.hands(d);
+  else if (paused && mid === 'comfort') comfortPage(text, btn, row, () => { mid = 'settings'; });
   else if (paused && mid === 'settings') { text('Settings', 44, 60, 56, '#fff', 900, 900); settings(); }
   else if (paused) {
     if (sheets.length) btn(1010, 20, 386, 74, 'Scorecard', 0, () => { card = 99; }, 0, 36);
@@ -379,7 +384,7 @@ function paintMenu() {
   } else if (page === 'showdown') {
     sd.draw({ W: MW, H: MH, g, title: s => text(s, 44, 70, 62, '#ffc93c', MW - 88, 900), text: (s, x, y, size, c, al, w, wt) => text(s, x, y, size, c, w, wt, al), btn: (l, x, y, w, h, fn, b = {}) => { const ink = b.main ? '#10151f' : '#fff'; btn(x, y, w, h, b.sub ? '' : l, b.on, fn, b.main, b.size || 36); if (b.sub) { buttons.at(-1).label = l; text(l, x + w / 2, y + h / 2 - 16, b.size || 38, ink, w - 28, 900, 'center'); text(b.sub, x + w / 2, y + h / 2 + 28, 26, b.main ? '#3a3410' : '#b6bfd0', w - 28, 600, 'center'); } } });
   } else {
-    if (page !== 'bat' && page !== 'hands' && page !== 'teams') { text('Middle Stump', 44, 60, 52, '#fff', 330, 800); text('VR', 386, 60, 52, '#ffc93c', 100, 800); tabs(516, 24, 880, 70, [['play', 'Play'], ['campaign', 'Campaign'], ['career', 'Career'], ['friends', 'Online'], ['settings', 'Settings']].map(([k, l]) => [l, page === k || (k === 'play' && /setup|saves|daily|tour|tname|world|you|more|comp/.test(page)) || (k === 'settings' && /user|realbat/.test(page)) || (k === 'career' && /create|hall/.test(page)), () => { page = k; if (k === 'campaign') rung = Math.min(S.campaign.open, CAMPAIGN.length) - 1; }]), 32); } // those two have a heading of their own
+    if (page !== 'bat' && page !== 'hands' && page !== 'teams' && page !== 'comfort') { text('Cricket', 44, 60, 56, '#fff', 420, 800); tabs(516, 24, 880, 70, [['play', 'Play'], ['campaign', 'Campaign'], ['career', 'Career'], ['friends', 'Online'], ['settings', 'Settings']].map(([k, l]) => [l, page === k || (k === 'play' && /setup|saves|daily|tour|tname|world|you|more|comp/.test(page)) || (k === 'settings' && /user|realbat/.test(page)) || (k === 'career' && /create|hall/.test(page)), () => { page = k; if (k === 'campaign') rung = Math.min(S.campaign.open, CAMPAIGN.length) - 1; }]), 32); } // those two have a heading of their own
     const m = MODES[S.mode], both = !m.solo && !m.duel, own = S.mode === 'own', K = Object.keys, L = P.LEVELS, B = BATS[S.bat], G = GROUNDS[S.ground], sv = S.saves[0], n = sv?.innings;
     if (page === 'play') { // pick a game
       const from = k => () => { wasPage = 'play'; page = k; }; K(GROUPS).forEach((k, i, a) => { const w = (MW - 88) / a.length, x = 44 + i * w, on = k === group; btn(x, 124, w, 64, k, 0, () => { group = k; if (k === 'Tarrant') fetchHim(); }, 0, 32, 'tab'); if (on) { text(k, x + w / 2, 158, 32, '#fff', w - 20, 800, 'center'); g.fillStyle = '#ffc93c'; g.beginPath(); g.roundRect(x + w / 2 - 34, 186, 68, 6, 3); g.fill(); } });
@@ -388,8 +393,8 @@ function paintMenu() {
       const five = (MW - 88 - 48) / 5; youUp.button(d, 44, 728, five, 88, () => pickYou('play')); [['Teams', S.foe === '*' ? 'v any country' : S.foe ? `v ${S.foe}` : S.team || 'Pick who plays', () => { teamSheet.ask('foe'); from('teams')(); }, { draw: (x, y, w, h) => drawShirt(g, kitsFor(S.team, S.foe, false, KITS)[S.foe && S.foe !== '*' ? 'foe' : 'you'], x, y + (h - w) / 2, w) }], pages.batCard(d, from('bat')), pages.handCard(d, from('hands')), ['Ground, rules', G.name, from('setup'), { size: 33 }]].forEach(([l, u, f, o], i) => pages.card(d, l, u, 44 + (i + 1) * (five + 12), 728, five, 88, f, o));
       const row = [...(sv ? [S.saves.length > 1 ? [`Saved (${S.saves.length})`, () => { page = 'saves'; full = null; sureSave = ''; }, 0, 38] : [`Continue ${MODES[sv.mode].name}${n ? ` ${n.runs}/${n.wickets}` : ''}`, () => resume(), 0, 34]] : []), ['Main menu', () => { save(); mainMenu(); }, 0, 38], ['More to play', from('more'), 0, 38], ['Play', newMatch, 1, 58]], u = (MW - 88 - 14 * row.length) / (row.length + 1); row.forEach(([l, f, big, z], i) => btn(44 + i * (u + 14), 828, big ? u * 2 + 14 : u, 92, l, 0, f, big, z));
     } else if (page === 'more') {
-      const c = [['Daily 12', 'The same 12 balls for everybody, once a day', () => { page = 'daily'; pal = { typed: '', note: '' }; }], ['Leaderboards', 'The best scores in every challenge', () => openBoards()], [sd.on ? 'Carry on Showdown' : 'Showdown', 'All the sports, one against one', () => sd.show()], ['Bag time', STORE ? 'He has lost his kit bag again' : 'Tarrant runs out looking for the bag', () => showOff()], ['Louis time', 'Louis pinches the ball and goes for a run', () => showOff('louis')], ['Who is playing?', 'Everyone has their own saves and scores', () => { sureUser = null; page = 'users'; }]];
-      text('More to play', 44, 172, 56, '#fff', 900, 900); c.forEach(([l, t, f], i) => { const x = 44 + (i % 2) * 683, y = 226 + Math.floor(i / 2) * 190; btn(x, y, 669, 176, '', 0, f, 0, 1); buttons.at(-1).label = l; text(l, x + 32, y + 66, 48, '#fff', 610, 900); text(t, x + 32, y + 122, 30, '#b6bfd0', 610, 600); }); btn(44, 828, 440, 92, 'Back', 0, () => { page = 'play'; }, 0, 38);
+      const c = [['Daily 12', 'The same 12 balls for everybody, once a day', () => { page = 'daily'; pal = { typed: '', note: '' }; }], ['Leaderboards', 'The best scores in every challenge', () => openBoards()], [sd.on ? 'Carry on Showdown' : 'Showdown', 'All the sports, one against one', () => sd.show()], ['Bag time', STORE ? 'He has lost his kit bag again' : 'Tarrant runs out looking for the bag', () => showOff()], ['Louis time', 'Louis pinches the ball and goes for a run', () => showOff('louis')], ['Learn to play', 'A few easy jobs in the nets, one at a time', () => teach.begin(JOBS)], ['Who is playing?', 'Everyone has their own saves and scores', () => { sureUser = null; page = 'users'; }]];
+      text('More to play', 44, 172, 56, '#fff', 900, 900); c.forEach(([l, t, f], i) => { const x = 44 + (i % 2) * 683, y = 218 + Math.floor(i / 2) * 150; btn(x, y, 669, 138, '', 0, f, 0, 1); buttons.at(-1).label = l; text(l, x + 32, y + 50, 44, '#fff', 610, 900); text(t, x + 32, y + 98, 29, '#b6bfd0', 610, 600); }); btn(44, 828, 440, 92, 'Back', 0, () => { page = 'play'; }, 0, 38);
     } else if (page === 'setup') { // and how to play it
       const [tag, col] = BADGE[S.mode], W = 440, at = [...Array(9)].map((_, i) => [44 + (i % 3) * 454, 262 + Math.floor(i / 3) * 172, W]); let i = 0; const next = (...a) => cycle(...at[i++], ...a), set = k => v => { S[k] = v; };
       plate(44, 138, 150, 92, col, col, 14); text(tag, 119, 186, 40, '#fff', 138, 900, 'center'); text(m.name, 216, 164, 46, '#fff', 1100, 900); text(m.blurb, 216, 212, 28, '#b6bfd0', 1150);
@@ -425,6 +430,7 @@ function paintMenu() {
       const n = nameOf(who); text('Names in your team', 44, 712, 30, '#b6bfd0', 290, 700); [[false, 'Normal names'], [true, `Everyone is ${n}`]].forEach(([v, l], i) => btn(340 + i * 292, 680, 282, 64, l, !!S.clones === v, () => { S.clones = v; save(); }, 0, 28));
       text('You see your player in replays and on the big screens.', 44, 776, 27, '#8b96aa', 880); btn(44, 816, 300, 100, 'Back', 0, () => { page = youFrom; }, 0, 38); btn(364, 816, MW - 408, 100, `Play as ${n}`, 0, () => { page = youFrom; }, 1, 46); } });
     else if (page === 'teams') teamSheet(d);
+    else if (page === 'comfort') comfortPage(text, btn, row, () => { page = 'settings'; });
     else if (page === 'bat') pages.bat(d);
     else if (page === 'hands') pages.hands(d);
     else if (page === 'users') usersPage(text, btn);
@@ -463,6 +469,13 @@ function dailyPage(text, btn) {
 const WB = { sixes: 90, boundary: 140, survival: 3000, targets: 400, express: 140, spinweb: 140, zones: 400, round: 150, slips: 500, high: 500 }; // and the most anybody could really score in one
 const wb = { world: true, board: 'daily', level: 'club', at: 0, list: null, me: null, note: '', key: '' };
 const wbPath = () => (wb.board === 'daily' ? `days/${today()}` : `best/c-${wb.board}-${wb.level}`);
+// Learn to play: only from the More to play page, when you ask for it. Rookie bowling in the nets, then a few balls of your own.
+const practise = m => launch(new Game(m, 'rookie', 'all', m === 'nets' ? 'bat' : 'bowl', { player: S.name }), S.ground), teach = coach({ rig, xr: () => renderer.xr.isPresenting, at: [0, 3.9, -5.6, 2.9], sound: () => sfx.coin() }), JOBS = [
+  { say: 'Face a ball', sub: xr => xr ? 'Stand side on with the bat down by your back foot. The bowler comes when you are still.' : 'Watch the ball out of the bowler\u2019s hand.', on: 'face', go: () => practise('nets') },
+  { say: 'Hit it', sub: xr => xr ? 'Step to the ball and swing through it. Do not worry about where it goes.' : 'Click or tap as the ball gets to you.', on: 'bat', n: 3 },
+  { say: 'Hit one to the fence', sub: xr => xr ? 'Swing hard, and hit it in the middle of the bat. Under the ball lifts it, over the top keeps it down.' : 'Time it well, and aim between the fielders.', on: 'fence' },
+  { say: 'Now you bowl', sub: xr => xr ? 'You are at the other end. Hold the trigger, bring your arm over the top, and let go out in front.' : 'Pick your spot on the pitch, then bowl it.', on: 'bowl', n: 3, go: () => practise('bowlnets') }];
+function comfortPage(text, btn, row, back) { text('Sound and comfort', 44, 60, 56, '#fff', 900, 900); comfortRows().forEach((r, i) => row(112 + i * 69, ...r, 63)); btn(44, 816, 300, 100, 'Back', 0, back, 0, 38); COMFORT.forEach((s, i) => text(s, 372, 846 + i * 40, 27, '#b6bfd0', 1020)); }
 function openBoards(board) { wb.from = page === 'daily' ? 'daily' : 'play'; page = 'world'; wb.board = board || (WB[S.mode] ? S.mode : 'daily'); wb.level = S.level; wb.world = worldOn(); wb.at = 0; if (menuOpen()) drawMenu(); loadBoard(true); sendTops(); }
 async function sendTops() { // whatever has not gone up yet, from this time or an earlier one with no internet
   const c = S.card; if (!worldOn() || !c?.on) return; const d = S.daily?.day === today() && S.daily.score > 0 && { d: S.daily.day, s: S.daily.score };
@@ -648,7 +661,7 @@ function launch(g, ground, sure) { result = null; if (!sure && kept(g) && slot(g
 const playStage = i => { rung = i; const g = stage(i, S.level); launch(g, g.ground); };
 sd = showdown({ sport: 'cricket', me: () => users().find(u => u.on).name, swap: id => { switchUser(id); page = 'showdown'; }, save, hand: h => { if (h) { Object.assign(S, h.hand ? h : { hand: h, ctrl: null, twoRef: null }); batFresh = false; save(); } return { hand: S.hand, ctrl: S.ctrl, twoRef: S.twoRef }; }, play: (lv, seed) => { const g = showGame(seed, lv); launch(g, g.ground); }, draw: () => { if (menuOpen() && !paused) drawMenu(); }, open: () => { page = 'showdown'; if (menuOpen()) drawMenu(); }, home: () => { page = 'play'; } });
 const playDaily = () => { const g = dailyGame(today()); launch(g, g.ground); };
-// The Middle Stump Cup and the five-match series: one of each can be going at a time.
+// The Cricket Cup and the five-match series: one of each can be going at a time.
 let compKind = 'cup'; const compMe = () => S.team || S.name || 'You', compSave = k => { const q = S[k], v = S[k === 'cup' ? 'savedCup' : 'savedSeries'], n = q && (k === 'cup' ? COMP.cupNext(q) : COMP.seriesNext(q)); return v && q && v.cid === q.id && n && v.ci === n.i ? v : null; };
 const compList = () => { const go = k => () => { compKind = k; compFresh(); page = 'comp'; }, c = S.cup, s = S.series, n = c && COMP.cupNext(c), v = s && COMP.tallyOf(s), T = S.tour;
   return [['Knock-out cup', 'Sixteen sides, and one of them is you. Lose once and you are out.', c ? c.won ? 'You won it!' : n ? `${n.round} next` : 'Knocked out' : S.cupWins ? `Won ${S.cupWins} time${S.cupWins === 1 ? '' : 's'}` : '', go('cup'), (g, x, y) => drawCup(g, x, y, 66, '#ffc93c')], ['Five-match series', 'Five matches in a row against the same side.', s ? `${v[0]}-${v[1]} against ${s.foe}` : '', go('series'), (g, x, y) => { drawShirt(g, kitsFor(S.team, S.foe === '*' ? '' : S.foe, false, KITS).you, x - 72, y - 52, 88); drawShirt(g, kitsFor(S.team, S.foe === '*' ? '' : S.foe, false, KITS).foe, x - 14, y - 30, 88); }],
@@ -694,6 +707,8 @@ function stopPlay(why) {
 function playAgain() { if (!holdUp) return; holdUp = null; heavy(false); if (covers.on) covers.off(); popup.visible = false; timers = []; if (match.done) endInnings(); else { keep(); nextBall(); } }
 const near2 = p => fielders.filter(f => !f.hidden && f.role === 'field' && f !== carry).sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z)).slice(0, 2); // the two who could catch him
 function skipWait() { if (!holdUp) return false; covers.stop(); playAgain(); return true; }
+// The best you have done with a bat or a ball in any kind of game, for the achievements.
+function feats(r, bw, bt, wicket) { if (teach.on) { if (bw) teach.did('bowl'); else { teach.did('face'); if (hitInfo) teach.did('bat'); if (r.runs >= 4) teach.did('fence'); } } if (/nets|pick|round|zones/.test(game.mode) && !bw || /nets/.test(game.mode)) return; const F = S.feat ??= {}, top = (k, v) => { if (v > (F[k] || 0)) F[k] = v; }; F.balls = (F.balls || 0) + 1; if (bw) { top('hat', match.hat || 0); if (game.mode !== 'zones') top('wk', match.wickets || 0); return; } if (r.runs === 6) F.six = (F.six || 0) + 1; top('hs', bt?.r || 0); top('row', inRow); }
 function afterBall() {
   if (net) { netAfterBall(); return; }
   if (showReplay()) return;
@@ -896,6 +911,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (!gate && bt && b0 < 200 && bt.r >= 200) romp = 200; else if (!gate && bt && bt.r >= 150 && bt.r < 200) bagTime.ready();
   if (rowOf !== match) { rowOf = match; inRow = 0; } if (!gate && !bw && bt) { inRow = streak(inRow, r); if (inRow && hadLouis !== match) louisTime.ready(); if (inRow >= STREAK && !romp && hadLouis !== match && !louisTime.on && !match.done) { hadLouis = match; romp = LOUIS; } } if (net && romp) { after(1.2, letOn); }
   if (game.drill && !r.wide) { const q = netted(r); if (q) small = q; else if (!r.wicket) small = 'That one does not count'; }
+  if (!net && !gate && !game.many && !game.hs && !game.drill) feats(r, bw, bt, wicket);
   milestone = { said: !s0 || Math.floor(s0.r / 50) === Math.floor(r0 / 50), at: s0 && Math.floor(s0.r / 50) * 50, n: s0?.n, b: s0?.b };
   if (net) net.send({ k: 'score', r, big, small, color, wait, done: match.done });
   if (wicket) { color = bw ? '#7df0ae' : '#ff6b6b'; celebrate(r); umpire.setMode('out'); sfx.team(); if (!bw) sfx.aww(); sfx.cheer(bw ? 0.8 : 0.45, 2); world.excite.value = bw ? 0.8 : 0.5; world.call.value = 10; drawScore(); }
@@ -1027,7 +1043,7 @@ function ringSign() {
   const L = -aimRing.position.z, x = aimRing.position.x, spin = S.ball === 'spin', id = trickNow(), t = trickOf(S.ball, id), away = !batterIn(), who = batterOf(), dots = match.dots || 0, key = [L.toFixed(1), x.toFixed(2), S.ball, id, away, who?.known, dots].join(), on = aimRing.visible && game.mode !== 'zones'; sign.visible = on; guide.show(on);
   { const k = clamp((18.5 - L) / 9, 0.8, 1.9); sign.scale.setScalar(k); sign.position.set(x + 0.7 + 1.28 * k, 0.24 + 0.54 * k, aimRing.position.z); } if (key === signKey) return; signKey = key;
   const d = { kind: S.ball, trick: id, speed: (spin ? 22 : wasBall && wasBall.kind === 'pace' && wasBall.trick !== 'slower' ? wasBall.speed : 32) * (t?.speed || 1), length: Math.max(0.9, L), line: x, turn: t?.turn || 0, swing: t?.swing || 0, dip: t?.dip, lift: t?.lift, keep: (spin ? 0.82 : 0.9) * (t?.keep || 1) }, from = { x: bowlX() + 0.15, y: 2, z: -18.9 }, at = P.atStumps(from, d, P.solveDelivery(from, d).vel), over = at.y > P.STUMP_H + P.BALL_R, off = Math.abs(x) > P.STUMP_HALF_W + 0.02, good = !over && !off;
-  aimRing.children.forEach(m => m.material.color.set(good ? 0x3dff8a : 0xffe000)); const g = signTex.userData.g, name = L < 2.4 ? 'Yorker' : L < 4.4 ? 'Full' : L < 7.4 ? 'Good length' : L < 8.8 ? 'Short' : 'Bouncer', type = t ? t.name : spin ? 'Spin' : 'Pace';
+  aimRing.children.forEach(m => m.material.color.set(good ? hue(0x3dff8a, 0x4aa8ff) : 0xffe000)); const g = signTex.userData.g, name = L < 2.4 ? 'Yorker' : L < 4.4 ? 'Full' : L < 7.4 ? 'Good length' : L < 8.8 ? 'Short' : 'Bouncer', type = t ? t.name : spin ? 'Spin' : 'Pace';
   const like = who?.known ? suits({ ...d, arrive: { x } }, who.t) : 0, tip = !who ? '' : dots >= 3 ? `${dots} dots in a row. He is getting jumpy` : who.known ? like < 0 ? 'He hates this one' : like > 0 ? 'Careful, he loves these' : `Hates ${TASTES[who.t.hates].say}` : 'Still working him out';
   g.clearRect(0, 0, 640, 270); g.fillStyle = 'rgba(8,14,40,.8)'; g.beginPath(); g.roundRect(4, 4, 632, 262, 26); g.fill(); g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = `900 74px ${FONT}`; g.fillText(away ? 'Batter not ready' : name, 30, 62, 580); g.font = `700 48px ${FONT}`; g.fillStyle = good ? '#7dffb0' : '#ffe36b'; g.fillText(`${type}. ${good ? 'Hitting the stumps' : off ? (x > 0 ? 'Outside off' : 'Down the leg side') : 'Going over the top'}`, 30, 142, 580); g.fillStyle = like < 0 || dots >= 3 ? '#7dffb0' : like > 0 ? '#ff9b9b' : '#c9d3f2'; g.font = `700 42px ${FONT}`; g.fillText(tip, 30, 216, 580); signTex.needsUpdate = true;
 }
@@ -1607,7 +1623,7 @@ function keepUp(real) { // real: seconds since the last frame
 }
 function tick(dt) { idle = box.tick(dt); if (!aimRing.visible) sign.visible = false;
   time += dt; world.time.value = time;
-  const xr = renderer.xr.isPresenting;
+  const xr = renderer.xr.isPresenting; { const calm = paused || state === 'menu' || !!result; mood(calm); pop ??= pops({ camera, sport: 'cricket', who: () => users().find(u => u.on), save: () => S, sound: () => sfx.coin() }); pop.tick(dt, calm && !replay.on); if (teach.on) { if (state === 'menu' || result) teach.end(); else teach.tick(dt, !paused && !replay.on); } } if (xr) rise(camera.position.y, dt);
   if (xr && settleIn > 0 && --settleIn === 0) { toCrease(); recentre(); if (pausedAway || paused) { pausedAway = false; camera.updateMatrixWorld(true); menuHere(); } } // the headset needs a few frames before it knows where it is
   if (xr) { fitBat(dt); xrBat(dt); if (state === 'guard' && !menuOpen() && realOn() && bat.visible && (guardT += dt) > 5) { guardT = 0; takeGuard(batHand()); } } else { bat.visible = !menuOpen() && state !== 'title' && !bowling() && !catching() && !watching(); if (!paused) mouseBat(dt); }
   rain.material.uniforms.c.value.setFromMatrixPosition(camera.matrixWorld);
@@ -1704,4 +1720,4 @@ $('start').onclick = async e => {
   starting = false;
 };
 // Used by the automated checks.
-box.load(); setTimeout(growTrees, 900); setTimeout(warmSurfaces, 1800); window.__cricket = { party, showing4, box, act, finish, get menuCanvas() { return menuTex.image; }, get den() { return den; }, intoRoom, roomTick, bagTime, louisTime, covers, stopPlay, showOff, get holdUp() { return holdUp; }, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };
+box.load(); setTimeout(growTrees, 900); setTimeout(warmSurfaces, 1800); window.__cricket = { press: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); if (hover < 0) throw Error(`no button ${l} in ${buttons.map(b => b.label)}`); clickMenu(); }, teach, party, showing4, box, act, finish, get menuCanvas() { return menuTex.image; }, get den() { return den; }, intoRoom, roomTick, bagTime, louisTime, covers, stopPlay, showOff, get holdUp() { return holdUp; }, callBall, callBetween, hit: h => { hitInfo = h; }, S, P, tv, dogs, romp: n => { romp = n; letOn(); }, onAir, replay, ptr, get spot() { return spot; }, tracker, feel, sfx, tick, keepUp, render: () => renderer.render(scene, camera), get state() { return state; }, get match() { return match; }, get D() { return D; }, get T() { return T; }, get delivery() { return delivery; }, get hit() { return hitInfo; }, get plan() { return plan; }, get paused() { return paused; }, get buttons() { return buttons; }, swing, mouse, pose, camera, rig, bowler, keeper, ball, menu, hud, bat, renderer, scene, newMatch, onHit, Game, get game() { return game; }, get result() { return result; }, get page() { return page; }, squad, world, dress, striker, aimRing, bowlIt, pcBowlUp, careerMatch, resume, hands, letGo, youUp, friendAs, pals, myWho, get R() { return R; }, get net() { return net; }, get room() { return room; }, get hub() { return hub; }, get wb() { return wb; }, openBoards, sendTops, connect, joinTour, tourMatch, setHover: l => { hover = buttons.findIndex(b => b.label.startsWith(l)); return hover; }, get caption() { return caption; }, timing, get catch() { return C; }, get palms() { return palms; }, partsMesh, landing, get roam() { return roam; }, get stance() { return stance; }, get shotPlan() { return shotPlan; }, set page(v) { page = v; drawMenu(); }, press: l => { const b = buttons.find(b => b.label.startsWith(l)); if (!b) return false; b.fn(); if (menuOpen()) drawMenu(); return true; }, fielders, pause: v => renderer.setAnimationLoop(v ? null : frame) };

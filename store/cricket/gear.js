@@ -129,7 +129,7 @@ function batSkin() { // the face on the left half of the picture, the back on th
   const shield = (x, y0, y1, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y0); g.lineTo(x + 64, y0 + 16); g.lineTo(x + 128, y0); g.lineTo(x + 128, y1 - 26); g.lineTo(x + 64, y1); g.lineTo(x, y1 - 26); g.closePath(); g.fill(); };
   shield(0, 74, 232, '#ffffff'); shield(0, 78, 226, '#15307e'); g.fillStyle = '#f2b632'; g.beginPath(); g.moveTo(0, 176); g.lineTo(64, 202); g.lineTo(128, 176); g.lineTo(128, 188); g.lineTo(64, 214); g.lineTo(0, 188); g.fill();
   const word = (t, x, y, s, col) => { g.save(); g.translate(x, y); g.rotate(-Math.PI / 2); g.font = `italic 900 ${s}px "Arial Black",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.fillText(t, 0, 0, 120); g.restore(); };
-  word('MIDDLE', 64, 134, 34, '#fff'); g.fillStyle = '#ffffff'; g.fillRect(176, 60, 32, 330); g.fillStyle = '#15307e'; g.fillRect(180, 60, 24, 330); g.fillStyle = '#f2b632'; g.fillRect(180, 330, 24, 14); word('MIDDLE STUMP', 192, 200, 19, '#fff');
+  word('MIDDLE', 64, 134, 34, '#fff'); g.fillStyle = '#ffffff'; g.fillRect(176, 60, 32, 330); g.fillStyle = '#15307e'; g.fillRect(180, 60, 24, 330); g.fillStyle = '#f2b632'; g.fillRect(180, 330, 24, 14); word('CRICKET', 192, 200, 19, '#fff');
   const q = g.createLinearGradient(0, 470, 0, 512); q.addColorStop(0, 'rgba(90,60,30,0)'); q.addColorStop(1, 'rgba(70,46,24,.55)'); g.fillStyle = q; g.fillRect(0, 470, 256, 42); g.fillStyle = 'rgba(178,40,36,.35)'; for (let i = 0; i < 9; i++) { g.beginPath(); g.ellipse(22 + R() * 84, 290 + R() * 170, 5 + R() * 5, 4 + R() * 4, 0, 0, 7); g.fill(); }
   paint = new THREE.CanvasTexture(c); paint.colorSpace = THREE.SRGBColorSpace; paint.anisotropy = 4; return paint;
 }

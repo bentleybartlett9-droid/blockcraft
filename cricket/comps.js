@@ -1,4 +1,4 @@
-// The Middle Stump Cup (sixteen sides, straight knock-out) and a series of five matches against one side. Rules only: no graphics in here.
+// The Cricket Cup (sixteen sides, straight knock-out) and a series of five matches against one side. Rules only: no graphics in here.
 import { LEVELS } from './physics.js';
 import { MODES } from './formats.js';
 import { CLUBS, NATIONS, HOMES, team } from './teams.js';
@@ -9,7 +9,7 @@ const mode = overs => ({ 5: 'five', 10: 't10', 20: 't20' })[overs];
 // ---- the cup ----
 export function newCup(o) { // o: { me, level, overs, open(id): is that ground open yet }
   const at = [['village', 'yard', 'orroroo', 'brokenhill'], ['adelaide', 'hobart', 'arena', 'scg'], ['gabba', 'perth', 'scg', 'adelaide'], ['mcg']].map(l => pick(l.filter(o.open)) || 'mcg');
-  const T = newTour({ title: 'The Middle Stump Cup', kind: 'cup', size: 16, overs: o.overs, level: o.level, ground: 'mcg', people: [{ n: o.me }] }), twin = T.teams.find(q => q.h === undefined && q.n === o.me); if (twin) twin.n = pick(CLUBS.filter(n => !T.teams.some(q => q.n === n))); T.teams.find(q => q.h === 0).n = o.me; // names people type are kept short, but a club has its whole name
+  const T = newTour({ title: 'The Cricket Cup', kind: 'cup', size: 16, overs: o.overs, level: o.level, ground: 'mcg', people: [{ n: o.me }] }), twin = T.teams.find(q => q.h === undefined && q.n === o.me); if (twin) twin.n = pick(CLUBS.filter(n => !T.teams.some(q => q.n === n))); T.teams.find(q => q.h === 0).n = o.me; // names people type are kept short, but a club has its whole name
   return { k: 'cup', me: o.me, level: o.level, overs: o.overs, at, T, who: {}, path: [], won: null };
 }
 const mine = (C, g) => g && [g.a, g.b].some(i => i >= 0 && i !== null && C.T.teams[i].h === 0), foeOf = (C, g) => C.T.teams[C.T.teams[g.a].h === 0 ? g.b : g.a].n;
@@ -24,7 +24,7 @@ export function cupDone(C, game) { // returns lines for the result page
   const n = cupNext(C); if (!n) return []; const g = C.T.games[n.i], a = C.T.teams[g.a].h === 0, you = sideOf(game, 'you'), foe = sideOf(game, 'foe'); if (you[0] === foe[0]) you[0]++; // cannot happen: a cup match has a super over
   report(C.T, n.i, a ? { a: you, b: foe } : { a: foe, b: you }); tally(C.who, game, C.me, n.foe); const won = you[0] > foe[0]; C.path.push({ foe: n.foe, won, you: you.slice(0, 2), them: foe.slice(0, 2), round: n.round });
   if (won && n.final) C.won = true; else if (!won) { C.won = false; for (let i = 0; i < 9 && C.T.champ === null; i++) finishRest(C); }
-  return C.won ? [`${C.me} win the Middle Stump Cup! Sixteen sides, and you are the last one standing.`] : won ? [`You are through. Next: the ${cupNext(C).round.toLowerCase()} against ${cupNext(C).foe}.`] : [`Out in the ${n.round.toLowerCase()}. ${C.T.champ !== null ? `${C.T.teams[C.T.champ].n} went on to win it.` : ''}`];
+  return C.won ? [`${C.me} win the Cricket Cup! Sixteen sides, and you are the last one standing.`] : won ? [`You are through. Next: the ${cupNext(C).round.toLowerCase()} against ${cupNext(C).foe}.`] : [`Out in the ${n.round.toLowerCase()}. ${C.T.champ !== null ? `${C.T.teams[C.T.champ].n} went on to win it.` : ''}`];
 }
 function finishRest(C) { for (const t of C.T.teams) delete t.h; settleAgain(C.T); } // you are out, so the rest of it plays itself
 

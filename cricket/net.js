@@ -60,5 +60,5 @@ export function openHub(code, on) {
 function tabLink(host, code, on) {
   const ch = new BroadcastChannel(ID + code); let up = false;
   ch.onmessage = ({ data: d }) => { if (d.sys === 'hi') { if (host && !up) { up = true; ch.postMessage({ sys: 'ok' }); on.open(); } } else if (d.sys === 'ok') { if (!host && !up) { up = true; on.open(); } } else if (d.sys === 'bye') { ch.close(); on.closed('left'); } else on.message(d); };
-  if (!host) ch.postMessage({ sys: 'hi' }); return { send: m => ch.postMessage(m), close: () => { ch.postMessage({ sys: 'bye' }); ch.close(); } };
+  if (!host) ch.postMessage({ sys: 'hi' }); else setTimeout(() => { if (!up) on.wait?.(); }, 50); return { send: m => ch.postMessage(m), close: () => quiet(() => { ch.postMessage({ sys: 'bye' }); ch.close(); }) };
 }

@@ -1,6 +1,8 @@
 // Real recordings (listed in sounds/CREDITS.md, with who made them; the full shots are CC BY and must keep their credit). Until they arrive, or if one fails to load, synthesised versions play.
+import { mixer, level } from '../sports/mixer.js';
+import { band } from '../sports/music.js';
 const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
-let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, clean, bus, under, ducked = 1;
+let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, clean, bus, under, aside, desks, fans, says, ducked = 1;
 const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
@@ -22,16 +24,17 @@ export function play(kind, vol, rate = 1, wet = 0, low = 0) {
 // A longer crowd recording, faded out after `dur` seconds.
 function swell(n, vol, dur, when = 0, fade = 0.9) {
   if (!ctx || !rec[n]) return false; const t = ctx.currentTime + when, s = ctx.createBufferSource(), g = ctx.createGain();
-  s.buffer = rec[n]; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.setValueAtTime(vol, t); g.gain.setTargetAtTime(0, t + dur, fade); s.connect(g).connect(master); s.start(t); s.stop(t + dur + fade * 6); return true;
+  s.buffer = rec[n]; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.setValueAtTime(vol, t); g.gain.setTargetAtTime(0, t + dur, fade); s.connect(g).connect(fans); s.start(t); s.stop(t + dur + fade * 6); return true;
 }
 export const soundsReady = () => Object.keys(rec);
 export function startAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; squash.connect(ctx.destination);
-  master = ctx.createGain(); master.gain.value = 0.9; master.connect(squash); bus = master;
+  const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; desks = mixer(ctx); squash.connect(desks.all); band(ctx, desks.music);
+  // Three kinds of sound share the squash, each with its own level: the game (master), the crowd (fans) and people shouting (says).
+  const lane = k => { const a = ctx.createGain(); a.gain.value = 0.9; a.connect(desks.lane(k, squash)); return a; }; master = lane('game'); fans = lane('crowd'); says = lane('voice'); bus = master;
   // The bat has its own way out, so the crowd never squashes it, and the crowd dips for a moment under each strike.
-  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; const loud = ctx.createGain(); loud.gain.value = 1.5; const top = ctx.createWaveShaper(), bend = new Float32Array(2001); for (let i = 0; i < 2001; i++) { const x = (i - 1000) / 500, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); } top.curve = bend; const half = ctx.createGain(); half.gain.value = 0.5; lid.connect(loud).connect(half).connect(top).connect(ctx.destination); /* rounded off at the top, never cut */ middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); clean = ctx.createGain(); clean.connect(ctx.destination); /* clean: a real recording, straight out as it is */ stands = ctx.createGain(); under = ctx.createGain(); stands.connect(under).connect(master);
+  const lid = ctx.createDynamicsCompressor(); lid.threshold.value = -4; lid.knee.value = 3; lid.ratio.value = 16; lid.attack.value = 0.001; lid.release.value = 0.08; const loud = ctx.createGain(); loud.gain.value = 1.5; const top = ctx.createWaveShaper(), bend = new Float32Array(2001); for (let i = 0; i < 2001; i++) { const x = (i - 1000) / 500, a = Math.abs(x); bend[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); } top.curve = bend; const half = ctx.createGain(); half.gain.value = 0.5; lid.connect(loud).connect(half).connect(top).connect(desks.game); /* rounded off at the top, never cut */ middle = ctx.createGain(); middle.gain.value = 0.85; middle.connect(lid); clean = ctx.createGain(); clean.connect(desks.game); /* clean: a real recording, straight out as it is */ stands = ctx.createGain(); under = ctx.createGain(); stands.connect(under).connect(fans); aside = ctx.createGain(); aside.connect(master);
   const sr = ctx.sampleRate; noise = ctx.createBuffer(1, sr * 4, sr);
   const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   // The ring of the stands: a couple of slaps off the far side, then a soft tail.
@@ -110,12 +113,12 @@ export const sfx = {
     for (let i = 0; i < level * 150; i++) burst(1000 + Math.random() * 1500, 1.4, 0.022, 0.07 * level * Math.random(), 'bandpass', 0.3 + Math.random() * dur * 1.6);
   },
   slowclap(secs) { // the whole crowd clapping together, quicker and quicker as the bowler comes in
-    if (!ctx || !rec.claps) return; const s = ctx.createBufferSource(), g = ctx.createGain(), t0 = ctx.currentTime + 0.05; s.buffer = rec.claps; s.loop = true; g.gain.value = 0.0001; let t = t0, gap = 0.56; while (t < t0 + secs) { const k = 0.35 + 0.5 * (t - t0) / secs; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(k, t + 0.018); g.gain.setTargetAtTime(0.0001, t + 0.05, 0.035); t += gap; gap = Math.max(0.24, gap * 0.9); } s.connect(g).connect(master); s.start(t0); s.stop(t + 0.3);
+    if (!ctx || !rec.claps) return; const s = ctx.createBufferSource(), g = ctx.createGain(), t0 = ctx.currentTime + 0.05; s.buffer = rec.claps; s.loop = true; g.gain.value = 0.0001; let t = t0, gap = 0.56; while (t < t0 + secs) { const k = 0.35 + 0.5 * (t - t0) / secs; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(k, t + 0.018); g.gain.setTargetAtTime(0.0001, t + 0.05, 0.035); t += gap; gap = Math.max(0.24, gap * 0.9); } s.connect(g).connect(fans); s.start(t0); s.stop(t + 0.3);
   },
   size(k) { small = k; if (ctx) { stands.gain.cancelScheduledValues(ctx.currentTime); stands.gain.setTargetAtTime(k, ctx.currentTime, 0.3); } }, // how many people there are to hear: a few in the backyard, thousands anywhere else
   duck(on) { if (pal !== on) { pal = on; settle(); } }, // the crowd drops back while your friend is talking
   sniff(T = 1.6) { if (!ctx) return; const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = noise; s.loop = true; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.12); for (let i = 1; i < 9; i++) g.gain.linearRampToValueAtTime(0.38 + 0.22 * Math.random(), t + 0.12 + (T - 0.2) * i / 9); g.gain.linearRampToValueAtTime(0.0001, t + T); for (const [f0, f1, q, v] of [[1500, 3100, 2.4, 1], [4200, 6400, 1.6, 0.5], [620, 900, 2, 0.5]]) { const f = ctx.createBiquadFilter(), a = ctx.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + T); a.gain.value = v; s.connect(f).connect(a).connect(g); } g.connect(master); s.start(t, Math.random()); s.stop(t + T + 0.05); },
-  yell(n, vol) { if (!ctx || !rec[n]) return false; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; s.playbackRate.value = 0.97 + Math.random() * 0.07; g.gain.value = vol * 1.1; w.gain.value = 0.5; s.connect(g).connect(master); g.connect(w).connect(hall); s.start(); return true; }, // somebody on the field, with the ring of the ground behind it
+  yell(n, vol) { if (!ctx || !rec[n]) return false; const s = ctx.createBufferSource(), g = ctx.createGain(), w = ctx.createGain(); s.buffer = rec[n]; s.playbackRate.value = 0.97 + Math.random() * 0.07; g.gain.value = vol * 1.1; w.gain.value = 0.5 * level('voice'); s.connect(g).connect(says); g.connect(w).connect(hall); s.start(); return true; }, // somebody on the field, with the ring of the ground behind it
   aww() { swell('aww', 0.3, 1.8, 0.5); },
   team() { teamPick = !teamPick; swell(teamPick ? 'team' : 'team2', 0.85, 3.4, 0.12, 0.3); }, // the fielding side has a wicket: eleven players yelling at once
   bark(k = 1, vol = 0.5) { return play('bark', vol * 0.6, k, 0.5); }, // k: how high. A small dog yaps higher
@@ -126,17 +129,17 @@ export const sfx = {
   flames(when = 0) { if (!ctx) return; bus = stands; burst(240, 0.6, 1, 0.85, 'lowpass', when, 0.3); burst(620, 0.5, 0.6, 0.28, 'bandpass', when + 0.03, 0.3); bus = master; },
   rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };
-export const wires = () => ctx && ctx.state === 'running' ? { ctx, noise, out: under || master } : null; // for noises made somewhere else
+export const wires = () => ctx && ctx.state === 'running' ? { ctx, noise, out: aside || master } : null; // for noises made somewhere else
 // The umpires and callers in the other sports: the browser's own voice, where it has one.
-export function speak(text, on) { try { if (!on || !ctx || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.12; const vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang === 'en-AU') || vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang?.startsWith('en')) || null; speechSynthesis.speak(u); } catch { /* no voice */ } }
+export function speak(text, on) { try { if (!on || !ctx || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.12; u.volume = level('voice') * level('all'); const vs = speechSynthesis.getVoices(); u.voice = vs.find(v => v.lang === 'en-AU') || vs.find(v => v.lang === 'en-GB') || vs.find(v => v.lang?.startsWith('en')) || null; speechSynthesis.speak(u); } catch { /* no voice */ } }
 // The way in for the commentators (caller.js): their own channel, straight to the speakers, so a big hit never squashes them. The crowd drops a little while they talk.
 let desk = null, chat = false, pal = false;
-const settle = () => { const v = pal ? 0.4 : chat ? 0.62 : 1; if (ctx && v !== ducked) { const down = v < (ducked || 1); ducked = v; under.gain.setTargetAtTime(v, ctx.currentTime, down ? 0.07 : 0.45); } if (ctx && desk) desk.gain.setTargetAtTime(pal ? 0.35 : 1, ctx.currentTime, 0.08); };
+const settle = () => { const v = pal ? 0.4 : chat ? 0.62 : 1; if (ctx && v !== ducked) { const down = v < (ducked || 1); ducked = v; for (const n of [under, aside]) n.gain.setTargetAtTime(v, ctx.currentTime, down ? 0.07 : 0.45); } if (ctx && desk) desk.gain.setTargetAtTime(pal ? 0.35 : 1, ctx.currentTime, 0.08); };
 export const booth = {
   open(data) { return ctx ? ctx.decodeAudioData(data) : Promise.reject(new Error('no sound yet')); },
   live(on) { if (chat !== on) { chat = on; settle(); } },
   say(buf, gap, done) { // returns a way to stop it
-    if (!ctx) return null; if (!desk) { desk = ctx.createGain(); desk.connect(ctx.destination); if (pal) desk.gain.value = 0.35; }
+    if (!ctx) return null; if (!desk) { desk = ctx.createGain(); desk.connect(desks.voice); if (pal) desk.gain.value = 0.35; }
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = 0.8; s.connect(g).connect(desk); s.onended = done; s.start(ctx.currentTime + gap); return (fade = 0.1) => { s.onended = null; g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3); s.stop(ctx.currentTime + fade); };
   },
 };
