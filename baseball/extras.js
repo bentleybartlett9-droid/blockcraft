@@ -1,7 +1,7 @@
 // The bits that make it a ballpark: dugouts, flags that show the wind, moving signs, glowing lights, a real ball, and a bat that breaks.
 import * as THREE from 'three';
 import { fence, WALL, R } from './physics.js';
-import { tex, rnd } from '../sports/kit.js';
+import { tex, rnd } from '../sports/kit.js'; import * as Kit from '../sports/kit.js';
 const H = Math.SQRT1_2, Y = new THREE.Vector3(0, 1, 0);
 // Lots of plain boxes drawn as one thing.
 export class Boxes {
@@ -46,11 +46,12 @@ export function baseball() { // leather, with one long red seam, so that you can
   const st = new THREE.InstancedMesh(new THREE.BoxGeometry(r * 0.3, r * 0.045, r * 0.045), red, 60), o = new THREE.Object3D(), M = new THREE.Matrix4(); for (let i = 0; i < 60; i++) { const t = i / 60 * Math.PI * 4, p = at(t), q = at(t + 0.02).sub(p).normalize(), side = new THREE.Vector3().crossVectors(p, q).normalize(); M.makeBasis(side.addScaledVector(q, 0.28).normalize(), new THREE.Vector3().crossVectors(p, side).normalize(), p); o.quaternion.setFromRotationMatrix(M); o.position.copy(p).multiplyScalar(r * 1.004); o.updateMatrix(); st.setMatrixAt(i, o.matrix); } G.add(st); G.castShadow = true; return G;
 }
 // ---------- a broken bat ----------
+const bin = t => Kit.bin ? Kit.bin(t) : t?.dispose(); // (Kit. in case the other file is still yesterday's)
 // The top half goes one way and the splinters go everywhere. The bat in your hands is just a stick until the next pitch.
 export class Broken {
   constructor(scene) { this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.v = new THREE.Vector3(); this.w = new THREE.Vector3(); this.t = 9; }
   // bat: the bat in the world. cut: how far from the bottom hand it went. v: how fast it was moving there.
-  go(bat, make, cut, v) { this.g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } }); this.g.clear(); const top = make(); clip(top, cut, true); this.g.add(top); bat.updateMatrixWorld(true); bat.getWorldPosition(this.g.position); bat.getWorldQuaternion(this.g.quaternion); this.v.set(v[0] * 0.42 + rnd(-1, 1), rnd(1.5, 3.2), v[2] * 0.42 + rnd(-1, 1)); this.w.set(rnd(-6, 6), rnd(6, 12), rnd(-6, 6)); this.cut = cut; this.g.visible = true; this.t = 0; }
+  go(bat, make, cut, v) { this.g.traverse(m => { if (m.isMesh) { m.geometry.dispose(); bin(m.material.map); m.material.dispose(); } }); this.g.clear(); const top = make(); clip(top, cut, true); this.g.add(top); bat.updateMatrixWorld(true); bat.getWorldPosition(this.g.position); bat.getWorldQuaternion(this.g.quaternion); this.v.set(v[0] * 0.42 + rnd(-1, 1), rnd(1.5, 3.2), v[2] * 0.42 + rnd(-1, 1)); this.w.set(rnd(-6, 6), rnd(6, 12), rnd(-6, 6)); this.cut = cut; this.g.visible = true; this.t = 0; }
   tick(dt) { if (!this.g.visible) return ''; this.t += dt; const g = this.g, mid = new THREE.Vector3(0, 0, -(this.cut + 0.8) / 2).applyQuaternion(g.quaternion).add(g.position), was = mid.y; let what = ''; this.v.y -= 9.81 * dt; mid.addScaledVector(this.v, dt); if (mid.y < 0.035) { mid.y = 0.035; if (this.v.y < -0.8) { what = was > 0.05 ? 'land' : ''; this.v.y *= -0.32; this.w.multiplyScalar(0.5); } else this.v.y = 0; const k = Math.exp(-3.2 * dt); this.v.x *= k; this.v.z *= k; this.w.multiplyScalar(Math.exp(-4 * dt)); const e = new THREE.Vector3(0, 0, -1).applyQuaternion(g.quaternion); if (Math.abs(e.y) > 0.02) { const f = new THREE.Vector3(e.x, 0, e.z).normalize(); g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(e, e.clone().lerp(f, 1 - Math.exp(-9 * dt)).normalize())); } }
     const s = this.w.length(); if (s > 0.01) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(this.w.clone().divideScalar(s), s * dt)); g.position.copy(mid).sub(new THREE.Vector3(0, 0, -(this.cut + 0.8) / 2).applyQuaternion(g.quaternion)); this.p = mid; return what; }
   hide() { this.g.visible = false; }

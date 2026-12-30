@@ -25,7 +25,7 @@ let boxes = null; const saves = () => boxes ??= TRY ? { localStorage: apart(loca
 // ---------- one renderer for everybody ----------
 const live = new Set(), hear = THREE_.EventDispatcher.prototype.addEventListener; // everything on the graphics chip asks to be told when it is thrown away: that is how we know what there is
 THREE_.EventDispatcher.prototype.addEventListener = function (t, f) { if (t === 'dispose' && !this.isXRRenderTarget) live.add(new WeakRef(this)); return hear.call(this, t, f); };
-let R = null, look = null, base = null, inside = false, first = null, loop = null, turn = null, joining = null, beat = 0; // beat: seconds since the last good picture. loop: what draws. turn: what the sport wants to draw with, once it is its turn
+let R = null, look = null, base = null, inside = false, first = null, loop = null, turn = null, joining = null, beat = 0, drawing = null, spin = null; // drawing: what draws, wrapped up. spin: starts the flat page's loop. beat: seconds since the last good picture. loop: what draws. turn: what the sport wants to draw with, once it is its turn
 const src = [null, null];
 const keep = ['toneMapping', 'toneMappingExposure', 'outputColorSpace', 'sortObjects', 'autoClear', 'autoClearColor', 'autoClearDepth', 'autoClearStencil', 'localClippingEnabled'], shade = ['enabled', 'type', 'autoUpdate', 'needsUpdate'];
 const pads = () => [0, 1].flatMap(i => [[i, R.xr.getController(i)], [i, R.xr.getControllerGrip(i)], [i, R.xr.getHand(i)]]);
@@ -33,7 +33,7 @@ const box = () => saves().localStorage, TRIP = 'shedTrip', trip = () => { try { 
 const cut = () => { const t = trip(); if (t?.s?.length) try { box().setItem('shedTripBad', JSON.stringify(t)); box().removeItem(TRIP); } catch { /* full */ } };
 function engine(o) {
   if (R) { quietly(() => D.body.contains(R.domElement)); return R; }
-  R = quietly(() => new THREE_.WebGLRenderer(o)); const xr = R.xr, set = xr.setSession.bind(xr), size = R.setSize.bind(R), ratio = R.setPixelRatio.bind(R), held = xr.getSession.bind(xr), scale = xr.setFramebufferScaleFactor.bind(xr); const spin = R.setAnimationLoop.bind(R); loop = f => spin(f && ((...a) => { try { f(...a); } catch (e) { if (!f.told) { f.told = true; note('drawing', e?.message); console.error(e); } } })); // one bad picture must not stop all the pictures after it
+  R = quietly(() => new THREE_.WebGLRenderer(o)); const xr = R.xr, set = xr.setSession.bind(xr), size = R.setSize.bind(R), ratio = R.setPixelRatio.bind(R), held = xr.getSession.bind(xr), scale = xr.setFramebufferScaleFactor.bind(xr); const pace = xr.setAnimationLoop.bind(xr); spin = R.setAnimationLoop.bind(R); loop = f => { drawing = f && ((...a) => { try { f(...a); } catch (e) { if (!f.told) { f.told = true; note('drawing', e?.message); console.error(e); } } }); /* one bad picture must not stop all the pictures after it */ (held() ? pace : spin)(drawing); }; // in VR only the headset says when to draw. Asking three.js itself for a new loop would start the flat page's one as well, and two drawing over each other flash
   look = Object.fromEntries(keep.map(k => [k, R[k]])); look.shade = Object.fromEntries(shade.map(k => [k, R.shadowMap[k]])); look.loud = Object.fromEntries(Object.entries(xr._listeners || {}).map(([k, l]) => [k, [...l]]));
   R.setAnimationLoop = f => { turn = f; if (!session || inside) loop(f); }; xr.setFramebufferScaleFactor = v => { if (!held()) scale(v); };
   const draw = R.render; R.render = (s, c) => { draw.call(R, s, c); if (xr.enabled && session) beat = 0; }; // only a picture that really was drawn for the headset counts
@@ -68,7 +68,7 @@ const XR = navigator.xr; if (XR) {
   const ask = XR.requestSession.bind(XR); let asking = null;
   listen.call(XR, 'sessiongranted', () => { if (busy && !own?.ears.some(([q, t]) => q === XR && t === 'sessiongranted')) early = true; }); // the headset said come in before anybody was listening
   XR.requestSession = (mode, o) => failing ? Promise.reject(Error('starting again')) : session ? Promise.resolve(session) : asking ??= enter(mode, o).finally(() => { asking = null; });
-  const enter = async (mode, o) => { const s = await ask(mode, o); session = s; beat = 0; listen.call(s, 'end', () => { note('VR ended'); if (session === s) { session = null; inside = false; src[0] = src[1] = null; if (busy) { flat(); loop?.(turn); } } }); note('VR started'); return s; };
+  const enter = async (mode, o) => { const s = await ask(mode, o); session = s; beat = 0; listen.call(s, 'end', () => { note('VR ended'); if (session === s) { session = null; inside = false; src[0] = src[1] = null; spin?.(drawing); if (busy) { flat(); loop?.(turn); } } }); note('VR started'); return s; };
 }
 const flat = () => { D.body.style.background = '#0a0e17'; };
 // It went wrong: never leave anybody in the dark. Out of VR, and the whole thing again from the start.

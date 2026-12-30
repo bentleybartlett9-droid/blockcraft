@@ -70,7 +70,7 @@ export class Squad {
   night(on) { // floodlights throw a faint shadow four ways
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), blob = (x, y, rx, ry, rot, a) => { g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(0,0,0,${a})`); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); };
     blob(128, 128, on ? 20 : 30, on ? 20 : 30, 0, 0.55); if (on) for (const a of [0.75, 2.4, 3.9, 5.55]) { blob(128 - Math.sin(a) * 50, 128 - Math.cos(a) * 50, 11, 60, -a, 0.42); blob(128 - Math.sin(a) * 78, 128 - Math.cos(a) * 78, 13, 34, -a, 0.2); } else blob(128 - 33, 128 - 20, 13, 46, -1.03, 0.42);
-    this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
+    this.blobs.material.map?.dispose(); this.blobs.material.map = new THREE.CanvasTexture(c); this.blobs.material.needsUpdate = true;
   }
   material(kind, slot, kit) {
     const t = this.assets.tex[FACE[kind] || kind], key = [slot === 'Head' || slot === 'Hair' ? FACE[kind] || kind : '', slot, /Cap|Shell|Gear/.test(slot) ? kit.cap : ''].join();

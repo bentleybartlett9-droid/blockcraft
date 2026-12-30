@@ -12,7 +12,7 @@ export function buildYou(o) {
   const fig = figureWindow(o.renderer, o.panel), spin = new THREE.Group(); fig.stage.add(spin); fig.disc.scale.setScalar(0.62); let squad = null, body = null, held = '', busy = '', t = 0, n = 0; const bodies = {};
   o.bat.position.copy(BAT); o.bat.quaternion.set(0, 0.9945, -0.1045, 0); o.bat.userData.gloves.visible = false; o.bat.visible = false; spin.add(o.bat); onHeads(() => o.draw());
   function stand(who) {
-    if (!o.assets.models[who + 'bat']) { if (busy !== who) { busy = who; o.fetch(who).then(() => { if (busy === who) busy = ''; o.draw(); }); } return; }
+    if (!o.assets.models[who + 'bat']) { if (busy !== who) { busy = who; o.fetch(who).then(ok => { if (busy === who) busy = ''; if (ok === false) return; /* no internet: try again the next time the page is drawn, not straight away for ever */ o.draw(); }); } return; }
     if (held !== o.holds()) o.bat.userData.set(held = o.holds()); busy = ''; const b = bodies[who] ??= (squad ??= Object.assign(new Squad(spin, o.assets)), squad.blobs.visible = false, new Body(squad, o.kit(), who + 'bat')); if (b === body) return;
     body?.p.show(false); body = b; b.p.show(true); if (b.p.asked !== o.kit()) b.p.kit(o.kit()); spin.rotation.y = 0; spin.updateMatrixWorld(true); o.bat.visible = true; b.pose(HEAD, o.bat, false, null); const x = b.p.root.position.x, z = b.p.root.position.z; for (const c of [b.p.root.position, o.bat.position]) { c.x -= x; c.z -= z; } b.held = o.bat.position.clone(); o.bat.position.copy(BAT);
   }

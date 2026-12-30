@@ -16,6 +16,8 @@ import { STORE, mainMenu, waitSign } from './edition.js';
 import { startAudio, sfx } from '../cricket/audio.js';
 
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw?.(c.getContext('2d'), w, h); return c; };
+// Throw a picture away for good. Shadows can ask for the last one once more after it has gone, which would load it all again: this way there is only a speck left to load.
+const speck = canvas(1, 1, () => {}); export const bin = t => { if (!t) return; if (t.isCanvasTexture) t.image = speck; t.dispose(); };
 export const tex = (w, h, draw, o = {}) => { const t = gentle(new THREE.CanvasTexture(canvas(w, h, draw))); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return Object.assign(t, o); };
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rnd = (a, b) => a + Math.random() * (b - a), ease = (r, dt) => 1 - Math.exp(-r * dt), pick = a => a[Math.floor(Math.random() * a.length)];
 export const FONT = FACE, FAT = FACE;

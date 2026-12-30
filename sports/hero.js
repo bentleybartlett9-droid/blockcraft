@@ -43,9 +43,9 @@ export function hero(K, o) {
   const load = async who => { const A = o.squad().assets; if (A.models[who]) return; const q = await loadPeople([who]); Object.assign(A.tex, q.tex); Object.assign(A.models, q.models); };
   const off = h => { if (!h) return; h.p.show(false); h.p.root.removeFromParent(); h.p.squad.players = h.p.squad.players.filter(p => p !== h.p); h.p.paper?.dispose(); h.p.skin?.dispose(); h.p.skin = null; }; H.off = off; H.load = load;
   const crowd = () => { if (!squad) { squad = new Squad(stage, o.squad().assets); squad.blobs.visible = false; } return squad; };
-  function remake() { off(you); you = null; if (!o.squad()?.assets.models[look.who]) return; you = o.you(crowd(), look); you.p.print(K.me().slice(0, 12), 7); you.p.show(true); you.t = 9; }
+  function remake() { off(you); you = null; if (!o.squad()?.assets.models[look.who]) return; you = o.you(crowd(), look); you.p.print(K.me().slice(0, 12), 7); you.p.show(true); you.t = 9; you.who = look.who; }
   // Put on the clothes, here and in the game.
-  async function wear(change) { Object.assign(look, change); wearing(look); const who = look.who; if (!o.squad().assets.models[who]) { busy = who; K.draw(); try { await load(who); } catch { busy = null; look.who = NEW.who; K.draw(); return; } if (look.who !== who) return; busy = null; } remake(); o.dress(look); if (K.menuOpen()) K.draw(); } H.wear = wear;
+  async function wear(change) { Object.assign(look, change); wearing(look); const who = look.who; if (!o.squad().assets.models[who]) { busy = who; K.draw(); try { await load(who); } catch { if (look.who === who) { busy = null; look.who = NEW.who; wearing(look); K.draw(); } return; } if (look.who !== who) return; /* they have picked somebody else since */ } busy = null; remake(); o.dress(look); if (K.menuOpen()) K.draw(); } H.wear = wear;
   H.swap = () => { look = myLook(); wear({}); };
   // Show the window on the menu. rect: in the menu's own pixels. id: also show them, standing next to you.
   H.show = (ui, [x, y, w, h], id = null) => {
@@ -53,7 +53,7 @@ export function hero(K, o) {
     if (!you && !busy) remake(); if (id !== want) { foe?.p.show(false); want = id; foe = id ? foes[id] ??= o.foe(crowd(), id) : null; if (foe) { foe.p.show(true); foe.t = 9; } } if (busy) ui.text('Getting them ready', x + w / 2, y + h - 40, 28, '#fff', w - 20, 600, 'center'); };
   H.hide = () => { glass.visible = false; };
   H.tick = dt => { if (!glass.visible || !K.menuOpen() || !squad) return; t += dt; turn += dt; const two = !!foe, X = two ? 0.37 : 0; for (const [h, x, a] of [[you, -X, two ? 0.32 : Math.sin(turn * 0.7) * 0.9], [foe, X, -0.32]]) if (h && h.p.root.visible) { h.yaw = a; h.p.pos.x = x; h.p.pos.z = 0; h.p.heading = a; }
-    const every = K.xr() ? 2 : 1; if (++n % every) return; squad.update(t, K.time, null); for (const h of [you, foe]) if (h && h.p.root.visible) h.pose(t); if (you?.p.root.visible && STARS[look.who]?.pose) { you.stick.visible = false; STARS[look.who].pose(you.p.root, o.squad().assets.models[look.who].scene, turn); } t = 0; disc.scale.setScalar(two ? 1 : 0.62); const tall = Math.max(2.1, (two ? 1.62 : 1.05) / cam.aspect), d = 7; cam.fov = 2 * Math.atan(tall / 2 / d) * 180 / Math.PI; cam.position.set(0, 1.35, d); cam.lookAt(0, tall / 2 - 0.12, 0); cam.updateProjectionMatrix(); snap(); drawn++; };
+    const every = K.xr() ? 2 : 1; if (++n % every) return; squad.update(t, K.time, null); for (const h of [you, foe]) if (h && h.p.root.visible) h.pose(t); if (you?.p.root.visible && you.who === look.who && STARS[look.who]?.pose) { you.stick.visible = false; STARS[look.who].pose(you.p.root, o.squad().assets.models[look.who].scene, turn); } t = 0; disc.scale.setScalar(two ? 1 : 0.62); const tall = Math.max(2.1, (two ? 1.62 : 1.05) / cam.aspect), d = 7; cam.fov = 2 * Math.atan(tall / 2 / d) * 180 / Math.PI; cam.position.set(0, 1.35, d); cam.lookAt(0, tall / 2 - 0.12, 0); cam.updateProjectionMatrix(); snap(); drawn++; };
   H.snap = snap; H.cam = cam; H.drawn = () => drawn;
   // Everybody's portrait, cut round.
   H.head = head; headsDone = () => { if (K.menuOpen() && glass.visible) K.draw(); };
