@@ -29,10 +29,11 @@ function borrow(to, from) {
   to.animations = from.animations;
 }
 
-export async function loadPeople(want = REGULARS) { // want: only these, for a game that does not need them all
+const FAR = /^(fielder\d_(head|opacity)|fielder2_(body|folds))$/; // in cricket the fielders are a long way off: half the size does
+export async function loadPeople(want = REGULARS, far = false) { // want: only these, for a game that does not need them all
   const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
-  const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); if (far && FAR.test(n) && t.image.width > 512) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = c; } t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_folds')]); cut[n] = { mask, normal }; }));
   await Promise.all(KINDS.filter(k => k !== 'batter' && !HIS.test(k) && (!FACE[k] || FACE[k] === k) && FOR.some(w => (HIS.test(w) ? 'fielder1' : FACE[w] || w) === k)).map(async n => {
     const [body, head, face, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), image(n + '_face'), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, face, opacity, ...cut[CUT[n] || 'fielder1'] };

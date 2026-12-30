@@ -442,7 +442,9 @@ function hand() {
   });
 }
 
-export function buildBat(onShow = false) { // onShow: a floating display bat, which casts no shadow
+// Every bat in the game that looks the same shares one picture: they are eight megabytes each. alone: for a photo, thrown away straight after.
+const skins = {}, skinOf = (id, alone) => { if (alone) return Object.assign(skin(BATS[id]), { userData: { alone } }); const had = skins[id]?.deref(); if (had) return had; const t = skin(BATS[id]); skins[id] = new WeakRef(t); return t; };
+export function buildBat(onShow = false, alone = false) { // onShow: a floating display bat, which casts no shadow
   const bat = new THREE.Group(), blade = new THREE.Group(), stem = new THREE.Mesh(handle(), new THREE.MeshPhongMaterial({ color: 0xe23b4a, map: grip(), specular: 0x222222, shininess: 14 })); bat.add(blade, stem, new THREE.Mesh(collar(), lam({ color: 0x17181c })));
   const gloves = new THREE.Group(); bat.add(gloves);
   hand().then(parts => parts.forEach(([g, m]) => { const o = new THREE.Mesh(g, m); o.castShadow = !onShow; o.frustumCulled = false; gloves.add(o); })).catch(e => console.warn('No hand', e));
@@ -450,8 +452,8 @@ export function buildBat(onShow = false) { // onShow: a floating display bat, wh
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), p = new THREE.Vector3(), n = new THREE.Vector3(), z = new THREE.Vector3(0, 0, 1), S = new THREE.Vector3(), tint = new THREE.Color(), roll = new THREE.Quaternion();
   const draw = () => { if (!prints) return; hits.forEach((h, i) => { spot(BATS[now], h, p, n); Q.setFromUnitVectors(z, n).multiply(roll.setFromAxisAngle(z, h.roll)); const d = h.size, old = 1 - (hits.length - 1 - i) / MARKS * 0.55; S.set(h.side === 'edge' ? Math.min(d, BATS[now].edge * 0.8) : d, d, 1); prints.setMatrixAt(i, M.compose(p, Q, S)); prints.setColorAt(i, tint.set(h.red ? 0xa3161c : 0x5a5f78).lerp(new THREE.Color(h.red ? 0xb5835a : 0xb49a6e), 1 - old)); }); prints.count = hits.length; prints.instanceMatrix.needsUpdate = true; if (prints.instanceColor) prints.instanceColor.needsUpdate = true; };
   bat.userData = { blade, gloves, get hits() { return hits; }, set(id) {
-    if (!BATS[id]) id = 'classic'; if (now === id) return; now = id; const b = BATS[id];
-    made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : b.gator ? gatorMesh(b) : b.bong ? bongMesh(b) : b.plastic || b.plank || b.snag || b.thong ? sillyMesh(b) : new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skin(b), specular: 0x3a342a, shininess: 30 })); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
+    if (!BATS[id]) id = 'classic'; if (now === id) return; const old = made[now]; if (old?.userData.wood) { delete made[now]; old.geometry.dispose(); old.material.map.dispose(); old.material.dispose(); } now = id; const b = BATS[id]; // the last one is not kept: trying them all on used to fill the headset up
+    made[id] ??= b.bag ? bagMesh(b) : b.ale ? aleMesh(b) : b.gator ? gatorMesh(b) : b.bong ? bongMesh(b) : b.plastic || b.plank || b.snag || b.thong ? sillyMesh(b) : Object.assign(new THREE.Mesh(bladeGeometry(b), new THREE.MeshPhongMaterial({ map: skinOf(id, alone), specular: 0x3a342a, shininess: 30 })), { userData: { wood: true } }); blade.clear(); blade.add(made[id]); stem.material.color.set(b.grip); stem.material.map = grip(b.bands);
     bat.traverse(o => { if (o !== prints && o !== ring) { o.castShadow = !onShow && !o.userData.inside; o.frustumCulled = false; } }); draw();
   },
   // Leave the ball's print where it struck, with a ring round the newest one for a few seconds.

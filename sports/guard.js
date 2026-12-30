@@ -36,5 +36,12 @@ export function guard(renderer, o) {
   };
   return g;
 }
-// Get everything ready to be drawn before the first picture. The headset does this on the side, all at once; left to the first picture, it does it one by one while everybody waits.
-export const warmUp = (renderer, scene, camera) => Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]).catch(e => console.warn('Not warmed up:', e.message));
+// A drawn picture that never changes: once the graphics chip has it, the drawing itself is thrown away. (If the chip loses it, the page starts again anyway.)
+export const spent = t => { t.onUpdate = () => { t.onUpdate = null; const c = t.image; setTimeout(() => { c.width = c.height = 0; }, 0); }; return t; };
+// Get everything ready to be drawn before the first picture. The headset does this on the side; left to the first picture, it does it one by one while everybody waits.
+// Then the pictures go over to the graphics chip a few at a time: all of them at once can choke a headset.
+export const warmUp = async (renderer, scene, camera) => {
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]).catch(e => console.warn('Not warmed up:', e.message));
+  const L = new Set(); scene.traverseVisible(o => { for (const m of [o.material].flat()) if (m) for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture && !v.isRenderTargetTexture && !v.isVideoTexture && v.image && v.version > 0) L.add(v); });
+  let n = 0; for (const t of L) { try { renderer.initTexture(t); } catch { /* it goes over with the first picture */ } n += (t.image?.width || 0) * (t.image?.height || 0); if (n > 2e6) { n = 0; await new Promise(r => setTimeout(r, 8)); } }
+};

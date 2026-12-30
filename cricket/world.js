@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildGround, GROUNDS, SUN } from './grounds.js';
 import { crowdTexture } from './scenery.js';
+import { spent } from '../sports/guard.js';
 import { buildStumps } from './stumps.js';
 import { rimFor } from './look.js';
 import { FIELD, PITCH, CREASE, STUMP_H } from './physics.js';
@@ -36,7 +37,7 @@ export function buildWorld(scene, renderer) {
   const hemi = new THREE.HemisphereLight(0xcfdcff, 0x58783f, 1.7); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d8, 2.6);
   sun.position.set(14, 30, 6); sun.target.position.set(0, 0, -12); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 19, bottom: -19, near: 5, far: 70 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
+  sun.shadow.mapSize.set(1024, 2048); /* it covers 22 by 38 metres */ Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 19, bottom: -19, near: 5, far: 70 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
   // Turf: three scales of painted grass, and mowing stripes that lighten or darken with the way you look at them.
@@ -111,6 +112,7 @@ export function buildWorld(scene, renderer) {
     for (const z0 of [0, -PITCH]) for (const x of [-0.11, 0.02]) { const d = z0 ? 1 : -1; g.strokeStyle = 'rgba(84,62,34,.34)'; g.lineWidth = 4; g.beginPath(); g.moveTo(px(x), pz(z0 + d * (CREASE - 0.1))); g.lineTo(px(x + 0.01), pz(z0 + d * (CREASE + 0.16))); g.stroke(); }
   });
   const nmap = tex(PW / 2, PH / 2, (g, w, h) => { for (let i = 0; i < 30000; i++) { const q = Math.random() * 255 | 0; hg.fillStyle = `rgba(${q},${q},${q},.13)`; hg.fillRect(Math.random() * PW, Math.random() * PH, 3 + Math.random() * 6, 3 + Math.random() * 8); } const a = hg.getImageData(0, 0, w, h).data, o = g.createImageData(w, h), H = (x, y) => a[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; o.data[k] = 128 - (H(x + 1, y) - H(x - 1, y)) * 0.8; o.data[k + 1] = 128 + (H(x, y + 1) - H(x, y - 1)) * 0.8; o.data[k + 2] = 235; o.data[k + 3] = 255; } g.putImageData(o, 0, 0); }); nmap.colorSpace = THREE.NoColorSpace;
+  for (const t of [pitchTex, nmap, blades]) spent(t); hm.width = hm.height = 0;
   const pitch = new THREE.Mesh(new THREE.PlaneGeometry(WD, L), lam(0xfcf9ff, { map: pitchTex, normalMap: nmap, transparent: true })); pitch.rotation.x = -Math.PI / 2; pitch.position.set(0, 0.012, -PITCH / 2); pitch.receiveShadow = true; pitch.renderOrder = 1; scene.add(pitch);
 
   // White-ball cricket: a wide line each side, 89 cm from middle stump.

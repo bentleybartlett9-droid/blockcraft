@@ -57,7 +57,7 @@ import { startAudio, sfx } from './audio.js';
 import * as box from './caller.js';
 import { Party } from './party.js';
 
-const assets = await loadPeople().catch(e => { document.getElementById('msg').textContent = `The players could not be loaded (${e.message}). Check your connection and reload.`; throw e; });
+const assets = await loadPeople(undefined, true).catch(e => { document.getElementById('msg').textContent = `The players could not be loaded (${e.message}). Check your connection and reload.`; throw e; });
 
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = THREE.MathUtils.clamp;
@@ -290,7 +290,7 @@ let swap = null; const canSwap = () => state === 'menu' || (!net && ['ready', 'g
 function swapHands(side, ctrl) { if (canSwap()) { swap = null; if (side === S.hand && ctrl === holder()) return; setSide(side, ctrl); if (state !== 'menu') { if (state === 'ready') again = true; menuHere(); } } else swap = side === S.hand && ctrl === holder() ? null : { side, ctrl }; }
 let again = false; const swapNow = () => { if (!swap) return false; const q = swap; swap = null; setSide(q.side, q.ctrl); return true; };
 const carryOn = () => { paused = false; mid = ''; if (again) { again = false; if (state === 'ready') { state = 'guard'; toGuard(); } } };
-const batPic = photos(renderer, id => { const b = buildBat(true); b.remove(b.userData.gloves); b.userData.set(id); return b; }, { raw: true, w: 150, h: 300, tilt: [-0.05, 0.35, -0.12] });
+const batPic = photos(renderer, id => { const b = buildBat(true, true); b.remove(b.userData.gloves); b.userData.set(id); return b; }, { raw: true, w: 150, h: 300, tilt: [-0.05, 0.35, -0.12] });
 const onePic = id => batPic.soon(id, relook); // one new photo at a time, made on the side, so that the page opens at once
 const pages = buildPages({ bats: BATS, pic: onePic, mine: (k, b) => game?.career && paused ? S.career.bats.includes(k) : !b.career, bat: batNow, setBat: id => { if (game?.career && paused) S.career.bat = id; else S.bat = id; lent = false; bat.userData.set(id); save(); }, hands: () => ({ side: swap?.side || S.hand, ctrl: swap?.ctrl || holder(), set: swapHands, later: !!swap, bowling: paused && bowling() }), two: () => S.two, real: () => !!S.real?.on, lean: () => S.lean, setLean: v => { S.lean = v ? clamp(S.lean + v, -30, 30) : 0; save(); },
   setTwo: v => { if (v === 'real') { page = 'realbat'; return; } S.two = v === 'two'; if (S.real) S.real = { ...S.real, on: false }; batFresh = false; if (paused && state === 'ready') again = true; save(); }, paused: () => paused, on: () => carryOn(), back: () => { if (paused) mid = ''; else page = wasPage; }, done: () => { page = wasPage; } });
