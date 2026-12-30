@@ -1687,7 +1687,9 @@ function simulate(dt) {
 
 // ---------- start ----------
 crew(); setField(S.ball); dress(S.mode); place(); [...fielders, umpire].forEach(p => { p.pos.x = p.home.x; p.pos.z = p.home.z; }); drawScore(); drawMenu(); menu.visible = false;
-await growTrees(); await warmSurfaces(); await warmUp(renderer, scene, camera); renderer.setAnimationLoop(frame);
+// A section at a time: paint it, send it to the graphics chip, let go of the painting, and only then the next.
+const upload = t => renderer.initTexture(t), breathe = () => new Promise(r => setTimeout(r, 30));
+await growTrees(upload); await breathe(); await warmSurfaces(upload); await breathe(); await warmUp(renderer, scene, camera); renderer.setAnimationLoop(frame);
 $('pc').disabled = false; $('pc').onclick = () => { startAudio(); keepSafe(); $('start').hidden = true; $('help').hidden = false; if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); };
 let vrReady = false, starting = false;
 async function setupVR() {

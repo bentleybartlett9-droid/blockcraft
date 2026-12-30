@@ -3,16 +3,19 @@ import { mixer, level } from '../sports/mixer.js';
 import { band } from '../sports/music.js';
 const rec = {}, lastPick = {}, more = []; let roar = 0; export const alsoLoad = n => more.push(n); let teamPick = Math.random() < 0.5; let table = {}, bed, rainBed; // another sport's own recordings, from sports/sounds
 let small = 1, ctx, noise, crowd, master, hall, rainG, voice = true, stands, middle, clean, bus, under, aside, desks, fans, says, ducked = 1;
-const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await ctx.decodeAudioData(await r.arrayBuffer()); };
+const rec_ = async n => { const r = await fetch(new URL(`sounds/${n}.ogg`, import.meta.url)); if (!r.ok) throw new Error(`${n}: ${r.status}`); rec[n] = await (CROWD.has(n) ? new OfflineAudioContext(2, 1, 32000) : ctx).decodeAudioData(await r.arrayBuffer()); };
+const CROWD = new Set(['crowd', 'cheer', 'claps', 'rain', 'team', 'team2', 'roar', 'roar2']); // long ones, with nothing in them above what this can hold: a third less to keep
+const left = () => ctx.state === 'closed'; // they have gone off to another sport
 async function loadSounds() {
   const get = n => rec_(n).catch(e => console.warn('Sound not loaded:', e.message));
   try { table = await (await fetch(new URL('sounds/hits.json', import.meta.url))).json(); } catch { table = {}; }
-  await Promise.all(['hits', 'crowd', 'cheer', 'claps', 'rain', 'team', 'team2', 'roar', 'roar2', 'bagtime', 'bagwho'].map(get));
+  for (const n of ['hits', 'crowd', 'cheer', 'claps', 'team', 'team2', 'roar', 'roar2', 'bagtime', 'bagwho']) { if (left()) return; await get(n); } if (left()) return; if (wet) await rainy(); // one at a time: all at once is a lot to ask of a headset that is still loading the ground
   for (const n of more) try { const u = new URL(`../sports/sounds/${n}`, import.meta.url).href, [t, b] = await Promise.all([fetch(u + '.json').then(r => r.json()), fetch(u + '.ogg').then(r => r.arrayBuffer()).then(a => ctx.decodeAudioData(a))]); rec[n] = b; for (const k in t) { table[k] = t[k]; table[k].from = n; } } catch (e) { console.warn('Sound not loaded:', e.message); }
-  const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
+  if (left()) return; const loop = (n, to) => { const s = ctx.createBufferSource(); s.buffer = rec[n]; s.loop = true; s.connect(to); s.start(); };
   if (rec.crowd) { bed.gain.setTargetAtTime(0.12, ctx.currentTime, 0.5); crowd.gain.setTargetAtTime(0.012, ctx.currentTime, 0.5); loop('crowd', bed); }
-  if (rec.rain) { rainG.disconnect(); loop('rain', rainBed); }
 }
+let wet = false, raining = null; const rainy = () => raining ??= rec_('rain').then(() => { rainG.disconnect(); const s = ctx.createBufferSource(); s.buffer = rec.rain; s.loop = true; s.connect(rainBed); s.start(); }).catch(e => { raining = null; console.warn('Sound not loaded:', e.message); }); // only once it rains
+addEventListener('pagehide', e => { if (e.persisted || !ctx) return; for (const n in rec) delete rec[n]; ctx.close().catch(() => {}); });
 // One strike from the hits file, never the same take twice running, a touch different each time.
 export function play(kind, vol, rate = 1, wet = 0, low = 0) {
   const t = table[kind], from = rec[t?.from || 'hits']; if (!ctx || !from || !t) return false;
@@ -126,7 +129,7 @@ export const sfx = {
   snap() { if (!ctx) return; bus = middle; burst(4200, 0.6, 0.02, 1.3, 'highpass', 0, 0.6); burst(1500, 1.1, 0.05, 1.1); wood(690, 0.05, 0.6, 0.3); for (let i = 0; i < 7; i++) burst(1800 + Math.random() * 3200, 1.8, 0.018, 0.5 * Math.random(), 'bandpass', 0.03 + Math.random() * 0.16); bus = master; },
   shells(at, v = 0.8) { if (!ctx) return; bus = stands; for (const w of at) { const k = v * (0.65 + Math.random() * 0.35), t = w + 0.12; burst(95, 0.7, 0.7, k * 1.5, 'lowpass', t, 0.5); tone(74, 32, 0.45, k * 0.55, 'sine', t, 0.4); burst(900, 0.6, 0.1, k * 0.3, 'bandpass', t, 0.5); for (let i = 0; i < 9; i++) burst(2600 + Math.random() * 2600, 1.6, 0.03, k * 0.08 * Math.random(), 'bandpass', t + 0.35 + Math.random() * 0.8, 0.5); } bus = master; }, // rockets over the stands: a thump and a crackle, and never a whistle
   flames(when = 0) { if (!ctx) return; bus = stands; burst(240, 0.6, 1, 0.85, 'lowpass', when, 0.3); burst(620, 0.5, 0.6, 0.28, 'bandpass', when + 0.03, 0.3); bus = master; },
-  rain(on) { if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
+  rain(on) { wet = on; if (ctx && on && rec.crowd) rainy(); if (ctx) rainBed.gain.setTargetAtTime(on ? 0.4 : 0, ctx.currentTime, 0.5); if (ctx) rainG.gain.setTargetAtTime(on ? 0.035 : 0, ctx.currentTime, 0.5); },
 };
 export const wires = () => ctx && ctx.state === 'running' ? { ctx, noise, out: aside || master } : null; // for noises made somewhere else
 // The umpires and callers in the other sports: the browser's own voice, where it has one.

@@ -1,7 +1,7 @@
 // How every menu looks: one typeface, a dark slate sheet, flat cards, and one bright colour for each sport.
 export const FACE = 'Figtree, system-ui, "Segoe UI", sans-serif';
 export const TEXT = '#f5f7fb', DIM = '#b6bfd0', FAINT = '#8b96aa', INK = '#10151f', CARD = '#232c3b', HOT = '#33405a', WELL = '#0b0f17';
-if (typeof document !== 'undefined' && typeof FontFace !== 'undefined') { // the typeface comes with the game. Do not hold the game up for it
+if (typeof document !== 'undefined' && typeof FontFace !== 'undefined' && ![...document.fonts].some(f => /Figtree/.test(f.family))) { // the typeface comes with the game. Do not hold the game up for it
   const f = new FontFace('Figtree', `url(${new URL('./figtree.woff2', import.meta.url)})`, { weight: '300 900' });
   await Promise.race([f.load().then(() => document.fonts.add(f)).catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
 }

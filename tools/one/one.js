@@ -12,6 +12,7 @@ const listen = EventTarget.prototype.addEventListener, unlisten = EventTarget.pr
 EventTarget.prototype.addEventListener = function (t, f, o) { const q = this ?? W; if (own && !ours && f) own.ears.push([q, t, f, o]); return listen.call(q, t, f, o); };
 const record = (key, bag) => { const C = W[key]; if (C) W[key] = new Proxy(C, { construct(c, a, n) { const x = Reflect.construct(c, a, n); own?.[bag].add(x); return x; } }); };
 record('AudioContext', 'sounds'); record('Audio', 'tapes'); record('WebSocket', 'lines'); record('RTCPeerConnection', 'lines');
+const make = D.createElement; D.createElement = function (...a) { const e = make.apply(D, a); if (own && !ours && e instanceof HTMLCanvasElement) own.sheets.push(new WeakRef(e)); return e; }; // drawing paper is big
 const scope = o => { // the timers one sport gets. Once it is thrown out they do nothing.
   const wrap = f => typeof f === 'function' ? (...a) => { if (!o.dead) f(...a); } : f;
   return { setTimeout: (f, ms, ...a) => { if (o.dead) return 0; const id = setTimeout((...b) => { o.waits.delete(id); if (!o.dead) f(...b); }, ms, ...a); o.waits.add(id); return id; }, clearTimeout: id => { o.waits.delete(id); clearTimeout(id); },
@@ -53,7 +54,7 @@ function Make(o) { return engine(o); }
 
 // ---------- the loading sign: drawn by the same renderer, in a room of its own ----------
 let sign = null; const plate = name => {
-  if (!sign) { const c = D.createElement('canvas'); c.width = 1024; c.height = 512; const t = new THREE_.CanvasTexture(c); t.colorSpace = THREE_.SRGBColorSpace; const scene = new THREE_.Scene(); scene.background = new THREE_.Color(0x243044); const at = new THREE_.Group(), m = new THREE_.Mesh(new THREE_.PlaneGeometry(2, 1), new THREE_.MeshBasicMaterial({ map: t, toneMapped: false })); at.add(m); scene.add(at); const dots = [-1, 0, 1].map(i => { const d = new THREE_.Mesh(new THREE_.CircleGeometry(0.024, 20), new THREE_.MeshBasicMaterial({ color: 0xffc93c, toneMapped: false })); d.position.set(i * 0.1, -0.33, 0.01); at.add(d); return d; }); const cam = new THREE_.PerspectiveCamera(60, 1, 0.05, 50); sign = { c, t, scene, at, m, dots, cam, n: 0, mine: new Set() }; }
+  if (!sign) { const c = quietly(() => D.createElement('canvas')); c.width = 1024; c.height = 512; const t = new THREE_.CanvasTexture(c); t.colorSpace = THREE_.SRGBColorSpace; const scene = new THREE_.Scene(); scene.background = new THREE_.Color(0x243044); const at = new THREE_.Group(), m = new THREE_.Mesh(new THREE_.PlaneGeometry(2, 1), new THREE_.MeshBasicMaterial({ map: t, toneMapped: false })); at.add(m); scene.add(at); const dots = [-1, 0, 1].map(i => { const d = new THREE_.Mesh(new THREE_.CircleGeometry(0.024, 20), new THREE_.MeshBasicMaterial({ color: 0xffc93c, toneMapped: false })); d.position.set(i * 0.1, -0.33, 0.01); at.add(d); return d; }); const cam = new THREE_.PerspectiveCamera(60, 1, 0.05, 50); sign = { c, t, scene, at, m, dots, cam, n: 0, mine: new Set() }; }
   const g = sign.c.getContext('2d'); g.fillStyle = '#10182a'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#ffc93c'; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 504); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 120px system-ui,sans-serif'; g.fillText(name, 512, 220, 960); g.fillStyle = '#c6cfde'; g.font = '600 48px system-ui,sans-serif'; g.fillText('Loading', 512, 310); sign.t.needsUpdate = true; sign.set = false;
 };
 const drawSign = time => {
@@ -79,6 +80,9 @@ setInterval(() => { if (session && session.visibilityState === 'visible') { if (
 
 // ---------- out with the old, in with the new ----------
 const heads = new Set(), names = new Set();
+// Hand back the big things inside something that has been thrown away, there and then. Left to itself the headset tidies up when it feels like it, and until then the next sport has to fit in beside the last one.
+const gone = a => { const b = a?.buffer; if (b?.byteLength > 65536) try { structuredClone(b, { transfer: [b] }); } catch { /* shared, or gone already */ } };
+const hollow = x => { if (x.isBufferGeometry) { for (const k in x.attributes) gone(x.attributes[k].array ?? x.attributes[k].data?.array); gone(x.index?.array); for (const k in x.morphAttributes) for (const m of x.morphAttributes[k]) gone(m.array); } else if (x.isTexture && !x.isRenderTargetTexture) { const i = x.image; if (i?.close) i.close(); else if (i?.getContext) { if (i.width * i.height > 65536) i.width = i.height = 0; } else if (i instanceof HTMLImageElement) i.src = ''; else gone(i?.data); } };
 function clear() {
   const o = own; if (!o) return; o.dead = true;
   for (const [q, t, f] of o.ears) if (q === W && t === 'pagehide') try { f.call(W, new PageTransitionEvent('pagehide', { persisted: false })); } catch (e) { note('bye', e.message); } // it saves, and hangs up
@@ -87,9 +91,10 @@ function clear() {
   for (const a of o.sounds) a.close?.().catch(() => {}); for (const a of o.tapes) { a.pause(); a.removeAttribute('src'); a.load(); } for (const l of o.lines) try { l.close(); } catch { /* closed */ }
   if (R) {
     const xr = R.xr; xr._listeners = Object.fromEntries(Object.entries(look.loud).map(([k, l]) => [k, [...l]])); pads().forEach(([, g]) => { g.clear(); g.removeFromParent(); g._listeners = undefined; g.userData = {}; }); watch(0); watch(1); if (base && session) xr.setReferenceSpace(base);
-    R.setRenderTarget(null); const mine = sign ? new Set([sign.t, sign.m.geometry, sign.m.material, ...sign.dots.flatMap(d => [d.geometry, d.material])]) : null; for (const w of [...live]) { const x = w.deref(); if (x && mine?.has(x)) continue; live.delete(w); try { x?.dispose?.(); } catch (e) { note('dispose', e.message); } }
+    R.setRenderTarget(null); const mine = sign ? new Set([sign.t, sign.m.geometry, sign.m.material, ...sign.dots.flatMap(d => [d.geometry, d.material])]) : null; for (const w of [...live]) { const x = w.deref(); if (x && mine?.has(x)) continue; live.delete(w); try { x?.dispose?.(); if (x) hollow(x); } catch (e) { note('dispose', e.message); } }
     R.renderLists.dispose(); for (const k of keep) R[k] = look[k]; Object.assign(R.shadowMap, look.shade); R.setClearColor(0, 1); R.xr.setFoveation?.(0.6); R.domElement.removeAttribute('style'); R.resetState();
   }
+  for (const w of o.sheets) { const c = w.deref(); if (c && c !== R?.domElement) c.width = c.height = 0; }
   THREE_.Cache.clear(); for (const k of Object.keys(W)) if (!names.has(k)) try { delete W[k]; } catch { /* stays */ }
   for (const n of [...D.head.children]) if (!heads.has(n)) n.remove(); D.body.replaceChildren(); D.body.removeAttribute('class'); D.body.removeAttribute('style'); D.documentElement.removeAttribute('class');
 }
@@ -97,7 +102,7 @@ async function start(name, end) {
   const at = HERE + name + '/', html = await (await fetch(at + (name === 'hub' ? 'page.html' : 'index.html'))).text(), doc = new DOMParser().parseFromString(html, 'text/html'); if (!doc.body.querySelector) throw Error('no page');
   for (const e of doc.querySelectorAll('[href],[src]')) for (const k of ['href', 'src']) { const v = e.getAttribute(k); if (v && !/^(#|data:|[a-z]+:)/i.test(v)) e.setAttribute(k, new URL(v, at).href); }
   const { default: run } = await import(`./${name}.js`); step('code here'); // the code itself is kept, what it makes is not
-  const o = { name, dead: false, ears: [], waits: new Set(), beats: new Set(), sounds: new Set(), tapes: new Set(), lines: new Set() }; own = o; W.cameIn = first !== null || W.cameIn; first ??= name;
+  const o = { name, dead: false, ears: [], waits: new Set(), beats: new Set(), sounds: new Set(), tapes: new Set(), lines: new Set(), sheets: [] }; own = o; W.cameIn = first !== null || W.cameIn; first ??= name;
   D.title = doc.title; for (const s of doc.head.querySelectorAll('style')) D.head.append(s); for (const n of [...doc.body.childNodes]) if (n.nodeName !== 'SCRIPT' && n.nodeName !== 'LINK') D.body.append(n);
   history.replaceState(null, '', location.pathname + (end || location.search)); note('starting', name);
   await run({ T, at, ...scope(o), ...saves() }); note('ready', name); up = true; try { delete sessionStorage.shedOneBad; } catch { /* private window */ }

@@ -33,7 +33,7 @@ export function guard(renderer, o) {
   // ---------- the graphics are gone ----------
   renderer.domElement.addEventListener('webglcontextlost', () => { if (ours) return; step('graphics lost'); if (renderer.xr.isPresenting) keep({ ...note(), why: 'graphics' }); signOff(); if (globalThis.shedOne) { ours = true; globalThis.shedOne.fail('the graphics were lost'); return; } let again = 0; try { again = +sessionStorage.shedAgain || 0; sessionStorage.shedAgain = Date.now(); } catch { /* private window */ } if (Date.now() - again < 60000) return; /* not round and round */
     ours = true; const go = () => { try { sessionStorage.shed = '1'; } catch { /* private window */ } location.reload(); }; setTimeout(go, 400); S()?.end?.().catch(() => {}); });
-  addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { renderer.setAnimationLoop(null); renderer.forceContextLoss(); } catch { /* it was going anyway */ } });
+  addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { renderer.setAnimationLoop(null); renderer.forceContextLoss(); if (!globalThis.shedOne) empty(o.scene); } catch { /* it was going anyway */ } });
   addEventListener('pageshow', e => { if (e.persisted && ours) location.reload(); });
   // ---------- keeping up ----------
   const simple = () => { let s = null; o.scene.traverse(l => { if (l.isLight && l.castShadow) s ??= l.shadow; }); if (!s || s.mapSize.x <= 1024) return; s.mapSize.set(1024, 1024); s.map?.dispose(); s.map = null; };
@@ -47,7 +47,7 @@ export function guard(renderer, o) {
   return g;
 }
 // A drawn picture that never changes: once the graphics chip has it, the drawing itself is thrown away. (If the chip loses it, the page starts again anyway.)
-export const spent = t => { t.onUpdate = () => { t.onUpdate = null; const c = t.image; setTimeout(() => { c.width = c.height = 0; }, 0); }; return t; };
+export const spent = t => { t.onUpdate = () => { t.onUpdate = null; const c = t.image; setTimeout(() => { if (c.getContext) c.width = c.height = 0; else c.data = null; }, 0); }; return t; };
 // Get everything ready to be drawn before the first picture. The headset does this on the side; left to the first picture, it does it one by one while everybody waits.
 // Then the pictures go over to the graphics chip a few at a time: all of them at once can choke a headset.
 export const warmUp = async (renderer, scene, camera) => {
@@ -62,3 +62,7 @@ let speck = null; export const prime = (renderer, scene, camera) => {
   const L = [], old = renderer.getRenderTarget(), xr = renderer.xr.enabled; scene.traverseVisible(o => { if (o.frustumCulled) { L.push(o); o.frustumCulled = false; } }); renderer.xr.enabled = false; renderer.setRenderTarget(speck);
   try { renderer.render(scene, camera); } catch (e) { console.warn('Not primed:', e.message); } finally { renderer.setRenderTarget(old); renderer.xr.enabled = xr; for (const o of L) o.frustumCulled = true; }
 };
+// The page is going: hand back everything big in it now. The browser only gets round to an old page when it feels like it, and until then the next sport has to fit in beside it.
+const gone = a => { try { const b = a?.buffer; if (b?.byteLength > 4096) structuredClone(b, { transfer: [b] }); } catch { /* shared, or gone already */ } };
+const empty = scene => { const T = new Set(); scene.traverse(q => { const g = q.geometry; if (g) { for (const k in g.attributes) gone(g.attributes[k].array ?? g.attributes[k].data?.array); gone(g.index?.array); for (const k in g.morphAttributes) for (const m of g.morphAttributes[k]) gone(m.array); } gone(q.instanceMatrix?.array); for (const m of [q.material].flat()) if (m) for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture) T.add(v); });
+  for (const t of T) { const i = t.image; if (!i) continue; if (i.close) i.close(); else if (i.getContext) i.width = i.height = 0; else if (i.data) gone(i.data); else if (i.src) i.src = ''; } };

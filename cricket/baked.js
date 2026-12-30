@@ -1,0 +1,8 @@
+// Pictures that used to be painted by hand every time the game loaded: the trees, the grass, the pitch and the painted surfaces. They are painted once now, by tools/bake_ground.mjs, and kept in models/.
+// If one cannot be had it is painted there and then, as before.
+// An unpacked picture of our own, which we can hand back when we are done with it. Draw an ordinary <img> and the browser keeps its own unpacked copy for as long as it likes: a hundred megabytes a visit, and it piles up.
+export const unpack = async (url, small = 0) => { const r = await fetch(url); if (!r.ok) throw Error(`${url}: ${r.status}`); const b = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); if (!small || b.width <= small) return b; const s = await createImageBitmap(b, { resizeWidth: small, resizeHeight: small * b.height / b.width, resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); b.close(); return s; };
+const one = n => Promise.race([unpack(new URL(`./models/${n}.webp`, import.meta.url).href), new Promise(r => setTimeout(r, 8000, null))]).catch(() => null);
+export const pictures = async (...names) => { const got = globalThis.shedBake || typeof createImageBitmap === 'undefined' ? names.map(() => null) : await Promise.all(names.map(one)); return Object.fromEntries(names.map((n, i) => [n, got[i]])); };
+// Draw it on the canvas, or paint it. (Through a canvas either way, so that see-through edges come out the same.)
+export const put = (box, name, c, paint) => { const i = box[name], g = c.getContext('2d'); if (i) { g.drawImage(i, 0, 0, c.width, c.height); i.close(); box[name] = null; } else { paint(g, c.width, c.height); globalThis.shedBake?.(name, c); } return c; };

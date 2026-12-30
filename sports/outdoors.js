@@ -2,7 +2,7 @@
 // Everything here is lit in the paint, so it costs next to nothing. Each part goes into the group G you give it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { cityTexture, treeTextures, foliage } from '../cricket/scenery.js';
+import { cityTexture, treeTextures, foliage } from '../cricket/scenery.js'; import * as Trees from '../cricket/scenery.js'; await Trees.loadTrees?.();
 import { tex, rnd, pick } from './kit.js';
 export const RW = { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }, basic = o => new THREE.MeshBasicMaterial({ toneMapped: false, ...o }); const C = new THREE.Color();
 export const glowT = () => tex(64, 64, (g, W) => { const q = g.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W / 2); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(0.25, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, W, W); });

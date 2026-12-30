@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FIELD } from './physics.js';
 import { COUNTRY } from './country.js';
+import { spent } from '../sports/guard.js';
+import * as Trees from './scenery.js'; await Trees.loadTrees?.();
 import { treeTextures, foliage, roofTexture, cityTexture, boardTexture, wallTexture, boxTexture, concourseTexture, crowdFlags, crowdSigns } from './scenery.js';
 import { buildHill, UP, DOWN } from './hill.js';
 import { grown, buildClub } from './homeclub.js';
@@ -224,7 +226,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
   const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx);
   g.setAttribute('sunk', sunlit(pos)); const solid = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); solid.onBeforeCompile = solidSun; const body = new THREE.Mesh(g, solid); body.frustumCulled = false; group.add(body);
   const steelM = keep(new THREE.MeshBasicMaterial({ color: 0x59626e, vertexColors: true })), steelC = new THREE.Color(G.stands[0]?.roof.ribs ?? 0x59626e); const shaded = list => { const g = keep(mergeGeometries(list)), n = g.attributes.normal, c = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.fill(0.82 + 0.42 * n.getY(i) + 0.14 * n.getX(i), i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }; if (steel.length) group.add(new THREE.Mesh(shaded(steel), steelM));
-  const roofM = Object.entries(sheets).map(([style, q]) => { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setIndex(q.i); const m = keep(new THREE.MeshBasicMaterial({ map: keep(roofTexture(style)), vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return m; });
+  const roofM = Object.entries(sheets).map(([style, q]) => { const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); g.setIndex(q.i); const m = keep(new THREE.MeshBasicMaterial({ map: keep(spent(roofTexture(style))), vertexColors: true, side: THREE.DoubleSide })), o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); return m; });
   let eaves = null; if (lit.length) { eaves = new THREE.Mesh(keep(mergeGeometries(lit)), keep(new THREE.MeshBasicMaterial({ color: 0xfff6dc, toneMapped: false }))); group.add(eaves); }
 
   const WAVE = 'uniform float uW;uniform vec2 uHit;float ring(float a,float t){return t>0.&&t<17.?smoothstep(.30,.1,abs(mod(a-t*.42+3.1416,6.2832)-3.1416)):0.;}float wave(float a){return max(ring(a,mod(uT,130.)-60.),ring(a,uT-uW));}float local(float a){return uHit.y*smoothstep(.30,.05,abs(mod(a-uHit.x+3.1416,6.2832)-3.1416));}'; // uW: when somebody last started one. uHit: where a six came down

@@ -1,6 +1,7 @@
 // The cricketers. Bodies are adapted from Microsoft Rocketbox avatars (MIT, see models/ROCKETBOX-LICENSE.md);
 // kit, gear and animation are made by tools/people.py.
 import { gesture, sprint, MOVES, lasts } from './gestures.js';
+import { unpack } from './baked.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -33,7 +34,7 @@ const FAR = /^(fielder\d_(head|opacity)|fielder2_(body|folds))$/; // in cricket 
 export async function loadPeople(want = REGULARS, far = false) { // want: only these, for a game that does not need them all
   const FOR = KINDS.filter(k => want.includes(k));
   const L = new GLTFLoader(), T = new THREE.TextureLoader(), tex = {}, file = n => new URL('./models/' + n, import.meta.url).href;
-  const image = async (n, srgb) => { const t = await T.loadAsync(file(n + '.webp')); if (far && FAR.test(n) && t.image.width > 512) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = c; } t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const image = async (n, srgb) => { const half = far && FAR.test(n), t = await unpack(file(n + '.webp'), half ? 512 : 0).then(b => { const q = new THREE.Texture(b); q.needsUpdate = true; return q; }).catch(() => T.loadAsync(file(n + '.webp'))); if (half && t.image.width > 512) { const c = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').drawImage(t.image, 0, 0, 512, 512); t.image = c; } t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
   const cut = {}; await Promise.all(['fielder1', 'fielder2'].map(async n => { const [mask, normal] = await Promise.all([image(n + '_mask'), image(n + '_folds')]); cut[n] = { mask, normal }; }));
   await Promise.all(KINDS.filter(k => k !== 'batter' && !HIS.test(k) && (!FACE[k] || FACE[k] === k) && FOR.some(w => (HIS.test(w) ? 'fielder1' : FACE[w] || w) === k)).map(async n => {
     const [body, head, face, opacity] = await Promise.all([image(n + '_body', true), image(n + '_head', true), image(n + '_face'), HAIR.has(n) ? image(n + '_opacity', true) : null]); tex[n] = { body, head, face, opacity, ...cut[CUT[n] || 'fielder1'] };
@@ -41,7 +42,7 @@ export async function loadPeople(want = REGULARS, far = false) { // want: only t
   if (FOR.includes('batter')) tex.batter = { ...cut.fielder1, ...tex.fielder1, head: await image('batter_head', true) };
   let plain = null; for (const k of ['tarrant', 'louis', 'hartley']) if (FOR.some(w => w.startsWith(k))) tex[k] = tex[k + 'bat'] = { ...starOf(k).paint(tex.fielder1), plain: true, face: tex.fielder1.face, normal: await (plain ??= image('fielder1_normal')), ...await starOf(k).extra(n => image(n, true), file) };
   const models = {}, moves = {}; await Promise.all(['move02', 'move03'].map(async n => { moves[n] = (await L.loadAsync(file(n + '.glb'))).animations; })); // running, walking and bowling, one set for each skeleton
-  await Promise.all(FOR.map(async k => { const own = !HIS.test(k) && /bat$/.test(k) && k !== 'bat', g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : own ? k.slice(0, -3) : k) + '.glb')); if (own) borrow(g, await L.loadAsync(file('batter.glb'))); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
+  for (let i = 0; i < FOR.length; i += 3) await Promise.all(FOR.slice(i, i + 3).map(async k => { const own = !HIS.test(k) && /bat$/.test(k) && k !== 'bat', g = await L.loadAsync(file((HIS.test(k) ? /bat$/.test(k) ? 'batter' : 'fielder1' : own ? k.slice(0, -3) : k) + '.glb')); if (own) borrow(g, await L.loadAsync(file('batter.glb'))); models[k] = { scene: g.scene, clips: Object.fromEntries([...g.animations, ...moves[CUT[k] ? 'move03' : 'move02'].filter(a => (HIS.test(k) && !/bat$/.test(k)) || GAIT[a.name] || g.animations.some(b => b.name === a.name))]
     .map(a => [a.name, a])) }; { const l = []; g.scene.traverse(n => { if (n.isMesh) l.push(n); }); for (const n of l) if (n.material.name === 'Kit') { mend(n.geometry); if (!HIS.test(k)) collar(n.geometry); } else if (n.material.name === 'Head' && !LOUIS.test(k)) await faceMoves(n, HIS.test(k) ? 'fielder1' : FACE[k] || k); } if (HIS.test(k)) starOf(k).shape(g.scene, tex[k], /bat$/.test(k) ? () => dressUp(g.scene, 'batter', models[k].clips, starOf(k).BARE ? 'all' : true) : null); else if (own) { dressUp(g.scene, k.slice(0, -3), models[k].clips); dressUp(g.scene, 'batter', models[k].clips, 'hair'); } else dressUp(g.scene, k, models[k].clips); }));
   return { tex, models };
 }

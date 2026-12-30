@@ -1,5 +1,8 @@
 // Painted detail for the grounds: trees, roof panels and the people in the stands.
 import * as THREE from 'three';
+import { spent } from '../sports/guard.js';
+import { pictures, put } from './baked.js';
+const art = {}; export const loadTrees = async () => { if (!atlas && !art.trees) Object.assign(art, await pictures('trees')); }; // ask for them before treeTextures(), or they are painted by hand
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const texture = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
@@ -22,11 +25,11 @@ function paintTree(g, S, gum) {
 }
 let wood = null, grown = 0;
 function growTree() { const S = 512, i = grown++, g = (wood ??= canvas(S * 4, S * 2)).getContext('2d'); g.save(); g.translate(i % 4 * S, Math.floor(i / 4) * S); g.beginPath(); g.rect(2, 2, S - 4, S - 4); g.clip(); paintTree(g, S, i % 4 === 3 || i === 5); g.restore(); }
-// One tree at a time while the game loads, so that the first big ground does not have to wait for all eight.
-export async function growTrees() { while (!atlas && grown < 8) { growTree(); await new Promise(r => setTimeout(r, 0)); } if (!atlas) treeTextures(); }
+// One tree at a time while the game loads, so that the first big ground does not have to wait for all eight. (Only if their picture would not come.)
+export async function growTrees(send) { while (!art.trees && !atlas && grown < 8) { growTree(); await new Promise(r => setTimeout(r, 0)); } treeTextures(); for (const t of [atlas, line]) if (t.image.width) { spent(t); send?.(t); } }
 export function treeTextures() {
   if (atlas) return { atlas, line };
-  while (grown < 8) growTree(); const S = 512, c = wood; atlas = texture(c); wood = null;
+  const S = 512, c = put(art, 'trees', wood ??= canvas(S * 4, S * 2), () => { while (grown < 8) growTree(); }); atlas = texture(c); wood = null;
   // A far treeline made from the same trees, faded by distance, that repeats round the ground.
   const d = canvas(2048, 256), q = d.getContext('2d'); for (let r = 0; r < 3; r++) { for (let i = 0; i < 34; i++) { const k = Math.floor(R() * 8), s = rnd(150, 215) - r * 18, x = (i + R()) * 2048 / 34, y = 268 - s + rnd(0, 14); for (const o of [-2048, 0, 2048]) q.drawImage(c, k % 4 * S, Math.floor(k / 4) * S, S, S, x + o - s / 2, y, s, s); }
     q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(146,168,176,.17)'; q.fillRect(0, 0, 2048, 256); q.globalCompositeOperation = 'source-over'; }
@@ -170,7 +173,7 @@ export function crowdSigns(spots, time, excite, call, say = SAY) {
   const c = canvas(1024, 768), g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
   say.forEach(([t, bg, ink], i) => { const x = i % 4 * 256, y = Math.floor(i / 4) * 192; g.fillStyle = bg; g.fillRect(x, y, 256, 192); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(x + 10, y + 10, 236, 172); g.fillStyle = ink; if (t.length === 1) { g.font = '900 178px Arial,sans-serif'; g.fillText(t, x + 128, y + 104); return; }
     const words = t.split(' '), lines = words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words, S = lines.length > 1 ? 66 : 74; g.font = `900 ${S}px "Arial Narrow",Arial,sans-serif`; lines.forEach((l, k) => g.fillText(l, x + 128, y + 98 + (k - (lines.length - 1) / 2) * 74, 220)); });
-  const map = texture(c), p = [], a = [], k = [], ix = []; spots.forEach(([x, y, z, t], n) => { const i = R() < 0.62 ? pick([0, 1, 4, 5, 8, 9, 12, 13]) : pick([2, 3, 6, 7, 10, 11, 14, 15]), num = say === SAY && i % 4 < 2 ? (i % 4 ? 6 : 4) : 0, b = p.length / 3, ph = R() * 6.28, calm = R(); for (const v of [0, 1]) for (const u of [0, 1]) { p.push(x, y, z); a.push(u - 0.5, v - 0.5, t, ph); k.push((i % 4 + 0.01 + u * 0.98) / 4, 1 - (Math.floor(i / 4) + 0.99 - v * 0.98) / 4, num, calm); } ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); });
+  const map = spent(texture(c)), p = [], a = [], k = [], ix = []; spots.forEach(([x, y, z, t], n) => { const i = R() < 0.62 ? pick([0, 1, 4, 5, 8, 9, 12, 13]) : pick([2, 3, 6, 7, 10, 11, 14, 15]), num = say === SAY && i % 4 < 2 ? (i % 4 ? 6 : 4) : 0, b = p.length / 3, ph = R() * 6.28, calm = R(); for (const v of [0, 1]) for (const u of [0, 1]) { p.push(x, y, z); a.push(u - 0.5, v - 0.5, t, ph); k.push((i % 4 + 0.01 + u * 0.98) / 4, 1 - (Math.floor(i / 4) + 0.99 - v * 0.98) / 4, num, calm); } ix.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); });
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('card', new THREE.Float32BufferAttribute(a, 4)); q.setAttribute('kind', new THREE.Float32BufferAttribute(k, 4)); q.setIndex(ix);
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: time, uE: excite, uCall: call, map: { value: map }, light: { value: 1 } },
     vertexShader: `attribute vec4 card;attribute vec4 kind;uniform float uT,uE,uCall;varying vec2 v;varying float sh;void main(){v=kind.xy;float e=smoothstep(kind.w*.5+.02,kind.w*.5+.14,uE),up=kind.z>.5?(abs(uCall-kind.z)<.5?e:0.):max(e,step(.62,fract(uT*(.013+.02*kind.w)+card.w)));

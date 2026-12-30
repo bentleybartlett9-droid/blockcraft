@@ -1,6 +1,8 @@
 // Everything the two country ovals are made of: painted surfaces, bush trees, sunlight with real shadows, and the parts to build with.
 // In a building's own space x is to the right as you look at it from the middle, y is up and z is towards you.
 import * as THREE from 'three';
+import { spent } from '../sports/guard.js';
+import { pictures } from './baked.js';
 export const RAD = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const R = Math.random, canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -41,12 +43,12 @@ const LAYERS = Object.keys(PAINT);
 // name: [picture, metres across, metres up, shine]
 const MAT = { paint: ['paint', 4, 4, 0.03], enamel: ['paint', 6, 6, 0.5], iron: ['iron', 2.4, 5, 0.12], brick: ['brick', 1.92, 2.06, 0], stone: ['stone', 4.8, 4.8, 0], concrete: ['concrete', 8, 8.4, 0], boards: ['boards', 3, 1.6, 0], gravel: ['gravel', 3, 3, 0], rocky: ['rocky', 6, 6, 0], rubble: ['rubble', 3, 3, 0], render: ['render', 5, 5, 0], waste: ['waste', 46, 34, 0], glass: ['paint', 4, 4, 1], steel: ['paint', 3, 3, 0.25], chrome: ['paint', 3, 3, 0.8] };
 let detail = null, paints = null, done = 0;
-function paintLayer() { const i = done++, q = paints ??= { data: new Uint8Array(S * S * 4 * LAYERS.length), g: canvas(S, S).getContext('2d', { willReadFrequently: true }) }; q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.globalAlpha = 1; PAINT[LAYERS[i]](q.g); q.data.set(q.g.getImageData(0, 0, S, S).data, i * S * S * 4); }
+function paintLayer() { const i = done++, q = paints ??= { data: new Uint8Array(S * S * 4 * LAYERS.length), g: canvas(S, S).getContext('2d', { willReadFrequently: true }) }; q.g.setTransform(1, 0, 0, 1, 0, 0); q.g.globalAlpha = 1; PAINT[LAYERS[i]](q.g); if (globalThis.shedBake) { const c = globalThis.shedOut ??= canvas(S, S * LAYERS.length); c.getContext('2d').drawImage(q.g.canvas, 0, i * S); if (done === LAYERS.length) globalThis.shedBake('outback', c); } q.data.set(q.g.getImageData(0, 0, S, S).data, i * S * S * 4); }
 // One picture at a time while the game loads, so that Orroroo and Broken Hill open sooner.
-export async function warmSurfaces() { while (!detail && done < LAYERS.length) { paintLayer(); await new Promise(r => setTimeout(r, 0)); } if (!detail) surfaces(); }
+export async function warmSurfaces(send) { if (!detail && !done) { const art = await pictures('outback'); if (art.outback && !detail && !done) { const n = LAYERS.length, c = canvas(S, S * n), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(art.outback, 0, 0); art.outback.close(); const data = new Uint8Array(S * S * 4 * n); for (let i = 0; i < n; i++) { data.set(g.getImageData(0, i * S, S, S).data, i * S * S * 4); if (i % 3 === 2) await new Promise(r => setTimeout(r, 0)); } c.width = c.height = 0; if (!done && !detail) { paints = { data }; done = n; } } } while (!detail && done < LAYERS.length) { paintLayer(); await new Promise(r => setTimeout(r, 0)); } if (!detail) send?.(surfaces()); }
 function surfaces() {
   if (detail) return detail; while (done < LAYERS.length) paintLayer(); const data = paints.data; paints = null;
-  detail = new THREE.DataArrayTexture(data, S, S, LAYERS.length); Object.assign(detail, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return detail;
+  detail = new THREE.DataArrayTexture(data, S, S, LAYERS.length); Object.assign(detail, { format: THREE.RGBAFormat, type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, anisotropy: 8, needsUpdate: true }); return spent(detail);
 }
 
 // ---------- the bush ----------
@@ -147,8 +149,8 @@ export function kit({ row, group, keep, renderer, sun, time, base = null }) {
       const deep = new THREE.Scene(), top = new THREE.Scene(), add = (sc, g, m) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; sc.add(o); return m; }, used = [
         add(deep, gB, bake('varying vec2 u;void main(){u=vec2(0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', plain)), add(deep, gL, bake('varying vec2 u;void main(){u=vec2(0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position-vec3(0.,.12,0.),1.);}', plain)), add(deep, gC, bake('varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', cutout, leafy)),
         add(top, gB, bake(lay.replace('UV', 'vec2(0.)'), plain, down)), add(top, gC, bake(lay.replace('UV', 'uv'), cutout, { ...down, ...leafy }))];
-      const xr = renderer.xr.enabled, tone = renderer.toneMapping, old = new THREE.Color(), alpha = renderer.getClearAlpha(); renderer.getClearColor(old); renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0xffffff, 1);
-      for (const [sc, target] of [[deep, rt], [top, flat]]) { renderer.setRenderTarget(target); renderer.clear(); renderer.render(sc, cam); } renderer.setRenderTarget(null); renderer.setClearColor(old, alpha); renderer.xr.enabled = xr; renderer.toneMapping = tone; used.forEach(m => m.dispose());
+      const was = renderer.getRenderTarget(), xr = renderer.xr.enabled, tone = renderer.toneMapping, old = new THREE.Color(), alpha = renderer.getClearAlpha(); renderer.getClearColor(old); renderer.xr.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.setClearColor(0xffffff, 1);
+      for (const [sc, target] of [[deep, rt], [top, flat]]) { renderer.setRenderTarget(target); renderer.clear(); renderer.render(sc, cam); } renderer.setRenderTarget(was); renderer.setClearColor(old, alpha); renderer.xr.enabled = xr; renderer.toneMapping = tone; used.forEach(m => m.dispose());
       const sM = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse), U = { det: { value: surfaces() }, sm: { value: dt }, sM: { value: sM }, sun: { value: SUN }, eye0: { value: new THREE.Vector3() }, uSun: { value: 1 }, uDay: { value: 1 }, dull: { value: 1 } };
       const solid = keep(new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: U, vertexShader: 'attribute vec3 tint;attribute vec4 skin;attribute float rise;varying vec3 vP,vN,vC;varying vec4 vK;varying float vH;uniform vec3 eye0;void main(){vP=(modelMatrix*vec4(position,1.)).xyz-eye0;vN=mat3(modelMatrix)*normal;vC=tint;vK=skin;vH=rise;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader: `precision highp sampler2DArray;precision highp sampler2DShadow;uniform sampler2DArray det;uniform sampler2DShadow sm;uniform mat4 sM;varying vec3 vP,vN,vC;varying vec4 vK;varying float vH;${LIT}
