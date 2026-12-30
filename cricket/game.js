@@ -30,6 +30,7 @@ import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { guard, warmUp, prime } from '../sports/guard.js';
 import { soon } from '../sports/soon.js';
+import { askVR, granted, greet } from '../sports/trip.js';
 import { buildBagTime } from './bagtime.js';
 import { STORE, mainMenu, leaving, waitSign, cameIn } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
@@ -1697,7 +1698,7 @@ async function setupVR() {
   if (sd.hello()) $('msg').textContent = `${sd.hello()} Press play to carry on.`; $('vr').disabled = !ok; $('vr').hidden = !ok; $('pc').hidden = onHeadset; $('start').classList.toggle('headset', onHeadset);
 }
 setupVR(); navigator.xr?.addEventListener?.('devicechange', setupVR);
-navigator.xr?.addEventListener?.('sessiongranted', async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
+granted(async () => { await setupVR(); $('vr').click(); }); // came here from the bowling without taking the headset off
 // Who is playing: tap your own name, or add one. Everybody has their own save, and typing a new name never writes over somebody else's.
 let adding = false, picked = cameIn(); /* you said who you are at the main menu */ const nameless = () => users().length === 1 && (!S.name || adding === 'first');
 function whoShows() {
@@ -1713,8 +1714,8 @@ $('start').onclick = async e => {
   if (!vrReady) await setupVR(); if (!vrReady) return;
   starting = true; startAudio();
   try {
-    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
-    renderer.xr.setFramebufferScaleFactor(care.sharp(1.1)); await renderer.xr.setSession(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
+    const s = await askVR({ requiredFeatures: ['local-floor'] });
+    renderer.xr.setFramebufferScaleFactor(care.sharp(1.1)); await renderer.xr.setSession(s); greet(s); renderer.xr.setFoveation(0.6); pace = { n: 0, t: 0, slow: 0, step: 0 };
     $('start').hidden = true; $('help').hidden = true; settleIn = 12; keepSafe(); if (adding === true) addNamed(); adding = false; page = sd.here ? 'showdown' : users().length > 1 && !picked ? 'users' : 'play'; picked = false; toMenu(); batFresh = false;
     let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button

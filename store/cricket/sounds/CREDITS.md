@@ -1,6 +1,6 @@
 # Sound credits
 
-The full shots off the bat are from a real match: Nambour v Landsborough, 2021-22 Sunshine Coast Cricket Association Division 7 Round 15, filmed by PattmanSport, https://commons.wikimedia.org/wiki/File:Nambour_v_Landsborough_%E2%80%93_2021-22_Sunshine_Coast_Cricket_Association_Division_7_Round_15.webm, Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Changed for this game with tools/batsound.py: eight shots cut out, birds and wind taken down, brightened, and a close recording of a ball on a willow bat (GH0STY_XD, below) put quietly under each. PattmanSport and the clubs have nothing to do with this game.
+The full shots off the bat are from a real match: Nambour v Landsborough, 2021-22 Sunshine Coast Cricket Association Division 7 Round 15, filmed by PattmanSport, https://commons.wikimedia.org/wiki/File:Nambour_v_Landsborough_%E2%80%93_2021-22_Sunshine_Coast_Cricket_Association_Division_7_Round_15.webm, Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/. Changed for this game with tools/batsound.py: six shots cut out, birds and wind taken down, brightened, and a close recording of a ball on a willow bat (GH0STY_XD, below) put quietly under each. PattmanSport and the clubs have nothing to do with this game.
 
 Everything else, unless it says otherwise, is from freesound.org and Creative Commons 0 (public domain). The real cricket recordings are cut with tools/sounds.py. The whistles have been filtered out of cheer, claps, crowd and ooh.
 

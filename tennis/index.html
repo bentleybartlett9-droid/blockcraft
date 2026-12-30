@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* When you come from another sport in VR, the headset says "carry on" once, as soon as this page opens. Say yes at once: the game is still loading. See sports/trip.js */(()=>{const X=navigator.xr;X?.addEventListener?.('sessiongranted',()=>{const g=window.vrGiven=X.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});g.then(s=>s.addEventListener('end',()=>{if(window.vrGiven===g)window.vrGiven=null}),e=>{window.vrGiven=null;window.vrNo=String(e?.message||e)});window.vrAsked=1;dispatchEvent(new Event('vrgiven'))})})()</script>
+<script async src="../sports/door.js"></script>
 <script>/* Every visit starts at the main menu: that is where you say who you are and go into VR. Only a page of ours lets you past, once. */(()=>{let ok=true;try{ok=sessionStorage.shed==='1';sessionStorage.removeItem('shed')}catch{}window.cameIn=ok;if(!ok&&!/[?&](local|stay)\b/.test(location.search)&&location.hash!=='#showdown')location.replace('../hub/'+location.search)})()</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tennis</title>
@@ -28,6 +30,7 @@
 <link rel="modulepreload" href="../sports/showdown.js">
 <link rel="modulepreload" href="../sports/steady.js">
 <link rel="modulepreload" href="../sports/soon.js">
+<link rel="modulepreload" href="../sports/trip.js">
 <link rel="modulepreload" href="../sports/guard.js">
 <link rel="modulepreload" href="../sports/edition.js">
 <link rel="modulepreload" href="../cricket/audio.js">
