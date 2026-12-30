@@ -24,7 +24,7 @@ import { steady } from '../sports/steady.js';
 import { guard } from '../sports/guard.js';
 import { online } from '../sports/online.js';
 import { Tape, reel, lookAt } from './online.js';
-import { STORE, mainMenu } from '../sports/edition.js';
+import { STORE, mainMenu, leaving, waitSign } from '../sports/edition.js';
 import { locks } from '../sports/unlocks.js';
 import { newCareer, fixture, table, result as careerOver } from '../sports/career.js';
 import { CAREER, FRAMES, LEN, metGoal } from './career.js';
@@ -120,7 +120,7 @@ onHeads(() => { if (menuOpen()) drawMenu(); });
 const mates = {}, SPOTS = [[-1.0, 3.0], [-0.55, 3.9], [-1.25, 4.0]];
 function mateUp() { if (!people || !G) return; for (const k in mates) mates[k].show(false); if ((inXR() || G.net) && G.who.filter(p => !p.bot).length < 2) return; /* that would be you, standing in your own way */ G.who.filter((p, i) => !p.bot && i !== G.i && p.u !== undefined).slice(0, 3).forEach(async (p, i) => { const l = lookOf(p.u), tag = JSON.stringify(l) + nameOf(p); let b = mates[p.u]; if (b?.tag !== tag) { b?.drop(); delete mates[p.u]; const g = G; try { await need(l.who); } catch { return; } if (g !== G || !people[l.who]) return; b = mates[p.u] = new Bowler(scene, people, l.who, bowlKit(l), nameOf(p)); b.tag = tag; } b.x = SPOTS[i][0]; b.z = SPOTS[i][1]; b.face = b.turn = Math.PI - 0.25; b.show(true); }); }
 function drawMenu() { fig.glass.visible = false;
-  const g = pageC.getContext('2d'); buttons = []; g.clearRect(0, 0, MW, MH); backing(g, MW, MH, C.orange); g.textBaseline = 'middle';
+  const g = pageC.getContext('2d'); buttons = []; if (leaving()) { g.clearRect(0, 0, MW, MH); waitSign(g, MW, MH, 'Main menu', FACE, C.orange); pageT.needsUpdate = true; return; } g.clearRect(0, 0, MW, MH); backing(g, MW, MH, C.orange); g.textBaseline = 'middle';
   const text = (s, x, y, size = 40, color = '#b6bfd0', align = 'left', weight = 600, w = MW - 100) => { g.textAlign = align; g.font = `${weight} ${size}px ${FACE}`; g.fillStyle = color; g.fillText(s, x, y, w); };
   const button = (label, x, y, w, h, fn, o = {}) => { const i = buttons.push({ label, x, y, w, h, fn }) - 1, hot = i === hover; const ink = shape(g, x, y, w, h, { on: o.on, main: o.main, red: /quit|leave|finish|save and go|back to the show/i.test(label) && o.color, fill: o.color, hot, accent: C.orange, ink: '#fff' }); text(label, o.sub ? x + 30 : x + w / 2, y + h / 2 - (o.sub ? 20 : 0) + 2, o.size || 44, ink, o.sub ? 'left' : 'center', 800, w - 36); if (o.sub) text(o.sub, x + 30, y + h / 2 + 30, 32, o.on ? '#4a5263' : o.main ? '#ffe6dc' : '#b6bfd0', 'left', 600, w - 50); };
   const title = s => { text(s, 60, 92, 74, '#f5f7fb', 'left', 800, MW - 120); }, to = p => () => { page = p; hover = -1; };

@@ -6,7 +6,7 @@ import { hero, loadWith, kitOf, hatOf, myLook, head, nameIt, onHeads } from '../
 import { Squad } from '../cricket/players.js';
 import { Hitter } from '../tennis/foe.js';
 import { sfx } from '../cricket/audio.js';
-import { STORE, VERSION, pass, cameIn } from '../sports/edition.js';
+import { STORE, VERSION, pass, waitSign, cameIn } from '../sports/edition.js';
 import { lastCrash } from '../sports/guard.js';
 import { AWARDS, NAMES, progress } from '../sports/awards.js';
 import { cup } from '../sports/pop.js';
@@ -22,7 +22,7 @@ const { S, scene, camera, rig } = K; window.__hub = K; const R = { x0: -4.3, x1:
 const shed = room('shed', R); scene.add(shed); const l = shed.userData.light; scene.add(new THREE.HemisphereLight(l.tint, l.ground, l.hemi)); const sun = new THREE.DirectionalLight(l.tint, l.sun); sun.position.set(...l.from); scene.add(sun); K.renderer.shadowMap.enabled = false;
 
 // ---------- the cards ----------
-const cards = [], fit = (g, s, w, px, f, k = 700) => { do g.font = `${k} ${px}px ${f}`; while (g.measureText(s).width > w && (px -= 2) > 12); };
+const cards = K.cards = [], fit = (g, s, w, px, f, k = 700) => { do g.font = `${k} ${px}px ${f}`; while (g.measureText(s).width > w && (px -= 2) > 12); };
 const glowT = tex(256, 256, (g, W) => { const m = 44; for (let i = m; i > 0; i--) { g.fillStyle = `rgba(255,255,255,${0.05 * (1 - i / m)})`; g.beginPath(); g.roundRect(m - (m - i) - 0 + (m - m), i, W - 2 * i, W - 2 * i, 40); g.fill(); } });
 // paint(g, W, H, hot). at: how far round to the side, and how high. Every card faces you.
 function card(id, w, h, turn, y, r, tint, paint, act) {
@@ -32,7 +32,7 @@ function card(id, w, h, turn, y, r, tint, paint, act) {
   face.userData.card = c; cards.push(c); c.draw(); return c;
 }
 const pics = {}, dark = (g, W, H, a = '#232c3b', b = '#141a25') => { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H); };
-let going = null; const off = (k, n) => { if (going) return; K.save(); going = n; for (const c of cards) c.draw(); sfx.cheer?.(0.3, 1); setTimeout(() => { pass(); location.href = `../${k}/`; }, 120); };
+const tintOf = k => LIST.find(l => l[0] === k)?.[3]; let going = null; const off = (k, n) => { if (going) return; K.save(); going = n; for (const c of cards) c.G.visible = false; K.panel.visible = false; card('wait', 1.5, 0.84, 0, 1.6, 2.2, '#ffc93c', (g, W, H) => { const p = pics[k]; if (p?.complete && p.naturalWidth) { const s = Math.max(W / p.naturalWidth, H / p.naturalHeight); g.drawImage(p, (W - p.naturalWidth * s) / 2, (H - p.naturalHeight * s) / 2, p.naturalWidth * s, p.naturalHeight * s); } waitSign(g, W, H, n, FONT, tintOf(k), 0.68); }, () => {}); sfx.cheer?.(0.3, 1); setTimeout(() => { pass(); location.href = `../${k}/`; }, 120); };
 LIST.forEach(([k, name, what, tint], i) => {
   const c = card(k, 0.9, 0.66, i < 4 ? (i - 1.5) * 21.6 : (i - 5) * 21.6, i < 4 ? 1.98 : 1.26, 2.5, tint, (g, W, H) => { dark(g, W, H); const p = pics[k]; if (p?.complete && p.naturalWidth) { const s = Math.max(W / p.naturalWidth, H / p.naturalHeight); g.drawImage(p, (W - p.naturalWidth * s) / 2, (H - p.naturalHeight * s) / 2 - H * 0.03, p.naturalWidth * s, p.naturalHeight * s); }
     const q = g.createLinearGradient(0, H * 0.42, 0, H); q.addColorStop(0, 'rgba(12,16,24,0)'); q.addColorStop(0.55, 'rgba(12,16,24,.82)'); q.addColorStop(1, 'rgba(12,16,24,.97)'); g.fillStyle = q; g.fillRect(0, H * 0.42, W, H); g.fillStyle = tint; g.beginPath(); g.roundRect(40, H - 174, 64, 10, 5); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff'; fit(g, name, W - 80, 88, FAT, 900); g.fillText(name, 38, H - 108); g.fillStyle = '#b6bfd0'; const s = going === name ? 'Here we go' : what; fit(g, s, W - 80, 34, FONT, 600); g.fillText(s, 40, H - 42); }, () => off(k, name));

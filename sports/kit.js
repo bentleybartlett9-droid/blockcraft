@@ -11,7 +11,7 @@ import * as Users from '../cricket/saves.js';
 import { showdown } from './showdown.js';
 import { steady } from './steady.js';
 import { guard, warmUp } from './guard.js';
-import { STORE, mainMenu } from './edition.js';
+import { STORE, mainMenu, waitSign } from './edition.js';
 import { startAudio, sfx } from '../cricket/audio.js';
 
 export const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw?.(c.getContext('2d'), w, h); return c; };
@@ -116,7 +116,7 @@ button,#sport a{font:700 20px Figtree,system-ui;border:0;border-radius:16px;curs
   K.pages.keys = ui => { ui.title('Type a name'); ui.g.fillStyle = '#fff'; ui.g.beginPath(); ui.g.roundRect(44, 130, MW - 88, 110, 16); ui.g.fill(); ui.text(typed || 'Name', 74, 188, 60, typed ? L.dark : '#8a94a5', 1200, 800); 'QWERTYUIOPASDFGHJKLZXCVBNM'.split('').forEach((k, i) => { const r = i < 10 ? 0 : i < 19 ? 1 : 2, q = i - [0, 10, 19][r]; ui.btn(k, 44 + r * 66 + q * 136, 276 + r * 126, 124, 112, () => { if (typed.length < 16) typed += !typed || typed.endsWith(' ') ? k : k.toLowerCase(); }, { size: 46 }); }); ui.btn('Delete', 44, 664, 440, 100, () => { typed = typed.slice(0, -1); }); ui.btn('Space', 498, 664, 440, 100, () => { if (typed && typed.length < 16) typed += ' '; }); K.back(ui, 'who'); ui.btn('Save player', 358, 812, MW - 402, 92, () => { if (typed.trim()) { nameIt(typed); typed = ''; K.go('home'); } }, { main: true }); };
   const sd = K.sd = showdown({ sport: o.sport, me: () => me().name, swap: id => K.swap(id), save: () => K.save(), play: (lv, seed) => fire('showdown', lv, seed), hand: h => { const k = o.side || 'hand'; if (h) { S[k] = h; K.save(); fire('user'); } return S[k]; }, draw: () => { if (open()) draw(); }, open: () => K.open('showdown'), home: () => K.go('home') });
   K.pages.showdown = ui => sd.draw({ W: MW, H: MH, g: ui.g, title: ui.title, btn: ui.btn, text: (s, x, y, size, c, al, w, wt) => ui.text(s, x, y, size, c, w, wt, al) });
-  K.pages.sports = () => { K.save(); mainMenu(); };
+  K.pages.sports = ui => { K.save(); waitSign(ui.g, MW, MH, 'Main menu', FONT, K.look?.main); mainMenu(); };
   // Three walls of dark for a moment, so a jump to another place does not lurch.
   const lid = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 8), new THREE.MeshBasicMaterial({ color: 0, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false })); lid.renderOrder = 99; lid.visible = false; camera.add(lid); K.blink = 0; K.lid = dt => { K.blink = Math.max(0, K.blink - dt * 5); lid.visible = K.blink > 0 && xr(); lid.material.opacity = Math.min(1, K.blink * 1.4); };
   return K;
@@ -127,4 +127,14 @@ export async function gloveHand(color = 0xffffff, curl = 1) {
   for (const f of [...F, 'thumb']) { const k = f === 'thumb' ? ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'] : ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'].map(e => `${f}-finger-${e}`); for (let i = 1; i < k.length; i++) J[k[i - 1]].attach(J[k[i]]); } s.updateMatrixWorld(true);
   for (const f of F) { bend(f + '-finger-phalanx-proximal', 1.15 * curl); bend(f + '-finger-phalanx-intermediate', 1.25 * curl); bend(f + '-finger-phalanx-distal', 0.7 * curl); } bend('thumb-metacarpal', 0.5 * curl); bend('thumb-phalanx-distal', 0.55 * curl);
   const g = skin.geometry.clone(), p = g.attributes.position, v = new THREE.Vector3(); skin.skeleton.update(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); skin.applyBoneTransform(i, v); v.applyMatrix4(skin.matrixWorld); p.setXYZ(i, v.x, v.y, v.z); } for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+}
+// A hand that can change its grip. poses: [{ joint: [axis, angle], ... }]; the first is how it rests, and mesh.morphTargetInfluences[i] brings in the (i + 1)th.
+// Joints turn about axes of the open hand: palm towards -x, fingers along -y, thumb side -z. mesh.userData.at(i, joint): where a joint is in pose i.
+export async function posedHand(color, poses) {
+  const { scene: s } = await new GLTFLoader().loadAsync(new URL('../cricket/models/hand.glb', import.meta.url).href), J = {}; let skin; s.traverse(n => { if (n.isBone) J[n.name] = n; if (n.isSkinnedMesh) skin = n; }); s.updateMatrixWorld(true);
+  const chain = { thumb: ['metacarpal', 'phalanx-proximal', 'phalanx-distal', 'tip'], ...Object.fromEntries(['index', 'middle', 'ring', 'pinky'].map(f => [f + '-finger', ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip']])) }; for (const f in chain) chain[f].forEach((e, i, l) => { if (i) J[`${f}-${l[i - 1]}`].attach(J[`${f}-${e}`]); }); s.updateMatrixWorld(true);
+  const rest = Object.fromEntries(Object.entries(J).map(([n, b]) => [n, b.quaternion.clone()])), base = skin.geometry, spots = [], v = new THREE.Vector3();
+  const bake = pose => { for (const n in rest) J[n].quaternion.copy(rest[n]); s.updateMatrixWorld(true); for (const [n, turns] of Object.entries(pose)) for (const [axis, a] of turns) { const b = J[n], q = b.getWorldQuaternion(new THREE.Quaternion()), w = b.parent.getWorldQuaternion(new THREE.Quaternion()); q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis).normalize(), a)); b.quaternion.copy(w.invert().multiply(q)); s.updateMatrixWorld(true); }
+    skin.skeleton.update(); const g = base.clone(), p = g.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); skin.applyBoneTransform(i, v); v.applyMatrix4(skin.matrixWorld); p.setXYZ(i, v.x, v.y, v.z); } for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); g.computeVertexNormals(); spots.push(Object.fromEntries(Object.entries(J).map(([n, b]) => [n, b.getWorldPosition(new THREE.Vector3())]))); return g; };
+  const [g, ...more] = poses.map(bake); g.morphAttributes.position = more.map(m => m.attributes.position); g.morphAttributes.normal = more.map(m => m.attributes.normal); g.morphTargetsRelative = false; const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); mesh.userData.at = (i, n) => spots[i][n]; mesh.frustumCulled = false; return mesh;
 }

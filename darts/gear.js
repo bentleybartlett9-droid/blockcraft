@@ -1,7 +1,7 @@
 // What you can see on the wall and in your hand: the board, its light, and the darts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { tex, FAT } from '../sports/kit.js';
+import { tex, FAT, posedHand } from '../sports/kit.js';
 import { ORDER, RAD, SLICE } from './board.js';
 const C = new THREE.Color(), PX = 1024 / RAD.edge; // canvas dots to a metre
 const paint = (g, c, tip = false) => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); C.set(c); const n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = tip ? 0.8 : 1; a[i * 3] = C.r * k; a[i * 3 + 1] = C.g * k; a[i * 3 + 2] = C.b * k; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); return q; };
@@ -62,3 +62,11 @@ export function dart(id = 'classic') {
 const V = (r, u, f) => new THREE.Vector3(-r, u, f), IDLE = { h: V(0.16, 1.18, 0.34), d: V(0, 0.25, 1), s: 0.45, o: V(-0.2, 0.95, 0.12), n: V(-1, 0, 0) };
 const O_ = V(-0.2, 0.96, 0.12), N_ = V(-1, 0, 0); export const STROKES = { throw: [{ t: -1.1, ...IDLE }, { t: -0.6, h: V(0.2, 1.5, 0.5), d: V(-0.05, 0.08, 1), s: 0.4, o: O_, n: N_ }, { t: -0.24, h: V(0.24, 1.52, 0.3), d: V(-0.05, 0.3, 1), s: 0.4, o: O_, n: N_ }, { t: 0, h: V(0.17, 1.58, 0.6), d: V(-0.05, 0.02, 1), s: 0.32, o: O_, n: N_ }, { t: 0.14, h: V(0.13, 1.36, 0.68), d: V(-0.05, -0.6, 0.8), s: 0.28, o: O_, n: N_ }, { t: 0.5, h: V(0.14, 1.34, 0.62), d: V(-0.05, -0.4, 0.9), s: 0.3, o: O_, n: N_ }, { t: 1, ...IDLE }] };
 STROKES.idle = [{ t: -1, ...IDLE }, { t: 0, ...IDLE }, { t: 1, ...IDLE }];
+// The hand that throws. Pose 0 pinches the dart between the thumb and two fingers; pose 1 has just let go of it. The group sits on the thickest bit of the dart, which points along -z.
+const F = [0, 0, -1], T_ = [0.9, -0.5, 0], finger = (f, a, b, c) => ({ [f + '-finger-phalanx-proximal']: [[F, a]], [f + '-finger-phalanx-intermediate']: [[F, b]], [f + '-finger-phalanx-distal']: [[F, c]] }), thumb = (a, b, c, d, e) => ({ 'thumb-metacarpal': [[[1, 0, 0], a], [[0, 1, 0], b], [[0, 0, 1], c]], 'thumb-phalanx-proximal': [[T_, d]], 'thumb-phalanx-distal': [[T_, e]] });
+const PINCH = { ...finger('index', 0.805, 0.755, 0.302), ...finger('middle', 0.864, 0.687, 0.487), ...finger('ring', 0.98, 0.95, 0.5), ...finger('pinky', 1.05, 0.95, 0.5), ...thumb(0.015, 0.932, 0.085, -0.69, 0.189) }, OPEN = { ...finger('index', 0.12, 0.2, 0.1), ...finger('middle', 0.16, 0.22, 0.1), ...finger('ring', 0.3, 0.35, 0.2), ...finger('pinky', 0.36, 0.4, 0.2), ...thumb(-0.1, 0.45, -0.02, 0, 0) };
+export async function dartHand(side, color) {
+  const m = await posedHand(color, [PINCH, OPEN]), G = new THREE.Group(), turn = new THREE.Group(); m.position.set(0.032, 0.0455, -0.0027); // where the dart is in that hand
+  turn.add(m); turn.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1))).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.35)).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3)); G.add(turn); if (side === 'left') G.scale.x = -1;
+  let open = 0; G.userData.tick = (dt, holding) => { open += ((holding ? 0 : 1) - open) * (1 - Math.exp(-dt * (holding ? 12 : 40))); m.morphTargetInfluences[0] = open; }; return G; // it opens in a flash, and closes gently round the next one
+}

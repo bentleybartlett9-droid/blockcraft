@@ -30,7 +30,7 @@ import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { guard, warmUp } from '../sports/guard.js';
 import { buildBagTime } from './bagtime.js';
-import { STORE, mainMenu, cameIn } from '../sports/edition.js';
+import { STORE, mainMenu, leaving, waitSign, cameIn } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
 import { growTrees } from './scenery.js';
 import { TRICKS, WRIST, trickOf, trickAfter, TASTES, tasteOf, suits, landed as howClose } from './bowling.js';
@@ -309,6 +309,7 @@ function drawMenu() {
 }
 function paintMenu() {
   const { g } = menuTex.userData; buttons = []; youUp.hide();
+  if (leaving()) { g.clearRect(0, 0, MW, MH); waitSign(g, MW, MH, 'Main menu', FONT); menuTex.needsUpdate = true; return; }
   g.clearRect(0, 0, MW, MH); sheet(g, MW, MH, '#ffc93c'); g.textBaseline = 'middle';
   const text = (t, x, y, size, col = '#b6bfd0', w = MW - 80, weight = 500, align = 'left') => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(t, x, y, w); };
   const plate = (x, y, w, h, a, b, rad = Math.min(24, h * 0.36)) => { if (a === b) { shape(g, x, y, w, h, { fill: a, rad }); return; } const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.roundRect(x, y, w, h, rad); g.fill(); };
