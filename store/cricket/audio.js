@@ -76,9 +76,9 @@ export const sfx = {
     if (real && crack === 'bat') { // a real bat: only the recording, with nothing put on top
       const s = clamp01((speed - 3) / 25), hard = 0.2 + 0.8 * Math.pow(s, 1.2), h = kind.hush || (kind.silly ? 0.62 : 1), r = 1 / Math.sqrt(w); bus = clean;
       if (edge) play('knock', h * (0.34 + 0.2 * s), 1.6 * r, 0.03); // a nick: a small, high tick
-      else if (sweet && speed > 10) play('bat', h * hard * (0.82 + 0.18 * clamp01((q - 0.55) / 0.4)), r, 0.05 + 0.12 * s * s);
+      else if (sweet && speed > 10) play('bat', 1.25 * h * hard * (0.82 + 0.18 * clamp01((q - 0.55) / 0.4)), r, 0.05 + 0.12 * s * s);
       else if (sweet) play('knock', h * (0.4 + 0.5 * clamp01(speed / 10)), r, 0.03); // a block or a push
-      else { const c = clamp01(q / 0.55); play('bat', h * (0.3 + 0.45 * s), (0.8 + 0.1 * c) * r, 0.04, 1500 + 1500 * c); } // off the toe or up high: a dull thud
+      else { const c = clamp01(q / 0.55); play('bat', h * (0.4 + 0.5 * s), (0.88 + 0.1 * c) * r, 0.04, 2600 + 4400 * c); } // off the toe or up high: lower and duller, but still wood
       bus = middle;
     } else if (edge) { if (real) play('tap', v * 1.1, 1.65, 0.25); burst(5600, 1.4, 0.016, v * 0.9); wood(1350 / Math.sqrt(w), 0.04, v * 0.4, 0.25); if (!real) burst(2600, 1, 0.02, v * 0.5); }
     else if (sweet) {
