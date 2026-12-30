@@ -5,7 +5,7 @@
 // 4. If the headset cannot keep up, the sharpness goes first at the edges, and then the shadows get simpler.
 import { WebGLRenderTarget, SRGBColorSpace } from 'three';
 import { flow } from './soon.js';
-import { arrived, lost, reached } from './trip.js';
+import { again as restart, arrived, away, lost, reached, shell } from './trip.js';
 const BOX = 'shedBox', LIST = 'shedCrashes', DAY = 864e5, EVERY = 5000;
 const get = (k, no) => { try { return JSON.parse(localStorage.getItem(k)) ?? no; } catch { return no; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
 export const crashes = () => { const l = get(LIST, []); return Array.isArray(l) ? l.filter(c => c && c.sport && c.at) : []; };
@@ -26,8 +26,8 @@ export function guard(renderer, o) {
   renderer.xr.addEventListener('sessionend', () => { globalThis.inVR = false; signOff(); });
   // ---------- the graphics are gone ----------
   renderer.domElement.addEventListener('webglcontextlost', () => { if (ours) return; if (renderer.xr.isPresenting) keep({ ...note(), why: 'graphics' }); signOff(); let again = 0; try { again = +sessionStorage.shedAgain || 0; sessionStorage.shedAgain = Date.now(); } catch { /* private window */ } if (Date.now() - again < 60000) return; /* not round and round */
-    ours = true; const go = () => { try { sessionStorage.shed = '1'; } catch { /* private window */ } location.reload(); }; setTimeout(go, 400); S()?.end?.().catch(() => {}); });
-  addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { if (renderer.xr.isPresenting) return; /* the headset is still showing the last picture, and the browser clears up behind us anyway */ renderer.setAnimationLoop(null); renderer.forceContextLoss(); } catch { /* it was going anyway */ } });
+    ours = true; const go = () => { try { sessionStorage.shed = '1'; } catch { /* private window */ } restart(); }; setTimeout(go, 400); if (!shell()) S()?.end?.().catch(() => {}); });
+  addEventListener('pagehide', () => { signOff(); if (ours) return; ours = true; try { if (renderer.xr.isPresenting && !away()) return; /* the headset is still showing the last picture, and the browser clears up behind us anyway */ renderer.setAnimationLoop(null); renderer.forceContextLoss(); } catch { /* it was going anyway */ } });
   addEventListener('pageshow', e => { if (e.persisted && ours) location.reload(); });
   // ---------- keeping up ----------
   const simple = () => { let s = null; o.scene.traverse(l => { if (l.isLight && l.castShadow) s ??= l.shadow; }); if (!s || s.mapSize.x <= 1024) return; s.mapSize.set(1024, 1024); s.map?.dispose(); s.map = null; };

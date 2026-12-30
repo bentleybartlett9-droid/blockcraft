@@ -30,7 +30,7 @@ import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
 import { guard, warmUp, prime } from '../sports/guard.js';
 import { soon } from '../sports/soon.js';
-import { askVR, granted, greet } from '../sports/trip.js';
+import { askVR, granted, greet, noGo } from '../sports/trip.js';
 import { buildBagTime } from './bagtime.js';
 import { STORE, mainMenu, leaving, waitSign, cameIn } from '../sports/edition.js';
 import { photos } from '../sports/menus.js';
@@ -1720,7 +1720,7 @@ $('start').onclick = async e => {
     let away = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { away = true; net?.voice?.away(true); if (!paused) togglePause(); } else if (away && s.visibilityState === 'visible') { away = false; net?.voice?.away(false); settleIn = 12; if (paused) pausedAway = true; } }); // the headset came off and went back on
     renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settleIn = 4; }); // the headset's own recentre button
     s.addEventListener('end', () => { paused = false; result = null; leaveNet(); closeHub(); toMenu(); state = 'title'; $('start').hidden = false; whoShows(); });
-  } catch (e) { $('msg').textContent = `VR could not start: ${e.message}`; }
+  } catch (e) { if (noGo()) return; $('msg').textContent = `VR could not start: ${e.message}`; }
   starting = false;
 };
 // Used by the automated checks.

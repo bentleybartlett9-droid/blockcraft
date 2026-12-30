@@ -12,7 +12,7 @@ import { showdown } from './showdown.js';
 import { steady } from './steady.js';
 import { guard, warmUp } from './guard.js';
 import { gentle } from './soon.js';
-import { askVR, granted, greet } from './trip.js';
+import { askVR, granted, greet, noGo } from './trip.js';
 import { STORE, mainMenu, waitSign } from './edition.js';
 import { startAudio, sfx } from '../cricket/audio.js';
 
@@ -109,7 +109,7 @@ button,#sport a{font:700 20px Figtree,system-ui;border:0;border-radius:16px;curs
   const enter = () => { startAudio(); Users.keepSafe(); if ($('name')?.value) nameIt($('name').value); adding = false; $('start').hidden = true; }; K.ready = async () => { await warm; ready = true; await look(); };
   const came = () => { fire('enter'); if (sd.here) K.open('showdown'); }; $('pc').onclick = () => { enter(); came(); }; navigator.xr?.addEventListener?.('devicechange', look); granted(async () => { while (!ready) await new Promise(r => setTimeout(r, 100)); await look(); $('start').click(); });
   $('start').onclick = async e => { if (starting || !ready || e.target.closest('nav,#who,#pc,#talk,#copies') || (e.target !== $('vr') && !$('start').classList.contains('headset') && e.isTrusted)) return; if (!await look()) return; starting = true; startAudio();
-    try { const s = await askVR({ requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(care.sharp(1.1)); await renderer.xr.setSession(s); greet(s); renderer.xr.setFoveation(0.6); enter(); settle = 12; let off = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { off = true; if (!K.paused && !K.passing?.()) K.toggle(); } else if (off && s.visibilityState === 'visible') { off = false; settle = 12; } }); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settle = 4; }); s.addEventListener('end', () => { K.paused = false; fire('leave'); K.state = 'title'; K.close(); who(); $('start').hidden = false; }); came(); } catch (err) { $('msg').textContent = `VR could not start: ${err.message}`; } starting = false; };
+    try { const s = await askVR({ requiredFeatures: ['local-floor'] }); renderer.xr.setFramebufferScaleFactor(care.sharp(1.1)); await renderer.xr.setSession(s); greet(s); renderer.xr.setFoveation(0.6); enter(); settle = 12; let off = false; s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden' || STORE && s.visibilityState === 'visible-blurred') { off = true; if (!K.paused && !K.passing?.()) K.toggle(); } else if (off && s.visibilityState === 'visible') { off = false; settle = 12; } }); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { settle = 4; }); s.addEventListener('end', () => { K.paused = false; fire('leave'); K.state = 'title'; K.close(); who(); $('start').hidden = false; }); came(); } catch (err) { if (noGo()) return; $('msg').textContent = `VR could not start: ${err.message}`; } starting = false; };
   // Pages every game has.
   K.back = (ui, to = K.paused ? 'pause' : 'home', x = 44, w = 300) => ui.btn('Back', x, 812, w, 92, () => K.go(to));
   // How loud it is, how you turn and colours are the same in every game, so every settings page has a way to them, up beside the title.
