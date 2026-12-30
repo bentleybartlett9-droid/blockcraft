@@ -1,6 +1,6 @@
 // Which copy this is. The one on the web says false. tools/store.py makes the copy for the headset shop, and turns this on there.
 export const STORE = false;
-export const VERSION = 37; // shown in About, so you can tell an update has gone in. One more each time something is published
+export const VERSION = 38; // shown in About, so you can tell an update has gone in. One more each time something is published
 let off = false; // once is enough: asking twice would start the trip again
 export const pass = () => { try { sessionStorage.shed = '1'; } catch { /* private window: the gate is open anyway */ } }; // the next page knows you came from one of ours, so it does not send you to the main menu or ask who you are
 export const cameIn = () => !!globalThis.cameIn;
@@ -11,8 +11,9 @@ const inVR = () => { try { return globalThis.vrNow?.() || null; } catch { return
 const cover = () => { const d = document.createElement('div'); d.id = 'going'; d.textContent = 'Loading'; d.style.cssText = 'position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#0a0e17;color:#fff;font:800 40px system-ui,sans-serif'; d.onclick = e => e.stopPropagation(); document.body.append(d); }; // nothing here to press any more
 export const travel = (url, ms = 0) => setTimeout(async () => {
   if (globalThis.shedOne) { globalThis.shedOne.go(url || '../hub/'); return; } // the one-page copy never changes page: tools/one/one.js
-  const s = !STORE && inVR();
-  if (s) { cover(); await Promise.race([new Promise(r => { s.addEventListener('end', r); s.end().catch(r); }), nap(4000)]); await nap(500); }
+  const s = !STORE && inVR(), step = globalThis.shedStep; step?.(s ? 'leaving VR' : 'leaving', (url || './').split('/').filter(q => /^\w+$/.test(q)).pop() || 'here');
+  if (s) { cover(); await Promise.race([new Promise(r => { s.addEventListener('end', r); s.end().catch(r); }), nap(4000)]); await nap(500); step?.('out of VR'); }
+  step?.('changing page');
   if (url) location.href = url; else location.reload();
 }, ms);
 // The picture stands still while the next page gets ready, so it has to say so. Drawn over the whole of a menu.

@@ -57,10 +57,10 @@ def voices(tmp):
     json.dump(out, open(at + '.json', 'w'), separators=(',', ':')); open(at + '.bin', 'wb').write(data); return len(new)
 
 START = """// Every page in the shop's copy runs this: keep the game on the headset, and go straight in when it was opened from its own icon.
-const app = 'getDigitalGoodsService' in window || new URLSearchParams(location.search).has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = true; });
+const app = 'getDigitalGoodsService' in window || new URLSearchParams(location.search).has('app'); let granted = false; navigator.xr?.addEventListener?.('sessiongranted', () => { granted = window.shedGranted = true; });
 const sw = navigator.serviceWorker, tell = (done, all) => { window.__kept = { done, all }; dispatchEvent(new Event('kept')); };
 if (sw) { if (sw.controller) tell(1, 1); sw.addEventListener('message', e => { if (e.data?.kept) tell(...e.data.kept); }); sw.register(new URL('../sw.js', import.meta.url)).catch(() => { /* it still plays, with internet */ }); }
-if (app) { const t0 = performance.now(), go = () => { const b = document.getElementById('vr'), s = document.getElementById('start'); if (granted || !s || s.hidden) return granted ? undefined : setTimeout(go, 60); if (!b || b.hidden || b.disabled) { if (performance.now() - t0 < 60000) setTimeout(go, 60); return; } b.click(); }; go(); }
+if (app) { const t0 = performance.now(), go = () => { const b = document.getElementById('vr'), s = document.getElementById('start'); if (granted && s?.hidden) return; if (!s || s.hidden || granted && performance.now() - t0 < 8000) return setTimeout(go, 60); if (!b || b.hidden || b.disabled) { if (performance.now() - t0 < 60000) setTimeout(go, 60); return; } b.click(); }; go(); }
 """
 SW = """// Keeps every file of the game on the headset, so it plays with no internet. Made by tools/store.py.
 // Each file is kept once, under a mark made from what is in it. A new version only fetches the files that changed, and touches nothing else, so it never gets in the way of a game.
@@ -105,8 +105,10 @@ def bundle(tmp):
     at = os.path.join(os.path.expanduser('~'), '.cache', 'shop-esbuild')
     if not os.path.exists(at + '/node_modules/esbuild'): os.makedirs(at, exist_ok=True); subprocess.run(['npm', 'i', '--silent', '--prefix', at, 'esbuild@0.25.0'], check=True, capture_output=True)
     subprocess.run(['node', 'tools/preload.mjs', at + '/node_modules/esbuild/lib/main.js', *GAMES], check=True, capture_output=True) # the browser's copy
-    subprocess.run(['node', 'tools/one.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True, env={**os.environ, 'ONE': os.path.abspath('one')}) # all of them in one page. For now a test on its own link, one/: when it is good enough for the app, take ONE out here and it goes in the shop's copy
+    subprocess.run(['node', 'tools/one.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True, env={**os.environ, 'ONE': os.path.abspath('one')}) # all of them in one page, on a test link with saves of its own
+    subprocess.run(['node', 'tools/one.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True) # and the same in the app
     subprocess.run(['node', 'tools/bundle.mjs', at + '/node_modules/esbuild/lib/main.js', os.path.abspath(tmp), *GAMES], check=True)
+    os.rename(tmp + '/hub/index.html', tmp + '/hub/page.html'); os.rename(tmp + '/one/shell.html', tmp + '/hub/index.html') # the app opens at hub/: that is the one page now. The old menu is what it falls back on
 
 def main():
     tmp = tempfile.mkdtemp(); skip = shutil.ignore_patterns('*.test.mjs', '*.rules.json', 'app.json', 'install.js')

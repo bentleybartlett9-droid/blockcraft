@@ -4,7 +4,7 @@ import * as THREE_ from './three.js';
 const W = window, D = document, TRY = !new URL('.', import.meta.url).pathname.includes('/store/'), HERE = new URL(TRY ? '../store/' : '../', import.meta.url).href, // TRY: the test copy on its own link. It borrows the sounds and pictures of the app and keeps its saves apart from the real ones
   SLOW = 45000; // a sport that has not shown up by now is not coming
 const NAMES = { hub: 'Main menu', cricket: 'Cricket', bowling: 'Bowling', tennis: 'Tennis', baseball: 'Baseball', tabletennis: 'Table tennis', darts: 'Darts', bowls: 'Lawn bowls' };
-let own = null, session = null, busy = false; const note = (...a) => { one.log.push([Math.round(performance.now()), ...a]); if (one.log.length > 60) one.log.shift(); };
+let next = null, failing = false, early = !!W.shedGranted, up = false, own = null, session = null, busy = false; const note = (...a) => { one.log.push([Math.round(performance.now()), ...a]); if (one.log.length > 60) one.log.shift(); };
 const one = W.shedOne = { log: [], go, get session() { return session; }, get sport() { return own?.name; } };
 
 // ---------- everything a sport sets going is written down, so that it can all be stopped ----------
@@ -25,20 +25,23 @@ let boxes = null; const saves = () => boxes ??= TRY ? { localStorage: apart(loca
 // ---------- one renderer for everybody ----------
 const live = new Set(), hear = THREE_.EventDispatcher.prototype.addEventListener; // everything on the graphics chip asks to be told when it is thrown away: that is how we know what there is
 THREE_.EventDispatcher.prototype.addEventListener = function (t, f) { if (t === 'dispose' && !this.isXRRenderTarget) live.add(new WeakRef(this)); return hear.call(this, t, f); };
-let R = null, look = null, base = null, inside = false, first = null, loop = null, turn = null; // loop: what draws. turn: what the sport wants to draw with, once it is its turn
+let R = null, look = null, base = null, inside = false, first = null, loop = null, turn = null, joining = null, beat = 0; // beat: seconds since the last good picture. loop: what draws. turn: what the sport wants to draw with, once it is its turn
 const src = [null, null];
 const keep = ['toneMapping', 'toneMappingExposure', 'outputColorSpace', 'sortObjects', 'autoClear', 'autoClearColor', 'autoClearDepth', 'autoClearStencil', 'localClippingEnabled'], shade = ['enabled', 'type', 'autoUpdate', 'needsUpdate'];
 const pads = () => [0, 1].flatMap(i => [[i, R.xr.getController(i)], [i, R.xr.getControllerGrip(i)], [i, R.xr.getHand(i)]]);
+const box = () => saves().localStorage, TRIP = 'shedTrip', trip = () => { try { return JSON.parse(box().getItem(TRIP)); } catch { return null; } }, step = W.shedStep = (say, to) => { try { const t = to ? { to, at: Date.now(), v: 'one page', s: [] } : trip(); if (!t?.s) return; t.s.push([say, Date.now() - t.at]); box().setItem(TRIP, JSON.stringify(t)); } catch { /* full or private */ } }; // how far a change of sport got: see guard.js
+const cut = () => { const t = trip(); if (t?.s?.length) try { box().setItem('shedTripBad', JSON.stringify(t)); box().removeItem(TRIP); } catch { /* full */ } };
 function engine(o) {
   if (R) { quietly(() => D.body.contains(R.domElement)); return R; }
-  R = quietly(() => new THREE_.WebGLRenderer(o)); const xr = R.xr, set = xr.setSession.bind(xr), size = R.setSize.bind(R), ratio = R.setPixelRatio.bind(R), held = xr.getSession.bind(xr), scale = xr.setFramebufferScaleFactor.bind(xr); loop = R.setAnimationLoop.bind(R);
+  R = quietly(() => new THREE_.WebGLRenderer(o)); const xr = R.xr, set = xr.setSession.bind(xr), size = R.setSize.bind(R), ratio = R.setPixelRatio.bind(R), held = xr.getSession.bind(xr), scale = xr.setFramebufferScaleFactor.bind(xr); const spin = R.setAnimationLoop.bind(R); loop = f => spin(f && ((...a) => { try { f(...a); } catch (e) { if (!f.told) { f.told = true; note('drawing', e?.message); console.error(e); } } })); // one bad picture must not stop all the pictures after it
   look = Object.fromEntries(keep.map(k => [k, R[k]])); look.shade = Object.fromEntries(shade.map(k => [k, R.shadowMap[k]])); look.loud = Object.fromEntries(Object.entries(xr._listeners || {}).map(([k, l]) => [k, [...l]]));
   R.setAnimationLoop = f => { turn = f; if (!session || inside) loop(f); }; xr.setFramebufferScaleFactor = v => { if (!held()) scale(v); };
+  const draw = R.render; R.render = (s, c) => { draw.call(R, s, c); if (xr.enabled && session) beat = 0; }; // only a picture that really was drawn for the headset counts
   R.forceContextLoss = () => {}; R.dispose = () => {};
   R.setSize = (...a) => { if (!session) size(...a); }; R.setPixelRatio = v => { if (!session) ratio(v); };
   xr.getSession = () => inside ? held() : null; // a sport that is still loading is not in VR yet
   xr.setSession = async s => {
-    if (!s) return set(s); if (held() !== s) { await quietly(() => set(s)); base = xr.getReferenceSpace(); inside = true; return; }
+    if (!s) return set(s); if (held() !== s) { joining ??= quietly(() => set(s)).then(() => { base = xr.getReferenceSpace(); inside = true; }).finally(() => { joining = null; }); return joining; }
     inside = true; xr.isPresenting = true; loop(turn); for (const f of (xr._listeners?.sessionstart || []).filter(f => !(look.loud.sessionstart || []).includes(f))) f.call(xr, { type: 'sessionstart', target: xr });
     pads().forEach(([i, g]) => { if (src[i]) g.dispatchEvent({ type: 'connected', data: src[i] }); });
   };
@@ -62,13 +65,17 @@ const drawSign = time => {
 
 // ---------- VR ----------
 const XR = navigator.xr; if (XR) {
-  const ask = XR.requestSession.bind(XR);
-  XR.requestSession = async (mode, o) => { if (session) return session; const s = await ask(mode, o); session = s; listen.call(s, 'end', () => { note('VR ended'); if (session === s) { session = null; inside = false; src[0] = src[1] = null; if (busy) { flat(); loop?.(turn); } } }); note('VR started'); return s; };
+  const ask = XR.requestSession.bind(XR); let asking = null;
+  listen.call(XR, 'sessiongranted', () => { if (busy && !own?.ears.some(([q, t]) => q === XR && t === 'sessiongranted')) early = true; }); // the headset said come in before anybody was listening
+  XR.requestSession = (mode, o) => failing ? Promise.reject(Error('starting again')) : session ? Promise.resolve(session) : asking ??= enter(mode, o).finally(() => { asking = null; });
+  const enter = async (mode, o) => { const s = await ask(mode, o); session = s; beat = 0; listen.call(s, 'end', () => { note('VR ended'); if (session === s) { session = null; inside = false; src[0] = src[1] = null; if (busy) { flat(); loop?.(turn); } } }); note('VR started'); return s; };
 }
 const flat = () => { D.body.style.background = '#0a0e17'; };
 // It went wrong: never leave anybody in the dark. Out of VR, and the whole thing again from the start.
-async function fail(why) { note('gave up', why); try { localStorage.shedOneFail = JSON.stringify({ at: Date.now(), why: String(why).slice(0, 200), log: one.log.slice(-12) }); } catch { /* private window */ } const s = session; if (s) { await Promise.race([s.end().catch(() => {}), new Promise(r => setTimeout(r, 3000))]); await new Promise(r => setTimeout(r, 400)); } location.replace(location.pathname); }
+async function fail(why) { if (failing) return; failing = true; note('gave up', why); step(`gave up: ${why}`); let old = false; try { const n = +sessionStorage.shedOneBad || 0; if (!up) { sessionStorage.shedOneBad = n + 1; old = n >= 1 && !TRY; } } catch { /* private window */ } /* the menu itself will not start, twice: use the old pages */ try { localStorage.shedOneFail = JSON.stringify({ at: Date.now(), why: String(why).slice(0, 200), log: one.log.slice(-12) }); } catch { /* private window */ } const s = session; if (s) { await Promise.race([s.end().catch(() => {}), new Promise(r => setTimeout(r, 3000))]); await new Promise(r => setTimeout(r, 400)); } location.replace((old ? HERE + 'hub/page.html' : location.pathname) + (/[?&]app\b/.test(location.search) ? '?app=1' : '')); }
 one.fail = fail;
+// In VR and seeing it, but nothing has been drawn for this long: get them out. Counted in ticks, so a long think does not count as time.
+setInterval(() => { if (session && session.visibilityState === 'visible') { if (++beat === 15) fail(`nothing drawn in ${own?.name}`); } else beat = 0; }, 1000);
 
 // ---------- out with the old, in with the new ----------
 const heads = new Set(), names = new Set();
@@ -87,25 +94,26 @@ function clear() {
   for (const n of [...D.head.children]) if (!heads.has(n)) n.remove(); D.body.replaceChildren(); D.body.removeAttribute('class'); D.body.removeAttribute('style'); D.documentElement.removeAttribute('class');
 }
 async function start(name, end) {
-  const at = HERE + name + '/'; const html = await (await fetch(at + 'index.html')).text(), doc = new DOMParser().parseFromString(html, 'text/html'); if (!doc.body.querySelector) throw Error('no page');
+  const at = HERE + name + '/', html = await (await fetch(at + (name === 'hub' ? 'page.html' : 'index.html'))).text(), doc = new DOMParser().parseFromString(html, 'text/html'); if (!doc.body.querySelector) throw Error('no page');
   for (const e of doc.querySelectorAll('[href],[src]')) for (const k of ['href', 'src']) { const v = e.getAttribute(k); if (v && !/^(#|data:|[a-z]+:)/i.test(v)) e.setAttribute(k, new URL(v, at).href); }
-  const { default: run } = await import(`./${name}.js`); // the code itself is kept, what it makes is not
+  const { default: run } = await import(`./${name}.js`); step('code here'); // the code itself is kept, what it makes is not
   const o = { name, dead: false, ears: [], waits: new Set(), beats: new Set(), sounds: new Set(), tapes: new Set(), lines: new Set() }; own = o; W.cameIn = first !== null || W.cameIn; first ??= name;
   D.title = doc.title; for (const s of doc.head.querySelectorAll('style')) D.head.append(s); for (const n of [...doc.body.childNodes]) if (n.nodeName !== 'SCRIPT' && n.nodeName !== 'LINK') D.body.append(n);
   history.replaceState(null, '', location.pathname + (end || location.search)); note('starting', name);
-  await run({ T, at, ...scope(o), ...saves() }); note('ready', name);
+  await run({ T, at, ...scope(o), ...saves() }); note('ready', name); up = true; try { delete sessionStorage.shedOneBad; } catch { /* private window */ }
 }
 // Off to another sport. url: the same as on the web, ../cricket/ or ../tennis/?x#showdown
 async function go(url) {
-  if (busy) return; busy = true; const u = new URL(url || './', HERE + (own?.name || 'hub') + '/'), name = u.pathname.split('/').filter(Boolean).pop(), t = setTimeout(() => fail(`${name} took too long`), SLOW); note('off to', name);
+  if (failing) return; if (busy) { next = url; return; } busy = true; next = null; const had = !!session; const u = new URL(url || './', HERE + (own?.name || 'hub') + '/'), name = u.pathname.split('/').filter(Boolean).pop(), t = setTimeout(() => fail(`${name} took too long`), SLOW); note('off to', name); if (had) step('picked', name);
   try {
     if (session) { plate(NAMES[name] || 'Shed Sports'); sign.n = 0; }
-    clear(); inside = false; if (session) { R.xr.isPresenting = true; loop(drawSign); const n = one.frames || 0, t0 = performance.now(); while (session && (one.frames || 0) < n + 3 && performance.now() - t0 < 2500) await new Promise(r => setTimeout(r, 20)); if (session && (one.frames || 0) < n + 3) throw Error('the sign did not show'); R.xr.isPresenting = false; }
+    clear(); inside = false; if (session) { R.xr.isPresenting = true; loop(drawSign); const n = one.frames || 0, t0 = performance.now(); while (session && (one.frames || 0) < n + 3 && performance.now() - t0 < 2500) await new Promise(r => setTimeout(r, 20)); if (session && (one.frames || 0) < n + 3) throw Error('the sign did not show'); step('sign up'); R.xr.isPresenting = false; }
     await start(name, u.search + u.hash);
-    if (session) { XR.dispatchEvent(new Event('sessiongranted')); const t0 = performance.now(); while (session && !inside && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50)); if (session && !inside) throw Error('it did not take VR over'); note('in VR', name); }
+    if (early && !session) XR.dispatchEvent(new Event('sessiongranted')); early = false;
+    if (had && session) { XR.dispatchEvent(new Event('sessiongranted')); const t0 = performance.now(); while (session && !inside && performance.now() - t0 < 20000) await new Promise(r => setTimeout(r, 50)); if (session && !inside) throw Error('it did not take VR over'); note('in VR', name); }
   } catch (e) { clearTimeout(t); await fail(e?.message || e); return; }
-  clearTimeout(t); busy = false;
+  clearTimeout(t); busy = false; if (next) go(next); // they picked before it had quite finished
 }
 listen.call(D, 'click', e => { const a = e.target.closest?.('nav a'); if (a && a.origin === location.origin) { e.preventDefault(); e.stopPropagation(); go(a.href); } }, true);
 for (const n of D.head.children) heads.add(n); for (const k of Object.keys(W)) names.add(k); names.add('cameIn'); names.add('Peer'); names.add('peerjs'); names.add('__kept');
-go(HERE + 'hub/' + location.search + location.hash);
+cut(); go(HERE + 'hub/' + location.search + location.hash);
