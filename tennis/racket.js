@@ -13,6 +13,10 @@ export const RACKETS = {
   rainbow: { name: 'Prism', frame: 0xffffff, trim: 0x20242c, grip: '#20242c', strings: '#f4f6f8', bands: [0xff4a4a, 0xffb02e, 0xf6ee4a, 0x46d06a, 0x3f9cff, 0xa65cff], turns: 6, need: { tier: 2, wins: 20 } },
   neon: { name: 'Neon', frame: 0x2bffb0, trim: 0xff3fb4, grip: '#101218', strings: '#7dffd8', glow: true, bands: [0x2bffb0, 0x2bd0ff, 0xff3fb4, 0x2bd0ff], turns: 4, need: { tier: 3, wins: 30 } },
   crown: { name: 'World champion', frame: 0x16171b, trim: 0xffd76a, grip: '#e2b341', strings: '#ffe79a', bands: [0x16171b, 0x16171b, 0xe2b341], turns: 9, sharp: true, need: { titles: 1 } },
+  // these come from the star challenges
+  bee: { name: 'Bumblebee', frame: 0xffc81f, trim: 0x15161a, grip: '#15161a', strings: '#ffe88a', bands: [0xffc81f, 0x15161a], turns: 7, sharp: true, need: { stars: 9, wins: 999 } },
+  lava: { name: 'Lava', frame: 0xff4a12, trim: 0x2a0d08, grip: '#2a0d08', strings: '#ffb45a', glow: true, bands: [0x2a0d08, 0xff4a12, 0xffd23c, 0xff4a12], turns: 5, need: { stars: 20, wins: 999 } },
+  star: { name: 'All star', frame: 0x1a2a8a, trim: 0xffe45c, grip: '#ffe45c', strings: '#ffffff', glow: true, bands: [0x1a2a8a, 0xffffff, 0xffe45c, 0xffffff], turns: 8, sharp: true, need: { stars: 32, wins: 999 } },
 };
 const strings = {}; const stringMap = c => strings[c] ??= tex(256, 330, (g, W, H) => { g.clearRect(0, 0, W, H); g.strokeStyle = c; g.lineWidth = 2.6; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo((i + 0.5) * W / 17, 0); g.lineTo((i + 0.5) * W / 17, H); g.stroke(); } for (let i = 0; i <= 19; i++) { g.beginPath(); g.moveTo(0, (i + 0.5) * H / 20); g.lineTo(W, (i + 0.5) * H / 20); g.stroke(); } });
 const gripMap = c => tex(64, 256, (g, W, H) => { g.fillStyle = c; g.fillRect(0, 0, W, H); for (let i = -2; i < 14; i++) { g.strokeStyle = 'rgba(0,0,0,.34)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, i * 22 + 20); g.lineTo(W, i * 22); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(0, i * 22 + 24); g.lineTo(W, i * 22 + 4); g.stroke(); } });

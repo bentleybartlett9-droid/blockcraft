@@ -35,7 +35,7 @@ export function launch({ x, y = 0.2, z = 0, speed, yaw, twist = 0, vy = 0 }, { h
   vx += v * swing;
   return { x, y: Math.max(BALL_R, y), z, vx, vy: clamp(vy * 0.35, -1.6, 0.9), vz: -v, side, roll: -v * 3, kg };
 }
-export const SKILL = { easy: { name: 'Rookie', miss: 0.27, v: 6.6, side: 0, wobble: 0.7 }, club: { name: 'Club bowler', miss: 0.17, v: 7.4, side: 9, wobble: 0.35 }, pro: { name: 'Pro', miss: 0.062, v: 8, side: 17, wobble: 0.2 }, champ: { name: 'Champion', miss: 0.03, v: 8.3, side: 19, wobble: 0.1 } };
+export const SKILL = { easy: { name: 'Rookie', miss: 0.27, v: 6.6, side: 0, wobble: 0.7 }, club: { name: 'Club bowler', miss: 0.17, v: 7.4, side: 9, wobble: 0.35 }, pro: { name: 'Pro', miss: 0.062, v: 8, side: 17, wobble: 0.2 }, champ: { name: 'Champion', miss: 0.03, v: 8.3, side: 19, wobble: 0.1 }, crank: { name: 'Big hook', miss: 0.14, v: 7.7, side: 27, wobble: 0.4 }, ace: { name: 'Legend', miss: 0.012, v: 8.3, side: 21, wobble: 0.05 } };
 const bell = () => { let s = 0; for (let i = 0; i < 6; i++) s += Math.random(); return (s - 3) / 0.707; };
 export function botThrow(left, skill = 'club', x0 = 0.18, { oil = 'house', low = false, big = false } = {}) { // the computer works out the right line, then misses it by as much as its skill allows
   const k = typeof skill === 'object' ? skill : SKILL[skill], first = left.length > 6, side = low ? 0 : first ? k.side + bell() * 1.2 : k.side * 0.25, v = k.v + bell() * k.wobble * 0.5, aim = low && left.length ? wideLine(left, Math.random() < 0.5 ? -1 : 1) : bestLine(left, 1, big), to = aim + bell() * k.miss * (low ? 0.4 : 1), x = low ? aim * 0.8 : first ? x0 : clamp(-aim * 0.5, -0.25, 0.25);

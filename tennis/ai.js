@@ -8,6 +8,10 @@ export const FOES = [
   { id: 'nico', name: 'Nico Duarte', level: 'pro', run: 5.7, think: 0.25, miss: 0.088, pace: [18.5, 25], nasty: 0.68, serve: [33, 43], net: 0.3, first: 0.68, drop: 0.09, about: 'Big forehand and sneaky drop shots.' },
   { id: 'boris', name: 'Boris Stone', level: 'pro', run: 7, think: 0.18, miss: 0.052, pace: [16, 20.5], nasty: 0.4, serve: [32, 40], net: 0.06, first: 0.85, drop: 0.02, about: 'The Wall. Gets everything back.' },
   { id: 'viktor', name: 'Viktor Hale', level: 'legend', run: 7.4, think: 0.15, miss: 0.04, pace: [24.5, 34], nasty: 0.97, serve: [48, 60], net: 0.38, first: 0.68, drop: 0.08, about: 'World number one.' },
+  // r: where they come in the list, easiest first
+  { id: 'gus', r: 0.5, name: 'Gus Barker', level: 'club', run: 4.6, think: 0.34, miss: 0.1, pace: [13, 17], nasty: 0.45, serve: [22, 28], net: 0.1, first: 0.8, drop: 0.42, kind: 'fielder6', shirt: 0xc9772b, trim: 0xfff0d0, racket: 'pan', about: 'Drop shots, all day long.' },
+  { id: 'theo', r: 1.5, name: 'Theo Marsh', level: 'club', run: 4.7, think: 0.36, miss: 0.11, pace: [16, 21], nasty: 0.45, serve: [44, 55], net: 0.12, first: 0.6, drop: 0.02, kind: 'fielder1', shirt: 0x7a2be0, trim: 0xffd23c, racket: 'neon', about: 'A huge serve. Get it back and you are in.' },
+  { id: 'lenny', r: 2.5, name: 'Lenny Frost', level: 'pro', run: 6.3, think: 0.2, miss: 0.075, pace: [17.5, 23], nasty: 0.62, serve: [32, 41], net: 0.95, first: 0.74, drop: 0.06, kind: 'fielder4', shirt: 0x1a8f8a, trim: 0xffffff, racket: 'candy', about: 'Runs to the net every chance. Go past or over.' },
 ];
 // Every time round the opponents, King of the court makes them all quicker and surer.
 export const harder = (f, n) => n ? { ...f, run: f.run * (1 + 0.07 * n), think: f.think * 0.85 ** n, miss: f.miss * 0.75 ** n, pace: f.pace.map(v => Math.min(40, v * (1 + 0.06 * n))), serve: f.serve.map(v => Math.min(62, v * (1 + 0.05 * n))), nasty: Math.min(1, f.nasty + 0.1 * n) } : f;

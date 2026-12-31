@@ -1,6 +1,6 @@
 // Which copy this is. The one on the web says false. tools/store.py makes the copy for the headset shop, and turns this on there.
 export const STORE = false;
-export const VERSION = 43; // shown in About, so you can tell an update has gone in. One more each time something is published
+export const VERSION = 44; // shown in About, so you can tell an update has gone in. One more each time something is published
 let off = false; // once is enough: asking twice would start the trip again
 export const pass = () => { try { sessionStorage.shed = '1'; } catch { /* private window: the gate is open anyway */ } }; // the next page knows you came from one of ours, so it does not send you to the main menu or ask who you are
 export const cameIn = () => !!globalThis.cameIn;

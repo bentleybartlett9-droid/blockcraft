@@ -8,6 +8,10 @@ export const FOES = [
   { id: 'ravi', name: 'Ravi Sen', level: 'pro', run: 2.9, think: 0.17, miss: 0.06, read: 210, pace: [5.4, 7.4], nasty: 0.7, spin: 210, serve: [4.6, 6.2], about: 'Spins everything. Watch the bat.' },
   { id: 'otto', name: 'Otto Brandt', level: 'pro', run: 3.6, think: 0.12, miss: 0.028, read: 240, pace: [4.2, 5.6], nasty: 0.45, spin: -150, serve: [4, 5], about: 'The Wall. Chops it all back.' },
   { id: 'kai', name: 'Kai Zhou', level: 'legend', run: 4.2, think: 0.1, miss: 0.03, read: 290, pace: [7.4, 10.5], nasty: 0.95, spin: 280, serve: [5.4, 7], about: 'World number one. Blink and it is gone.' },
+  // r: where they come in the list, easiest first
+  { id: 'stan', r: 0.5, name: 'Stan Perkins', level: 'club', run: 2.4, think: 0.19, miss: 0.05, read: 120, pace: [3.8, 4.6], nasty: 0.3, spin: -30, serve: [3.4, 4.2], kind: 'fielder3', shirt: 0x5b7f3a, trim: 0xf2e6cc, bat: 'sand', about: 'Blocks everything back, nice and slow.' },
+  { id: 'milo', r: 1.5, name: 'Milo Reyes', level: 'club', run: 2.6, think: 0.2, miss: 0.095, read: 150, pace: [4.6, 6.6], nasty: 0.55, spin: 130, serve: [5.8, 7.2], kind: 'fielder1', shirt: 0xe23b6f, trim: 0xffffff, bat: 'feather', about: 'Serves like a rocket, then gets the wobbles.' },
+  { id: 'yuri', r: 3.5, name: 'Yuri Volk', level: 'pro', run: 3.4, think: 0.13, miss: 0.075, read: 220, pace: [7.6, 10.2], nasty: 0.85, spin: 190, serve: [5, 6.6], kind: 'bowler', shirt: 0x15171c, trim: 0xe23b2e, bat: 'dragon', about: 'Smashes from anywhere. Misses a few.' },
 ];
 export const harder = (f, n) => n ? { ...f, run: f.run * (1 + 0.07 * n), think: f.think * 0.88 ** n, miss: f.miss * 0.75 ** n, pace: f.pace.map(v => Math.min(13, v * (1 + 0.07 * n))), nasty: Math.min(1, f.nasty + 0.1 * n) } : f;
 // Playing someone below their own level: they go easier on you. down: how many levels below.
