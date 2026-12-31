@@ -10,6 +10,7 @@ import { treeTextures, foliage, roofTexture, cityTexture, boardTexture, wallText
 import { buildHill, UP, DOWN } from './hill.js';
 import { grown, buildClub } from './homeclub.js';
 import { GROUNDS_ABROAD, buildView } from './abroad.js';
+import { LEAGUE_GROUNDS, buildProps } from './leagues.js';
 
 const RAD = Math.PI / 180, rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const low = (rows = 14, r0 = 71.6, y0 = 2.35, dy = 0.54) => ({ r0, y0, rows, dy });
@@ -57,6 +58,7 @@ export const GROUNDS = {
   orroroo: { name: 'Orroroo Oval', city: 'Orroroo, South Australia', crowd: 0.55, shade: 0, mow: [0.12, 0], dry: 0.18, clear: 0.12, seats: [0x5b4a3c], wide: 100, lights: [[359.9, 20, 100.1], [55.8, 20, 72.5], [108.8, 20, 93.2]], pole: 0x3a4240, screens: [], rig: 'trailer', tv: [[124, 108.5, 8.9, 18, 10.1], [348, 109.5, 8.9, 18, 10.1]], fence: 'rail', stands: [], board: 262, out: 80.9, club: 'ORROROO CRICKET CLUB' },
   brokenhill: { name: 'Memorial Oval', city: 'Broken Hill, New South Wales', crowd: 0.55, shade: 0, mow: [0.15, 0], dry: 0.12, wide: 128, clear: 0.17, seats: [0x6d7f8c], lights: [[200, 24, 84.8], [232, 24, 85.0], [150, 24, 129.4], [108, 24, 133.1], [270, 24, 120.2], [312, 24, 137.0], [63, 24, 91.7], [350, 24, 111.8]], pole: 0xb9bdbd, screens: [], rig: 'trailer', tv: [[190, 97.7, 9.3, 19, 10.7], [11, 96.9, 9.3, 19, 10.7]], fence: 'rail', stands: [], board: 247, out: 98.8, club: 'MEMORIAL OVAL' },
   ...GROUNDS_ABROAD,
+  ...LEAGUE_GROUNDS,
 };
 
 const GREEN = GROUNDS.village; export function growVillage(g, name) { GROUNDS.village = g ? grown(GREEN, g, name) : GREEN; } // your old club's ground in a career, or the plain Village Green
@@ -163,6 +165,7 @@ export function buildGround(id, { tex, people, ads, screenTex, time, excite, cal
     if (p.clock) { put(box(4, 6.5, 4, 0, y + 4.6, 0), cream); put(new THREE.ConeGeometry(3.6, 4.6, 4).rotateY(Math.PI / 4).translate(0, y + 10.1, 0), green); put(new THREE.CylinderGeometry(1.35, 1.35, 0.2, 20).rotateX(Math.PI / 2).translate(0, y + 5.7, 2.05), 0xffffff, 1.3); put(box(0.14, 1, 0.1, 0, y + 6.1, 2.2), 0x111111); put(box(0.7, 0.14, 0.1, 0.3, y + 5.7, 2.2), 0x111111); put(new THREE.CylinderGeometry(0.06, 0.06, 5, 5).translate(0, y + 14.4, 0), 0xeeeeee); put(box(2, 1.1, 0.05, 1, y + 16.2, 0), 0x24408e); }
   }
   if (G.grown) buildClub(G, { add, at, strip, box, arcRow, person, up: UP, down: DOWN });
+  if (G.props) buildProps(G, { add, at, box });
   // ---- grass hill, trees, scoreboard, cathedral ----
   let hill = null; const compileSun = s => solidSun(s); if (G.hill) { hill = buildHill({ from: G.hill[0], to: G.hill[1], wide: G.hillEnds, keep, group, add, at, person, sunlit, compile: compileSun, turf, time }); spots.push(...hill.spots); signs.push(...hill.signs); }
   const leaves = [], outback = COUNTRY[id]?.({ row, group, keep, tex, renderer, sun: SUN, time });
