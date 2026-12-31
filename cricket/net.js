@@ -20,8 +20,11 @@ export function openLink(host, code, on, patient) {
   });
 }
 // Anyone else who is looking right now. There are a few places to wait in: try each, and if it is empty wait there yourself. Nothing is kept anywhere.
-export function findMatch(kind, on) {
-  const N = 4, at = i => `${ID}find1-${kind}-${i}`; let place = 0;
+// Strangers are only matched with people in the same part of the world, worked out from the device's time zone. Nothing finer than this is used.
+const region = () => { let z = ''; try { z = Intl.DateTimeFormat().resolvedOptions().timeZone.split('/')[0]; } catch { /* no time zone: the last group */ } return { Australia: 'oce', Pacific: 'oce', Antarctica: 'oce', America: 'ame', US: 'ame', Canada: 'ame', Europe: 'eur', Africa: 'eur', Atlantic: 'eur', Asia: 'asi', Indian: 'asi' }[z] || 'any'; };
+// wide: both people have said yes to a match from further away, so they wait for each other in one place for the whole world.
+export function findMatch(kind, on, wide) {
+  const N = 4, at = i => `${ID}find2-${wide ? 'all' : region()}-${kind}-${i}`; let place = 0;
   return dial(on, me => {
     const look = () => {
       const peer = me.fresh(); let c; const next = () => { place = (place + 1) % N; ask(); }, ask = () => { quiet(() => c?.close()); c = peer.connect(at(place), { reliable: true }); me.use(c, false); me.later(next, 7000); };

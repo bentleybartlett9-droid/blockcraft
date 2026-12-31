@@ -1413,9 +1413,9 @@ const mate = () => net?.pal || room.pal || (room.quick ? 'Your opponent' : 'Your
 const backTo = () => (game?.drill || game?.look ? (goTab(game.drill ? 'nets' : 'club'), 'career') : game?.comp ? (compKind = game.comp, 'comp') : game?.career ? 'career' : game?.mode === 'show' ? 'showdown' : /campaign|daily/.test(game?.mode) ? game.mode : game?.tour !== undefined ? 'tour' : net || room.link ? 'friends' : 'play'); // the page a match was started from
 // o: { quick } looks for anybody, { tour, pal } is a tournament match both of you know about
 function connect(host, code, o = {}) {
-  room = { code, typed: '', note: o.quick ? 'Looking for a player' : host ? `Waiting for ${o.pal || 'your friend'}` : 'Connecting', host, ...o }; const me = room; let begun = false; const go = () => { if (net?.link === me.link && host && !begun) { begun = true; netStart(); } };
+  room = { code, typed: '', note: o.wide ? 'Looking in other regions too. Expect some lag.' : o.quick ? 'Looking for a player' : host ? `Waiting for ${o.pal || 'your friend'}` : 'Connecting', host, ...o }; const me = room; let begun = false; const go = () => { if (net?.link === me.link && host && !begun) { begun = true; netStart(); } };
   const on = {
-    wait: () => { me.note = o.quick ? 'Nobody is waiting yet. You are first in line.' : me.note; if (menuOpen()) drawMenu(); },
+    wait: () => { me.note = o.wide ? 'Waiting for someone from any region. Expect some lag.' : o.quick ? 'Nobody is waiting yet. You are first in line.' : me.note; if (menuOpen()) drawMenu(); },
     open: h => { if (o.quick) me.host = host = h; net = { host, link: me.link, send: m => me.link.send(m), owner: false, peer: null, ready: false, since: 0, pal: o.pal || '' }; me.note = 'Connected'; if (!o.quick && canTalk()) { net.voice = openVoice(net.send, host, { change: relook }); net.voice.volume(S.hear); talkOn(); } if (host) setTimeout(go, 1500); else { net.send({ k: 'hi', n: o.quick ? '' : cleanName(S.name) }); if (menuOpen()) drawMenu(); } if (o.quick) sfx.cheer(0.5, 1); },
     message: m => { try { if (net && m.k === 'hi') { net.pal ||= cleanName(m.n); go(); } else if (m.k === 'vc') net?.voice?.hear(m); else if (net) netMessage(m); } catch (e) { console.error(e); } },
     closed: me.drop = why => {
@@ -1423,7 +1423,8 @@ function connect(host, code, o = {}) {
       if (was && !ended) { paused = false; result = null; popup.visible = false; timers = []; game = match = null; look = ''; dress(S.mode); page = o.tour !== undefined ? 'tour' : 'friends'; toMenu(); } else if (menuOpen()) drawMenu(); // if the match was already over, leave the result up
     },
   };
-  me.link = o.quick ? findMatch(S.together ? 'team' : 'versus', on) : openLink(host, code, on, o.tour !== undefined);
+  if (o.quick && !o.wide) setTimeout(() => { if (room === me && !net) { me.offer = true; if (menuOpen()) drawMenu(); } }, 20000); // nobody near by: ask before going further
+  me.link = o.quick ? findMatch(S.together ? 'team' : 'versus', on, o.wide) : openLink(host, code, on, o.tour !== undefined);
 }
 // Voice chat, with friends only: never with a stranger from Find a player. Off until you turn it on.
 let talkNote = ''; const relook = () => { if (menuOpen()) drawMenu(); }; const HEAR = [[1, 'loud'], [0.4, 'quiet'], [0, 'off']], hearing = () => HEAR.find(h => h[0] === S.hear) || HEAR[0];
@@ -1490,10 +1491,10 @@ function netTick(dt) {
 function friendsPage(text, btn, row) {
   if (room.link && room.tour === undefined) {
     text(room.quick ? 'Finding a player' : 'Play a friend', 44, 170, 60, '#fff', 900, 900); if (room.quick) ['Stay here, or have a hit in the nets. The match starts by itself', 'as soon as somebody turns up. They never see your name.'].forEach((l, i) => text(l, 44, 300 + i * 52, 38)); else { text(room.host ? 'Tell your friend this code' : 'Joining room', 44, 250, 38); text(room.code, 44, 390, 180, '#ffc93c', 900, 900); }
-    text(room.note, 44, 530, 40, '#fff'); if (!room.quick && canTalk()) { btn(44, 600, 500, 84, `Voice chat: ${S.talk ? 'on' : 'off'}`, S.talk, () => setTalk(!S.talk), 0, 36); text(talkNote, 568, 642, 28, '#ffc93c', 820); } btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); if (room.host || room.quick) btn(568, 800, MW - 612, 104, 'Bat in the nets while you wait', 0, () => launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground), 1, 44); return;
+    text(room.note, 44, 530, 40, '#fff'); if (room.offer) { text('Nobody near you yet. Try other regions too? There will most likely be delay or lag.', 44, 610, 32, '#ffc93c'); btn(44, 650, 640, 100, 'Yes, try other regions', 0, () => { leaveNet(); connect(false, '', { quick: true, wide: true }); }, 1, 40); } if (!room.quick && canTalk()) { btn(44, 600, 500, 84, `Voice chat: ${S.talk ? 'on' : 'off'}`, S.talk, () => setTalk(!S.talk), 0, 36); text(talkNote, 568, 642, 28, '#ffc93c', 820); } btn(44, 800, 500, 104, 'Cancel', 0, () => { leaveNet(); }); if (room.host || room.quick) btn(568, 800, MW - 612, 104, 'Bat in the nets while you wait', 0, () => launch(new Game('nets', S.level, 'all', 'bat', { player: S.name }), S.ground), 1, 44); return;
   }
   row(134, 'Game', [[false, 'Against each other'], [true, 'Bat together']], S.together, v => { S.together = v; }); row(210, 'Overs', S.together ? [[2, '2'], [5, '5'], [10, 'T10'], [20, 'T20'], [50, 'ODI'], ['test', 'Test']] : OVERS.map(n => [n, String(n)]), S.overs, v => { S.overs = v; }); if (!S.together) row(286, 'Wickets', [[false, `${LENGTHS[isOver(S.overs) ? S.overs : 2][0]} each`], [true, 'Golden wicket, 1 each']], S.gold, v => { S.gold = v; }); else text(S.overs === 'test' ? 'Test: whites and a red ball. Last day, 30 overs and 10 wickets to chase it down.' : 'Chase a total as a pair, one at each end, with 10 wickets between you. A 1, a 3 or the end of an over swaps.', 44, 321, 30);
-  btn(44, 384, 640, 112, 'Find a player', 0, () => { connect(false, '', { quick: true }); }, 1, 50); text('Anybody else who is looking right now.', 44, 524, 28, undefined, 640);
+  btn(44, 384, 640, 112, 'Find a player', 0, () => { connect(false, '', { quick: true }); }, 1, 50); text('Anyone in your part of the world who is looking now.', 44, 524, 28, undefined, 640);
   btn(44, 568, 640, 84, 'Play a friend: make a room', 0, () => connect(true, newCode()), 0, 38); btn(44, 662, 640, 84, S.tour ? 'Back to your tournament' : 'Online tournament', 0, () => { tset().online = true; page = 'tour'; }, 0, 38);
   text(`${P.LEVELS[S.level].name}, ${GROUNDS[S.ground].name}. Change them on the Play page.`, 44, 866, 26, '#8b96aa', 640); if (canTalk()) btn(44, 756, 640, 76, `Voice chat with friends: ${S.talk ? 'on' : 'off'}`, S.talk, () => setTalk(!S.talk), 0, 32); text(room.note || talkNote, 44, 904, 28, '#ffc93c', 640);
   text('Got a code? Type it', 760, 428, 34, undefined, 330); text(room.typed.padEnd(5, '\u2013').split('').join(' '), 1396, 428, 72, '#fff', 290, 900, 'right');
