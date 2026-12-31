@@ -28,6 +28,7 @@ import { Squad, loadPeople } from './players.js';
 import { buildDogs, reached, RUNS } from './dogs.js';
 import * as learn from './learn.js';
 import { steady as safely } from '../sports/steady.js';
+import { early, shown, lamp } from '../sports/early.js';
 import { guard, warmUp, prime } from '../sports/guard.js';
 import { soon } from '../sports/soon.js';
 import { buildBagTime } from './bagtime.js';
@@ -283,6 +284,7 @@ function drawScore() { if (game?.mode === 'show' && match) sd.live(Math.max(0, m
 const MW = 1440, MH = 940, menuTex = tex(MW, MH, () => {}), menu = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * MH / MW), new THREE.MeshBasicMaterial({ map: menuTex, toneMapped: false, transparent: true })); scene.add(menu);
 let card = null; // the innings open in the scorecard, or null
 const ptr = { x: 0, y: 0 }; let moving = null, choosing = false; // where you are pointing on the menu, and the fielder you are moving (null: the page for it is closed)
+const NONE = -2, litUp = lamp(menu, MW, MH); // the button you point at is lit by a sheet of its own, not drawn into the menu
 let buttons = [], hover = -1, state = 'title', paused = false, result = null, page = 'play';
 const menuOpen = () => state === 'menu' || paused; let mid = '', wasPage = 'play'; // the page open while the game is paused: bat, hands, settings, or none
 // Changing hands moves you to the other side of the pitch, so while a ball is on its way it waits until that ball is over.
@@ -304,7 +306,7 @@ function pickRows(next) {
   next('Ball', balls, q.ball, q.ball === 'mix' ? 'A bit of everything' : P.BALL_NAMES[q.ball], '', set('ball')); next('Where it lands', Object.keys(P.PICK_LENGTH), q.length, P.PICK_LENGTH[q.length][0], '', set('length')); next('Line', Object.keys(P.PICK_LINE), q.line, P.PICK_LINE[q.line][0], '', set('line'));
 }
 let group = Object.keys(GROUPS).find(k => GROUPS[k].includes(S.mode)) || 'Matches';
-function drawMenu() {
+function drawMenu() { litUp();
   paintMenu(); 
 }
 function paintMenu() {
@@ -313,12 +315,12 @@ function paintMenu() {
   g.clearRect(0, 0, MW, MH); sheet(g, MW, MH, '#ffc93c'); g.textBaseline = 'middle';
   const text = (t, x, y, size, col = '#b6bfd0', w = MW - 80, weight = 500, align = 'left') => { g.textAlign = align; g.fillStyle = col; g.font = `${weight} ${size}px ${FONT}`; g.fillText(t, x, y, w); };
   const plate = (x, y, w, h, a, b, rad = Math.min(24, h * 0.36)) => { if (a === b) { shape(g, x, y, w, h, { fill: a, rad }); return; } const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.beginPath(); g.roundRect(x, y, w, h, rad); g.fill(); };
-  const btn = (x, y, w, h, label, on, fn, big, size, col) => { const hot = buttons.push({ x, y, w, h, fn, label }) - 1 === hover, tab = col === 'tab', ink = shape(g, x, y, w, h, { on, main: big, red: col && !tab, tab, hot }); text(label, x + w / 2, y + h / 2 + 2, size || (big ? 46 : 32), ink, w - 20, big ? 800 : 700, 'center'); };
+  const btn = (x, y, w, h, label, on, fn, big, size, col) => { const hot = buttons.push({ x, y, w, h, fn, label }) - 1 === NONE, tab = col === 'tab', ink = shape(g, x, y, w, h, { on, main: big, red: col && !tab, tab, hot }); text(label, x + w / 2, y + h / 2 + 2, size || (big ? 46 : 32), ink, w - 20, big ? 800 : 700, 'center'); };
   // Choices side by side in one slot. list: [[label, on, fn]]
   const tabs = (x, y, w, h, list, size) => { groove(g, x, y, w, h); const W = w / list.length; list.forEach(([l, on, fn], i) => btn(x + i * W, y, W, h, l, on, fn, 0, size, 'tab')); };
   // A game mode: coloured badge, name, and what it is.
   const tile = (x, y, w, h, k) => {
-    const m = MODES[k], [tag, col] = BADGE[k], on = S.mode === k, i = buttons.push({ x, y, w, h, label: m.name, fn: () => { S.mode = k; save(); dress(k); } }) - 1, hot = i === hover, best = S.bests[bestKey(k, S.level)];
+    const m = MODES[k], [tag, col] = BADGE[k], on = S.mode === k, i = buttons.push({ x, y, w, h, label: m.name, fn: () => { S.mode = k; save(); dress(k); } }) - 1, hot = i === NONE, best = S.bests[bestKey(k, S.level)];
     shape(g, x, y, w, h, { pick: on, hot });
     plate(x + 16, y + 16, 116, 62, col, col, 12); text(tag, x + 74, y + 48, 34, '#fff', 104, 900, 'center'); text(m.name, x + 146, y + 48, 35, '#fff', w - 162, 800); wrap(m.blurb, x + 18, y + 95, w - 36, 24); if (best) text(`Best ${best}`, x + w - 18, y + h - 14, 22, '#ffc93c', 150, 800, 'right');
   };
@@ -327,7 +329,7 @@ function paintMenu() {
   // One setting: arrows either side of the current choice, with what it means underneath.
   const cycle = (x, y, w, name, keys, cur, label, sub, set, open) => {
     const i = Math.max(0, keys.indexOf(cur)), go = d => () => { set(keys[(i + d + keys.length) % keys.length]); save(); }; text(name, x + 6, y + 18, 27, '#8b96aa', w, 600);
-    groove(g, x, y + 38, w, 80, 0); btn(x, y + 38, 74, 80, '\u2039', 0, go(-1), 0, 60, 'tab'); btn(x + w - 74, y + 38, 74, 80, '\u203a', 0, go(1), 0, 60, 'tab'); if (open) shape(g, x + 82, y + 44, w - 164, 68, { hot: buttons.push({ x: x + 82, y: y + 38, w: w - 164, h: 80, label, fn: open }) - 1 === hover }); text(label, x + w / 2, y + (sub ? 65 : 80), 36, '#fff', w - 180, 800, 'center'); if (sub) text(sub, x + w / 2, y + 100, 23, '#b6bfd0', w - 180, 500, 'center');
+    groove(g, x, y + 38, w, 80, 0); btn(x, y + 38, 74, 80, '\u2039', 0, go(-1), 0, 60, 'tab'); btn(x + w - 74, y + 38, 74, 80, '\u203a', 0, go(1), 0, 60, 'tab'); if (open) shape(g, x + 82, y + 44, w - 164, 68, { hot: buttons.push({ x: x + 82, y: y + 38, w: w - 164, h: 80, label, fn: open }) - 1 === NONE }); text(label, x + w / 2, y + (sub ? 65 : 80), 36, '#fff', w - 180, 800, 'center'); if (sub) text(sub, x + w / 2, y + 100, 23, '#b6bfd0', w - 180, 500, 'center');
   };
   const row = (y, name, opts, cur, set, h = 68) => { text(name, 44, y + h / 2 + 1, 32, '#b6bfd0', 330, 600); const list = opts.map(([v, l]) => [l, v === cur, () => { set(v); save(); }]); if (cur !== null) tabs(404, y + 5, 988, h - 10, list); else list.forEach(([l, on, fn], i) => { const W = 996 / list.length; btn(400 + i * W, y, W - 12, h, l, on, fn); }); };
   const live = match && { who: match.who, runs: match.runs, wkts: match.wickets, balls: match.balls, bats: match.bats, bowl: match.bowl, extras: match.extras, set: match.set, shots: match.shots };
@@ -455,7 +457,7 @@ function paintMenu() {
       settings();
     }
   }
-  menuTex.needsUpdate = true;
+  menuTex.needsUpdate = true; litUp(buttons[hover]);
 }
 // The daily challenge: play it once, then swap codes.
 let pal = { typed: '', note: '' };
@@ -527,7 +529,7 @@ let rung = 0;
 function star(g, x, y, r, on) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = on ? '#ffc93c' : 'rgba(255,255,255,.16)'; g.fill(); }
 function campaignPage(g, text, btn, plate, wrap) {
   const C = S.campaign; rung = clamp(rung, 0, Math.min(C.open, CAMPAIGN.length) - 1);
-  CAMPAIGN.forEach((s, i) => { const x = 44 + (i % 4) * 340, y = 130 + Math.floor(i / 4) * 142, w = 328, h = 130, open = i < C.open, on = i === rung, hot = open && buttons.push({ x, y, w, h, label: `Match ${i + 1}`, fn: () => { rung = i; } }) - 1 === hover;
+  CAMPAIGN.forEach((s, i) => { const x = 44 + (i % 4) * 340, y = 130 + Math.floor(i / 4) * 142, w = 328, h = 130, open = i < C.open, on = i === rung, hot = open && buttons.push({ x, y, w, h, label: `Match ${i + 1}`, fn: () => { rung = i; } }) - 1 === NONE;
     plate(x, y, w, h, on ? '#36425a' : hot ? '#33405a' : open ? '#232c3b' : '#171d29', on ? '#36425a' : hot ? '#33405a' : open ? '#232c3b' : '#171d29'); if (on) { g.strokeStyle = '#ffc93c'; g.lineWidth = 6; g.stroke(); }
     text(String(i + 1), x + 36, y + 42, 42, open ? '#ffc93c' : '#59647a', 50, 900, 'center'); text(GROUNDS[s.ground].name, x + 72, y + 42, 32, open ? '#fff' : '#6b768a', w - 88, 800); if (open) for (let k = 0; k < 3; k++) star(g, x + 40 + k * 40, y + 96, 17, k < (C.stars[i] || 0)); else text(i === C.open ? 'Win the one before' : 'Locked', x + 22, y + 96, 24, '#6b768a', w - 40, 600); if (open) text(`${s.overs} overs`, x + w - 16, y + 96, 25, '#b6bfd0', 120, 600, 'right'); });
   const s = CAMPAIGN[rung], n = Object.values(C.stars).reduce((a, b) => a + b, 0); text(`${GROUNDS[s.ground].name} against ${s.foe}`, 44, 594, 42, '#fff', 1000, 800); text(`${n} of 36 stars`, 1396, 594, 32, '#ffc93c', 300, 800, 'right'); text(s.line, 44, 646, 32, '#b6bfd0', 1350);
@@ -1259,7 +1261,7 @@ const motor = (h, s, ms) => { try { const g = h?.src?.gamepad, a = g?.hapticActu
 function buzz(s, ms, both) { if (!S.rumble) return; const f = S.rumble === 2 ? 1 : 0.5, h = batSource || batHand(); motor(h, clamp(s * f, 0, 1), Math.round(ms * (S.rumble === 2 ? 1.15 : 1))); if (both && inTwo()) motor(hands.find(q => q !== h && q.src), clamp(s * f * 0.7, 0, 1), ms); }
 function shake(list, k) { if (S.rumble) try { navigator.vibrate?.(list.flatMap(([s, ms, gap = 0]) => [Math.round(ms * s * k), Math.round(gap + ms * (1 - s * k))])); } catch { /* not a phone */ } } // a phone buzzes in your hand
 function aimFrom(h) { h.c.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.c.matrixWorld); aimMenu(); }
-function aimMenu() { if (building) return true; menu.updateMatrixWorld(); const hit = ray.intersectObject(menu)[0]; let n = -1; if (hit) { const x = ptr.x = hit.uv.x * MW, y = ptr.y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; drawMenu(); } return !!hit; }
+function aimMenu() { if (building) return true; menu.updateMatrixWorld(); const hit = ray.intersectObject(menu)[0]; let n = -1; if (hit) { const x = ptr.x = hit.uv.x * MW, y = ptr.y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } hover = n; litUp(buttons[hover]); return !!hit; }
 let building = '';
 function clickMenu() { const b = buttons[hover]; if (!b || building) return; sfx.click(); b.fn(); if (menuOpen() && !building) drawMenu(); }
 let rigEnd = null, settleIn = 0, pausedAway = false;
@@ -1616,7 +1618,7 @@ function roomTick(dt) {
   hands.forEach((h, i) => { const b = h.src?.gamepad?.buttons, p = !!(b?.[4]?.pressed || b?.[5]?.pressed); if (p && denWas[i] === false && den.on) den.out(); denWas[i] = p; if (b) for (const k of [3, 4, 5]) h.was[k] = !!b[k]?.pressed; });
 }
 function frame(now) {
-  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (den?.on) { safely(roomTick, dt); care.tick(real); safely(() => renderer.render(den.on ? den.scene : scene, camera)); return; } if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); safely(tick, dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) safely(() => replay.shoot([hud, popup, ...hands.map(h => h.line)])); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; safely(onAir, dt); care.tick(real); safely(picture);
+  const real = (now - lastT) / 1000, dt = Math.min(0.05, Math.max(0.0001, real)); lastT = now; if (den?.on) { safely(roomTick, dt); care.tick(real); safely(() => renderer.render(den.on ? den.scene : scene, camera)); return; } if (renderer.xr.isPresenting && state !== 'replay') keepUp(real); safely(tick, dt); if (renderer.xr.isPresenting && state === 'replay' && !paused) safely(() => replay.shoot([hud, popup, ...hands.map(h => h.line)])); replay.screen.visible = replay.on && !paused && renderer.xr.isPresenting; safely(early, renderer, scene); safely(onAir, dt); care.tick(real); safely(picture); shown();
 }
 // If a headset cannot keep up, give up a little detail, a step at a time: first the edges of the view, then the loose grass.
 let pace = { n: 0, t: 0, slow: 0, step: 0 };

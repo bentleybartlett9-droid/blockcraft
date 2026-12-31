@@ -23,6 +23,7 @@ import { coach } from '../sports/coach.js';
 import { showdown } from '../sports/showdown.js';
 import { Fx } from '../sports/fx.js';
 import { steady } from '../sports/steady.js';
+import { early, shown, lamp } from '../sports/early.js';
 import { guard } from '../sports/guard.js';
 import { online } from '../sports/online.js';
 import { Tape, reel, lookAt } from './online.js';
@@ -106,7 +107,7 @@ const upNow = () => { const j = lane.job; return j ? j.kind === 'again' ? j.up.m
 function rackPicture(g, x, y, d, up) { let n = 1; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++, n++) { const px = x + (i - r / 2) * d * 1.15, py = y + (3 - r) * d, on = up.includes(n); g.fillStyle = on ? C.cream : '#1f3a57'; g.beginPath(); g.arc(px, py + d * 0.5, d * 0.4, 0, 7); g.fill(); g.fillStyle = on ? C.orange : '#4c6c88'; g.font = `800 ${d * 0.44}px Arial`; g.textAlign = 'center'; g.fillText(String(n), px, py + d * 0.53); } }
 
 // ---------- menus ----------
-const MW = 1000, MH = 1240, pageC = canvas(MW, MH, () => {}), pageT = tex(pageC), panel = new THREE.Mesh(new THREE.PlaneGeometry(1.29, 1.6), new THREE.MeshBasicMaterial({ map: pageT, transparent: true, depthTest: false })); panel.renderOrder = 30; panel.visible = false; scene.add(panel);
+const MW = 1000, MH = 1240, pageC = canvas(MW, MH, () => {}), pageT = tex(pageC), panel = new THREE.Mesh(new THREE.PlaneGeometry(1.29, 1.6), new THREE.MeshBasicMaterial({ map: pageT, transparent: true, depthTest: false })); panel.renderOrder = 30; panel.visible = false; scene.add(panel); const litUp = lamp(panel, MW, MH);
 let page = '', buttons = [], hover = -1, typed = '', back = 'home'; const menuOpen = () => state === 'menu' || state === 'over' || paused; // the scores at the end are a menu too: without that, the trigger did nothing on them in a headset
 const SKILLS = [['line', 'Line', 'The ball goes straighter down your line'], ['hook', 'Hook', 'Your spin turns the ball more'], ['crowd', 'Crowd', 'They cheer for you, and it puts the others off']];
 const PALS = { easy: 'Ricky', club: 'Priya', pro: 'Jules', champ: 'Big Kev', crank: 'Mo', ace: 'Vic' };
@@ -127,10 +128,10 @@ onHeads(() => { if (menuOpen()) drawMenu(); });
 // Mates who are waiting for their go stand behind you, as they mug.
 const mates = {}, SPOTS = [[-1.0, 3.0], [-0.55, 3.9], [-1.25, 4.0]];
 function mateUp() { if (!people || !G) return; for (const k in mates) mates[k].show(false); if ((inXR() || G.net) && G.who.filter(p => !p.bot).length < 2) return; /* that would be you, standing in your own way */ G.who.filter((p, i) => !p.bot && i !== G.i && p.u !== undefined).slice(0, 3).forEach(async (p, i) => { const l = lookOf(p.u), tag = JSON.stringify(l) + nameOf(p); let b = mates[p.u]; if (b?.tag !== tag) { b?.drop(); delete mates[p.u]; const g = G; try { await need(l.who); } catch { return; } if (g !== G || !people[l.who]) return; b = mates[p.u] = new Bowler(scene, people, l.who, bowlKit(l), nameOf(p)); b.tag = tag; } b.x = SPOTS[i][0]; b.z = SPOTS[i][1]; b.face = b.turn = Math.PI - 0.25; b.show(true); }); }
-function drawMenu() { fig.glass.visible = false;
+function drawMenu() { litUp(); fig.glass.visible = false;
   const g = pageC.getContext('2d'); buttons = []; if (leaving()) { g.clearRect(0, 0, MW, MH); waitSign(g, MW, MH, 'Main menu', FACE, C.orange); pageT.needsUpdate = true; return; } g.clearRect(0, 0, MW, MH); backing(g, MW, MH, C.orange); g.textBaseline = 'middle';
   const text = (s, x, y, size = 40, color = '#b6bfd0', align = 'left', weight = 600, w = MW - 100) => { g.textAlign = align; g.font = `${weight} ${size}px ${FACE}`; g.fillStyle = color; g.fillText(s, x, y, w); };
-  const button = (label, x, y, w, h, fn, o = {}) => { const i = buttons.push({ label, x, y, w, h, fn }) - 1, hot = i === hover; const ink = shape(g, x, y, w, h, { on: o.on, main: o.main, red: /quit|leave|finish|save and go|back to the show/i.test(label) && o.color, fill: o.color, hot, accent: C.orange, ink: '#fff' }); text(label, o.sub ? x + 30 : x + w / 2, y + h / 2 - (o.sub ? 20 : 0) + 2, o.size || 44, ink, o.sub ? 'left' : 'center', 800, w - 36); if (o.sub) text(o.sub, x + 30, y + h / 2 + 30, 32, o.on ? '#4a5263' : o.main ? '#ffe6dc' : '#b6bfd0', 'left', 600, w - 50); };
+  const button = (label, x, y, w, h, fn, o = {}) => { const i = buttons.push({ label, x, y, w, h, fn }) - 1, hot = false; const ink = shape(g, x, y, w, h, { on: o.on, main: o.main, red: /quit|leave|finish|save and go|back to the show/i.test(label) && o.color, fill: o.color, hot, accent: C.orange, ink: '#fff' }); text(label, o.sub ? x + 30 : x + w / 2, y + h / 2 - (o.sub ? 20 : 0) + 2, o.size || 44, ink, o.sub ? 'left' : 'center', 800, w - 36); if (o.sub) text(o.sub, x + 30, y + h / 2 + 30, 32, o.on ? '#4a5263' : o.main ? '#ffe6dc' : '#b6bfd0', 'left', 600, w - 50); };
   const title = s => { text(s, 60, 92, 74, '#f5f7fb', 'left', 800, MW - 120); }, to = p => () => { page = p; hover = -1; };
   if (page === 'home') {
     title('Bowling'); button('Your player', 60, 164, 880, 106, () => { mug = lookOf(me().id); model?.drop(); model = null; page = 'you'; hover = -1; }, { size: 1 }); { const k = lookOf(me().id).who; g.fillStyle = C.mustard; g.beginPath(); g.roundRect(60, 164, 880, 106, 20); g.fill(); head(g, k, 70, 171, 92); text(`You are ${nameIt(k, 0)}`, 184, 202, 46, '#10151f', 'left', 900, 700); text('Tap to change your player', 184, 244, 28, '#4a5263', 'left', 700, 700); } const who = party().map(nameOf); let y = 288; const gap = S.game ? 116 : 136, row = (l, s, f, o) => { button(l, 60, y, 880, gap - 18, f, { sub: s, ...o }); y += gap; };
@@ -205,7 +206,7 @@ function drawMenu() { fig.glass.visible = false;
     const R = G.result; title(R.title); R.rows.forEach(([n, v, sub], i) => { const y = 250 + i * 150; g.fillStyle = i ? '#232c3b' : '#33405a'; g.beginPath(); g.roundRect(60, y - 62, 880, 132, 20); g.fill(); text(n, 100, y - (sub ? 18 : 0), 54, '#fff', 'left', 800, 560); if (sub) text(sub, 100, y + 36, 32, '#b6bfd0', 'left', 600, 600); text(String(v), 900, y + 4, 86, '#ffe08a', 'right', 900); }); if (R.note) text(R.note, MW / 2, 250 + R.rows.length * 150 + 10, 42, C.mustard, 'center', 800); if (G.net) { const N = net.own; if (net.up) button(N.mine() ? `Waiting for ${net.who().replace(/^Your/, 'your')}` : N.theirs() ? `${net.who()} wants to play again` : 'Play again', 60, 960, 880, 120, N.again, { main: !N.mine() }); else { text(net.note(), MW / 2, 920, 36, C.mustard, 'center', 700); button('Find another player', 60, 960, 880, 120, () => { toMenu(); net.join(false, '', true); K.go('online'); }, { main: true }); } button(net.up ? 'Leave' : 'Menu', 60, 1100, 880, 100, () => toMenu()); } else { if (G.notes) { const y = 520; G.notes.aims.forEach((q, i) => { text(G.notes.met[i] ? 'Done' : 'Missed', 60, y + i * 58, 40, G.notes.met[i] ? '#8dffb0' : '#ff9d7a', 'left', 800, 150); text(`Goal: ${q.text}`, 226, y + i * 58, 40, '#fff', 'left', 600, 710); }); G.notes.lines.forEach((q, i) => text(q, 60, y + 138 + i * 58, 40, i ? '#fff' : C.mustard, 'left', 800, 880)); }
       if (LK.news.length) text(`New: ${LK.news.join(', ')}`, MW / 2, 906, 38, '#8dffb0', 'center', 800, 880); button(R.next || 'Play again', 60, 960, 880, 120, () => { if (G.career) { toMenu(); K.go('career'); } else start(G.mode); }, { main: true }); button('Menu', 60, 1100, 880, 100, () => toMenu()); }
   }
-  pageT.needsUpdate = true;
+  pageT.needsUpdate = true; litUp(buttons[hover]);
 }
 // ---------- pictures for the pages ----------
 let wipeAt = -99; const pics = {}, alleyPic = k => pics[k] ??= (() => { const i = new Image(); i.onload = () => { i.ok = true; if (menuOpen()) drawMenu(); }; i.src = new URL(`./pics/${k}.webp`, import.meta.url).href; return i; })(), lockAt = (g, x, y, s) => { g.save(); g.translate(x, y); g.scale(s, s); g.strokeStyle = '#e8edf5'; g.lineWidth = 8; g.beginPath(); g.arc(0, -10, 15, Math.PI, 0); g.stroke(); g.fillStyle = '#e8edf5'; g.beginPath(); g.roundRect(-24, -10, 48, 38, 8); g.fill(); g.fillStyle = '#10151f'; g.beginPath(); g.arc(0, 7, 5, 0, 7); g.fill(); g.restore(); };
@@ -414,7 +415,7 @@ function controls(dt) {
   if (menuOpen()) for (const h of hands) if (h.src && (aimFrom(h), hover >= 0)) break; if (fresh > 0 && (fresh -= dt) <= 0) recentre();
 }
 function aimFrom(h) { h.c.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.c.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.c.matrixWorld); aimMenu(); }
-function aimMenu() { panel.updateWorldMatrix(true, false); const hit = ray.intersectObject(panel)[0]; let n = -1; if (hit) { const x = hit.uv.x * MW, y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; if (n >= 0) { sfx.hover(); for (const h of hands) if (h.src && inXR()) { F.play(h, 'tick', 0.6); break; } } drawMenu(); } }
+function aimMenu() { panel.updateWorldMatrix(true, false); const hit = ray.intersectObject(panel)[0]; let n = -1; if (hit) { const x = hit.uv.x * MW, y = (1 - hit.uv.y) * MH; n = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); } if (n !== hover) { hover = n; if (n >= 0) { sfx.hover(); for (const h of hands) if (h.src && inXR()) { F.play(h, 'tick', 0.6); break; } } } litUp(buttons[hover]); }
 function clickMenu() { const b = buttons[hover]; if (!b) return; sfx.click(); b.fn(); if (menuOpen() || state === 'over') { if (!inXR()) hover = -1; drawMenu(); } }
 
 // ---------- mouse and touch: the ball follows your finger, and a flick sends it ----------
@@ -492,7 +493,7 @@ function filmYou() {
 }
 function render() { film++; const busy = lane.ball || lane.job || replay.on; if (!busy && state === 'ready' && inXR() && !menuOpen()) { if (film % 6 === 0 && !filmYou()) A.film(); } else if (film % (busy ? 2 : 20) === 0 && (inXR() || camera.position.z > -5)) { if (replay.on && inXR()) replay.show(A, ball, A.film); else A.film(); } renderer.render(scene, camera); }
 const clock = new THREE.Clock(); const hurry = () => G && !menuOpen() && !G.net && bot() && (pressing || hands.some(h => h.src?.gamepad?.buttons[0]?.pressed)); let pressing = false; addEventListener('pointerdown', () => { pressing = true; }); for (const k of ['pointerup', 'pointercancel', 'blur']) addEventListener(k, () => { pressing = false; });
-const loop = () => { const dt = clock.getDelta(); care.tick(dt); steady(tick, dt); if (hurry()) for (let i = 0; i < 3; i++) steady(tick, Math.min(dt, 0.02)); steady(render); }; renderer.setAnimationLoop(loop);
+const loop = () => { const dt = clock.getDelta(); care.tick(dt); steady(tick, dt); if (hurry()) for (let i = 0; i < 3; i++) steady(tick, Math.min(dt, 0.02)); steady(early, renderer, scene); steady(render); shown(); }; renderer.setAnimationLoop(loop);
 const fit = () => { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 66 : 55; camera.updateProjectionMatrix(); if (!inXR()) renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', fit); fit(); screenCamera(9);
 A.glow(S.glow); A.theme(LK.open('place', S.alley) ? S.alley : 'retro'); A.dress(S.ball, LK.open('gear', S.look) ? S.look : 'own'); sheet();
 
