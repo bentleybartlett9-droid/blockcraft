@@ -23,7 +23,7 @@ export function online(K, o) {
   N.left = () => { if (N.live || N.up) shut(); note = ''; }; // you went back to the menu
   // ---------- joining up ----------
   function join(host, code, quick, wide) {
-    shut(); typed = ''; note = wide ? 'Looking in other regions too. Expect some lag.' : quick ? 'Looking for a player' : host ? 'Waiting for your friend' : 'Connecting'; const me = room = { host, code, quick, wide }; if (quick && !wide) setTimeout(() => { if (room === me && !N.up) { me.offer = true; look(); } }, 20000); /* nobody near by: ask before going further */ N.name = ''; mine = theirs = false; let met = false;
+    shut(); typed = ''; note = wide ? 'Looking in other regions too. Expect some lag.' : quick ? 'Looking for a player' : host ? 'Waiting for your friend' : 'Connecting'; const me = room = { host, code, quick, wide }; if (quick && !wide) setTimeout(() => { if (room === me && !N.up) { me.offer = true; look(); } }, 60000); /* nobody near by: ask before going further */ N.name = ''; mine = theirs = false; let met = false;
     const on = {
       wait: () => { if (room !== me) return; if (quick) note = wide ? 'Waiting for someone from any region. Expect some lag.' : 'Nobody is waiting yet. You are first in line.'; look(); },
       open: h => { if (room !== me) return; if (quick) me.host = h; N.host = me.host; N.up = true; since = 0; N.seen = null; note = 'Connected'; raw({ k: 'hi', v: o.v, n: quick || K.me() === 'You' ? '' : K.me(), look: { ...K.hero.look(), left: (K.S.bats || K.S.hand) === 'left' } }); if (!quick && canTalk()) { N.voice = openVoice(raw, N.host, { change: look }); N.voice.volume(set().hear ?? 1); talkOn(); } sfx.cheer(0.4, 1); look(); },

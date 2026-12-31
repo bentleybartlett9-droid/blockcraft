@@ -1423,7 +1423,7 @@ function connect(host, code, o = {}) {
       if (was && !ended) { paused = false; result = null; popup.visible = false; timers = []; game = match = null; look = ''; dress(S.mode); page = o.tour !== undefined ? 'tour' : 'friends'; toMenu(); } else if (menuOpen()) drawMenu(); // if the match was already over, leave the result up
     },
   };
-  if (o.quick && !o.wide) setTimeout(() => { if (room === me && !net) { me.offer = true; if (menuOpen()) drawMenu(); } }, 20000); // nobody near by: ask before going further
+  if (o.quick && !o.wide) setTimeout(() => { if (room === me && !net) { me.offer = true; if (menuOpen()) drawMenu(); } }, 60000); // nobody near by: ask before going further
   me.link = o.quick ? findMatch(S.together ? 'team' : 'versus', on, o.wide) : openLink(host, code, on, o.tour !== undefined);
 }
 // Voice chat, with friends only: never with a stranger from Find a player. Off until you turn it on.
