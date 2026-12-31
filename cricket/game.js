@@ -1589,6 +1589,7 @@ function pcCamera(dt) {
 const shotP = new THREE.Vector3(), shotL = new THREE.Vector3(), airHead = new THREE.Vector3(); let hitAt = 0;
 function onAir(dt) {
   const real = tv.due(dt, camera); if (!real) return; const xr = renderer.xr.isPresenting, s = off(), bw = bowling(), menuing = menuOpen() || state === 'title';
+  if (xr && menuOpen()) return; // with a menu up in the headset the big screen holds its picture: drawing it again may be what made menus flash
   if (state === 'replay') { if (xr) { tv.picture(replay.screen.children[1].material); return; } tv.aim('replay' + Math.random(), 0, replay.cam.position, shotL.set(0, 0, -5).applyQuaternion(replay.cam.quaternion).add(replay.cam.position), replay.cam.fov); tv.draw([hud, popup]); return; }
   airHead.copy(replay.head()); const man = bw && !striker.hidden ? shotL.set(striker.pos.x, 1.2, striker.pos.z) : shotL.set(airHead.x, clamp(airHead.y - 0.42, 0.9, 1.5), airHead.z);
   if (menuing) { const a = time * 0.05; tv.aim('ground', real, shotP.set(Math.sin(a) * 50, 15, Math.cos(a) * 50), shotL.set(0, 2, -8), 46); }

@@ -16,6 +16,7 @@ export function buildYou(o) {
     if (held !== o.holds()) o.bat.userData.set(held = o.holds()); busy = ''; const b = bodies[who] ??= (squad ??= Object.assign(new Squad(spin, o.assets)), squad.blobs.visible = false, new Body(squad, o.kit(), who + 'bat')); if (b === body) return;
     body?.p.show(false); body = b; b.p.show(true); if (b.p.asked !== o.kit()) b.p.kit(o.kit()); spin.rotation.y = 0; spin.updateMatrixWorld(true); o.bat.visible = true; b.pose(HEAD, o.bat, false, null); const x = b.p.root.position.x, z = b.p.root.position.z; for (const c of [b.p.root.position, o.bat.position]) { c.x -= x; c.z -= z; } b.held = o.bat.position.clone(); o.bat.position.copy(BAT);
   }
+  let seen = '', stood = null, drawn = 0;
   const Y = {
     hide() { fig.glass.visible = false; },
     pick(who) { wearing({ ...myLook(), ...pickOne(who) }); o.picked(who); },
@@ -33,7 +34,7 @@ export function buildYou(o) {
       fig.glass.position.set((X + W / 2 - MW / 2) * u, (MH / 2 - Y0 - 50 - (H - 50) / 2) * u, 0.002); fig.glass.scale.set(W * u, (H - 50) * u, 1); fig.cam.aspect = W / (H - 50); fig.glass.visible = true; text(`You are ${nameOf(who)}`, X + W / 2, Y0 + 38, 40, '#ffc93c', W - 30, 900, 'center'); stand(who); if (busy) text('Getting them ready', X + W / 2, Y0 + H - 36, 28, '#fff', W - 20, 600, 'center');
       text(about(who) || 'Wears your team colours. The same player as in the other sports.', 44, 646, 30, about(who) ? '#ff8fd0' : '#c9d4f4', 880, 600); foot(who);
     },
-    tick(dt, open, xr) { if (!open) { fig.glass.visible = false; return; } if (!fig.glass.visible || !body || (xr && ++n % 2)) return; t += dt * (xr ? 2 : 1); spin.rotation.y = Math.PI + Math.sin(t * 0.7) * 0.85; o.bat.position.copy(body.held); const own = STARS[myLook().who]?.pose; o.bat.visible = !own; if (own && body === bodies[myLook().who]) { body.p.root.position.set(0, 0, 0); body.p.root.rotation.set(0, Math.PI, 0); own(body.p.root, o.assets.models[myLook().who + 'bat'].scene, t); } const c = fig.cam, tall = Math.max(2.02, 1.15 / c.aspect), d = 7; c.fov = 2 * Math.atan(tall / 2 / d) * 180 / Math.PI; c.position.set(0, 1.35, d); c.lookAt(0, tall / 2 - 0.12, 0); c.updateProjectionMatrix(); fig.snap(); },
+    tick(dt, open, xr) { if (!open) { fig.glass.visible = false; return; } if (!fig.glass.visible || !body) return; if (xr) { const k = myLook().who + o.holds(); if (k !== seen || body !== stood) { seen = k; stood = body; drawn = 0; } if (drawn > 60 || ++n % 2) return; drawn++; } /* in the headset they turn for a moment and then stand still */ t += dt * (xr ? 2 : 1); spin.rotation.y = Math.PI + Math.sin(t * 0.7) * 0.85; o.bat.position.copy(body.held); const own = STARS[myLook().who]?.pose; o.bat.visible = !own; if (own && body === bodies[myLook().who]) { body.p.root.position.set(0, 0, 0); body.p.root.rotation.set(0, Math.PI, 0); own(body.p.root, o.assets.models[myLook().who + 'bat'].scene, t); } const c = fig.cam, tall = Math.max(2.02, 1.15 / c.aspect), d = 7; c.fov = 2 * Math.atan(tall / 2 / d) * 180 / Math.PI; c.position.set(0, 1.35, d); c.lookAt(0, tall / 2 - 0.12, 0); c.updateProjectionMatrix(); fig.snap(); },
     get body() { return body; }, fig, special: who => !!STARS[who],
   };
   return Y;
