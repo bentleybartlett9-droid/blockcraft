@@ -645,7 +645,7 @@ const bowlX = () => S.round ? -0.78 : 0.6; // which side of the stumps you bowl 
 // A few steps further out than their mark, for the ones who walk in with the bowler.
 const stepBack = f => { const d = Math.hypot(f.home.x, f.home.z), k = 1 + 2.3 / d; return f.role !== 'field' || yard().r || d < 17 || P.radius(f.home) > P.FIELD.r - 7 ? null : { x: f.home.x * k, z: f.home.z * k }; };
 const easy = (d, v) => d / (d / v + 0.55); // room to get going and to slow down, so nobody has to go faster than v in the middle
-const goHome = (p, speed = 6) => { const h = p.back || p.home, d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z); if (d > 0.15) p.runTo(h.x, h.z, easy(d, Math.max(Math.min(speed, 1.6 + d * 0.5), Math.min(7, d / 3.6))), 'idle'); else { p.target = p.focus = null; p.setMode('idle'); } };
+const goHome = (p, speed = 6) => { const h = p.back || p.home, d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z); if (d > 0.15) p.runTo(h.x, h.z, easy(d, Math.max(Math.min(speed, 2.6 + d * 0.8), Math.min(9, d / 2.2))), 'idle'); else { p.target = p.focus = null; p.setMode('idle'); } };
 
 // ---------- match flow ----------
 let T = 0, delivery = null, D = null, path = null, plan = null, hitInfo = null, carry = null, timers = [];
@@ -796,8 +796,8 @@ function newBall() {
   D.wide = (!game.solo || game.f.chase) && Math.random() < 0.03; if (D.wide) Object.assign(D, { line: off() * 1.2, swing: 0, turn: 0 });
   condition(D);
   if (game.powerplay || match.atBreak || match.balls === 0) world.setWear(game.wear); setField(D.kind); setGate();
-  const st = action(D), b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 6); act.between();
-  names(); for (const f of [...fielders, umpire]) if (f !== bowler) { f.back = stepBack(f); goHome(f, f.role === 'field' ? 5.2 : f === umpire ? 1.7 : 2.6); }
+  const st = action(D), b0 = bowler.bowlPos(-st.time, st); bowler.home = b0; goHome(bowler, 8); act.between();
+  names(); for (const f of [...fielders, umpire]) if (f !== bowler) { f.back = stepBack(f); goHome(f, f.role === 'field' ? 8 : f === umpire ? 3 : 4); }
   state = 'ready'; T = 0; taps = 0; drawScore();
   let shift = ''; { const m = mind() && setMen, i = m ? m.moved.find(i => !setTold.includes(`${m.F[i]}`)) : undefined; if (i !== undefined) { shift = placeName(m.F[i]).toLowerCase(); setTold = m.moved.map(j => `${m.F[j]}`).join(' '); } }
   const q = match.bowler, own = P.STYLES[facing().st], newOne = q && own && !met.startsWith(q.n + own.name); callBetween(newBat ? 'newbat' : shift && box.has('field') ? 'field' : newOne && match.balls && odds(0.6) ? own.kind === 'spin' ? 'bowl.spin' : own.speed > 1.05 ? 'bowl.quick' : 'bowl.pace' : ''); if (newBat) { newBat = false; show(`${match.striker.n} is in`, `You are the next batter. ${match.runs}/${match.wickets}`, '#fff', 2.2); }
@@ -908,6 +908,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   if (net && !net.owner) return; // the batter's headset keeps the score
   const pupil = !r.wide && D && mind(); if (pupil) learn.note(pupil, D, off(), { runs: r.runs || 0, wicket: r.wicket && !r.runout && r.how !== 'hw', missed: !hitInfo, a: hitInfo ? Math.atan2(hitInfo.v.x * off(), -hitInfo.v.z) * 180 / Math.PI : undefined, far: r.runs >= 4 });
   if (worthReplay(r)) { replay.until(r.runs === 6 ? 1.3 : r.runs === 4 ? 0.7 : 1.1); replay.of = { kind: r.wicket ? 'out' : r.runs === 6 ? 'six' : 'four', big, small: r.runs === 6 ? `${small}` : small }; if (!r.wicket) wait = 2.6; } else { replay.drop(); replay.of = null; }
+  wait *= r.wicket || r.runs >= 4 ? 0.7 : 0.55; // less standing about: the big moments keep a bit longer to enjoy
   if (bw && !net && !striker.hidden && !wicket) after(0.4, batterBack);
   if (bw && !net && game.mode !== 'zones' && !r.wide) { if (quickest) small = `Your fastest yet: ${last.speed}!`; else if (hitInfo) small = `Your ball ${last.speed}. ${small}`; if (D && !quickest && !wicket && D.off) small += `, ${D.off}`; match.dots = r.runs || wicket ? 0 : (match.dots || 0) + 1; if (delivery?.bounceAt || D?.arrive) guide.spot(delivery?.bounceAt || { x: D.line, z: -D.length }, r); const who = batterOf(); if (who && !who.known && !wicket && !hitInfo && suits(D, who.t) < 0) { who.b.read = true; small = `He hates ${TASTES[who.t.hates].say}`; } match.hat = wicket ? (match.hat || 0) + 1 : 0; if (wicket) { buzz(1, 280); after(0.35, () => buzz(0.7, 160)); } }
   const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r, b0 = bt?.r; noteShot(r, bt); if (game.mode === 'round') { const n = scorePart(r); if (n) { if (r.runs < 4) big = `${n.name}!`; small = n.left ? `${r.runs < 4 ? '' : n.name + '. '}${n.left} part${n.left === 1 ? '' : 's'} to go` : 'That is all the way round!'; color = '#7df0ae'; } } if (r.wide) match.add({ wide: true }); else match.add(r);
@@ -1649,7 +1650,7 @@ function simulate(dt) {
   if (state !== stuckIn) { stuckIn = state; stuck = 0; } stuck += dt;
   if (stuck > 25 && T > 25 && !net && ['ball', 'play', 'field', 'done', 'over'].includes(state)) { console.warn('Ball abandoned in', state); T = stuck = 0; if (match.done) endInnings(); else nextBall(); return; } // never leave a match stuck
   for (const t of timers.slice()) { t.t -= dt; if (t.t <= 0 && timers.includes(t)) { timers.splice(timers.indexOf(t), 1); safely(t.fn); } }
-  if (state === 'ready') { const st = action(D), b = bowler; if (tapping() && taps < 2) { if (T > 0.9 && !popup.visible) { if (match.balls < 2 && !match.over.length) show('Tap your bat twice', 'Hit the ground two times when you are ready', '#ffc93c', 30); else show('', 'Tap your bat twice', '#fff', 30); } } else if (T > (tapping() ? 0.5 : 1.3) && (!b.target && fielders.every(f => !f.target || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < st.time * 4) || T > 5.5)) startRunup(); } // he waits for his field, within reason
+  if (state === 'ready') { const st = action(D), b = bowler; if (tapping() && taps < 2) { if (T > 0.9 && !popup.visible) { if (match.balls < 2 && !match.over.length) show('Tap your bat twice', 'Hit the ground two times when you are ready', '#ffc93c', 30); else show('', 'Tap your bat twice', '#fff', 30); } } else if (T > (tapping() ? 0.5 : 1.3) && (!b.target && fielders.every(f => !f.target || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < st.time * 4) || T > 3.2)) startRunup(); } // he waits for his field, within reason
   else if (state === 'runup') {
     if (!replay.rolling && T > -0.9 && T < 0 && !net) replay.begin(); bowler.bowl(Math.min(T, 0), action(D)); const f = Math.floor(bowler.pos.z / (action(D).stride / 2)); if (f !== stepPhase) { stepPhase = f; sfx.step(); }
     if (T >= 0) { const late = T; release(0); planShot(); if (late > 0) stepBall(late); }
