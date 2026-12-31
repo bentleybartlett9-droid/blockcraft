@@ -24,7 +24,7 @@ export function seat(renderer) {
 export function rise(eyes, dt) {
   if (!base) return false; const real = eyes - lift; t += dt; lo = Math.min(lo, real); hi = Math.max(hi, real); still += dt; if (hi - lo > 0.04) { lo = hi = real; still = 0; }
   const first = t < 1e6; if (first ? still < 0.5 && t < 4 : still < 0.8 || real < was + 0.2) return false; // later on, only somebody who has stood up counts: a crouch is part of the game
-  t = 1e6; was = real; const own = xr.getEnvironmentBlendMode?.() === 'alpha-blend' && real > 1.35 && real < 1.95, /* in your own room the real floor is the floor, unless you are sitting or it is plainly wrong */ v = own ? 0 : Math.round(Math.min(1.7, Math.max(-0.6, EYES - real)) * 100) / 100; if (v === lift) return false;
+  t = 1e6; was = real; const own = xr.getEnvironmentBlendMode?.() === 'alpha-blend' && (!globalThis.shedOne?.app || globalThis.shedOne.see?.()) && real > 1.35 && real < 1.95, /* in your own room the real floor is the floor, unless you are sitting or it is plainly wrong */ v = own ? 0 : Math.round(Math.min(1.7, Math.max(-0.6, EYES - real)) * 100) / 100; if (v === lift) return false;
   lift = v; xr.setReferenceSpace(v ? base.getOffsetReferenceSpace(new XRRigidTransform({ x: 0, y: -v, z: 0 })) : base); return true;
 }
 

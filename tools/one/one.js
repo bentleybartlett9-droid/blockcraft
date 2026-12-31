@@ -5,7 +5,7 @@ const W = window, D = document, TRY = !new URL('.', import.meta.url).pathname.in
   SLOW = 45000; // a sport that has not shown up by now is not coming
 const NAMES = { hub: 'Main menu', cricket: 'Cricket', bowling: 'Bowling', tennis: 'Tennis', baseball: 'Baseball', tabletennis: 'Table tennis', darts: 'Darts', bowls: 'Lawn bowls' };
 let next = null, failing = false, early = !!W.shedGranted, up = false, own = null, session = null, busy = false; const note = (...a) => { one.log.push([Math.round(performance.now()), ...a]); if (one.log.length > 60) one.log.shift(); };
-const one = W.shedOne = { log: [], go, get session() { return session; }, get sport() { return own?.name; } };
+const one = W.shedOne = { app: /[?&]app\b/.test(location.search) || 'getDigitalGoodsService' in W, see: null, log: [], go, get session() { return session; }, get sport() { return own?.name; } };
 
 // ---------- everything a sport sets going is written down, so that it can all be stopped ----------
 const listen = EventTarget.prototype.addEventListener, unlisten = EventTarget.prototype.removeEventListener; let ours = 0; const quietly = f => { ours++; try { return f(); } finally { ours--; } };
@@ -37,7 +37,7 @@ function engine(o) {
   R = quietly(() => new THREE_.WebGLRenderer(o)); const xr = R.xr, set = xr.setSession.bind(xr), size = R.setSize.bind(R), ratio = R.setPixelRatio.bind(R), held = xr.getSession.bind(xr), scale = xr.setFramebufferScaleFactor.bind(xr); const pace = xr.setAnimationLoop.bind(xr); spin = R.setAnimationLoop.bind(R); loop = f => { drawing = f && ((...a) => { try { f(...a); } catch (e) { if (!f.told) { f.told = true; note('drawing', e?.message); console.error(e); } } }); /* one bad picture must not stop all the pictures after it */ (held() ? pace : spin)(drawing); }; // in VR only the headset says when to draw. Asking three.js itself for a new loop would start the flat page's one as well, and two drawing over each other flash
   look = Object.fromEntries(keep.map(k => [k, R[k]])); look.shade = Object.fromEntries(shade.map(k => [k, R.shadowMap[k]])); look.loud = Object.fromEntries(Object.entries(xr._listeners || {}).map(([k, l]) => [k, [...l]]));
   R.setAnimationLoop = f => { turn = f; if (!session || inside) loop(f); }; xr.setFramebufferScaleFactor = v => { if (!held()) scale(v); };
-  const draw = R.render; R.render = (s, c) => { draw.call(R, s, c); if (xr.enabled && session) beat = 0; }; // only a picture that really was drawn for the headset counts
+  const draw = R.render; R.render = (s, c) => { draw.call(R, s, c); if (xr.enabled && session) { beat = 0; if (one.app && xr.isPresenting && !one.see?.() && xr.getEnvironmentBlendMode() === 'alpha-blend') solid(); } }; // only a picture that really was drawn for the headset counts
   R.forceContextLoss = () => {}; R.dispose = () => {};
   R.setSize = (...a) => { if (!session) size(...a); }; R.setPixelRatio = v => { if (!session) ratio(v); };
   xr.getSession = () => inside ? held() : null; // a sport that is still loading is not in VR yet
@@ -53,6 +53,8 @@ const T = new Proxy({}, { get: (_, k) => k === 'WebGLRenderer' ? Make : k === '_
 function Make(o) { return engine(o); }
 
 // ---------- the loading sign: drawn by the same renderer, in a room of its own ----------
+// The app was opened see-through, for your own room, but this is not your own room: fill in every place the real world would show.
+const solid = () => { const c = R.state.buffers.color, g = R.getContext(); c.setMask(true); c.setClear(0, 0, 0, 1); g.colorMask(false, false, false, true); g.clear(g.COLOR_BUFFER_BIT); g.colorMask(true, true, true, true); };
 let sign = null; const plate = name => {
   if (!sign) { const c = quietly(() => D.createElement('canvas')); c.width = 1024; c.height = 512; const t = new THREE_.CanvasTexture(c); t.colorSpace = THREE_.SRGBColorSpace; const scene = new THREE_.Scene(); scene.background = new THREE_.Color(0x243044); const at = new THREE_.Group(), m = new THREE_.Mesh(new THREE_.PlaneGeometry(2, 1), new THREE_.MeshBasicMaterial({ map: t, toneMapped: false })); at.add(m); scene.add(at); const dots = [-1, 0, 1].map(i => { const d = new THREE_.Mesh(new THREE_.CircleGeometry(0.024, 20), new THREE_.MeshBasicMaterial({ color: 0xffc93c, toneMapped: false })); d.position.set(i * 0.1, -0.33, 0.01); at.add(d); return d; }); const cam = new THREE_.PerspectiveCamera(60, 1, 0.05, 50); sign = { c, t, scene, at, m, dots, cam, n: 0, mine: new Set() }; }
   const g = sign.c.getContext('2d'); g.fillStyle = '#10182a'; g.fillRect(0, 0, 1024, 512); g.strokeStyle = '#ffc93c'; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 504); g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = '800 120px system-ui,sans-serif'; g.fillText(name, 512, 220, 960); g.fillStyle = '#c6cfde'; g.font = '600 48px system-ui,sans-serif'; g.fillText('Loading', 512, 310); sign.t.needsUpdate = true; sign.set = false;
@@ -86,7 +88,7 @@ const heads = new Set(), names = new Set();
 const gone = a => { const b = a?.buffer; if (b?.byteLength > 65536) try { structuredClone(b, { transfer: [b] }); } catch { /* shared, or gone already */ } };
 const hollow = x => { if (x.isBufferGeometry) { for (const k in x.attributes) gone(x.attributes[k].array ?? x.attributes[k].data?.array); gone(x.index?.array); for (const k in x.morphAttributes) for (const m of x.morphAttributes[k]) gone(m.array); } else if (x.isTexture && !x.isRenderTargetTexture) { const i = x.image; if (i?.close) i.close(); else if (i?.getContext) { if (i.width * i.height > 65536) i.width = i.height = 0; } else if (i instanceof HTMLImageElement) i.src = ''; else gone(i?.data); } };
 function clear() {
-  const o = own; if (!o) return; o.dead = true;
+  one.see = null;  const o = own; if (!o) return; o.dead = true;
   for (const [q, t, f] of o.ears) if (q === W && t === 'pagehide') try { f.call(W, new PageTransitionEvent('pagehide', { persisted: false })); } catch (e) { note('bye', e.message); } // it saves, and hangs up
   own = null; for (const [q, t, f, x] of o.ears) try { unlisten.call(q, t, f, x); } catch { /* gone */ }
   for (const id of o.waits) clearTimeout(id); for (const id of o.beats) clearInterval(id); try { speechSynthesis.cancel(); } catch { /* no voice */ }
@@ -111,7 +113,7 @@ async function start(name, end) {
 }
 // Off to another sport. url: the same as on the web, ../cricket/ or ../tennis/?x#showdown
 async function go(url) {
-  if (failing) return; if (busy) { next = url; return; } busy = true; next = null; if (session && R.xr.getEnvironmentBlendMode() === 'alpha-blend') await shut(); const had = !!session; const u = new URL(url || './', HERE + (own?.name || 'hub') + '/'), name = u.pathname.split('/').filter(Boolean).pop(), t = setTimeout(() => fail(`${name} took too long`), SLOW); note('off to', name); if (had) step('picked', name);
+  if (failing) return; if (busy) { next = url; return; } busy = true; next = null; if (!one.app && session && R.xr.getEnvironmentBlendMode() === 'alpha-blend') await shut(); const had = !!session; const u = new URL(url || './', HERE + (own?.name || 'hub') + '/'), name = u.pathname.split('/').filter(Boolean).pop(), t = setTimeout(() => fail(`${name} took too long`), SLOW); note('off to', name); if (had) step('picked', name);
   try {
     if (session) { plate(NAMES[name] || 'Shed Sports'); sign.n = 0; }
     clear(); inside = false; if (session) { R.xr.isPresenting = true; loop(drawSign); const n = one.frames || 0, t0 = performance.now(); while (session && (one.frames || 0) < n + 3 && performance.now() - t0 < 2500) await new Promise(r => setTimeout(r, 20)); if (session && (one.frames || 0) < n + 3) throw Error('the sign did not show'); step('sign up'); R.xr.isPresenting = false; }
@@ -123,4 +125,7 @@ async function go(url) {
 }
 listen.call(D, 'click', e => { const a = e.target.closest?.('nav a'); if (a && a.origin === location.origin) { e.preventDefault(); e.stopPropagation(); go(a.href); } }, true);
 for (const n of D.head.children) heads.add(n); for (const k of Object.keys(W)) names.add(k); names.add('cameIn'); names.add('Peer'); names.add('peerjs'); names.add('__kept');
-cut(); go(HERE + 'hub/' + location.search + location.hash);
+// In the app VR can never be stopped and started again: the headset shuts an app that leaves VR. So your own room waits for the next time the app is opened, that once, and it opens there.
+const WAIT = 'shedOwnRoom'; one.later = on => { try { if (on) localStorage.setItem(WAIT, '1'); else localStorage.removeItem(WAIT); } catch { /* private window */ } };
+let room = false; try { room = one.app && localStorage.getItem(WAIT) === '1'; } catch { /* private window */ } one.later(false); if (room) note('own room this time');
+cut(); go(HERE + (room ? 'tabletennis/' : 'hub/') + location.search + location.hash);
