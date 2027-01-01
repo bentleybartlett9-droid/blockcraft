@@ -28,4 +28,4 @@ It installs next to your current app, not over it.
 - Menu: right stick up/down picks a row, left/right changes it, trigger starts.
 - Trigger: next ball. Left stick: move where you stand. B (or Y): back to the menu.
 
-If the bat sits at a funny angle, change **Grip Angle** on the **Cricket** object.
+The bat sits in your hand the same way as in the browser game. To tip it, change **Bat Lean** on the **Cricket** object.

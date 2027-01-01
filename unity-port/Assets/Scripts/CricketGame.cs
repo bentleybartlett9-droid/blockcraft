@@ -9,7 +9,25 @@ using UnityEngine.XR;
 
 public class CricketGame : MonoBehaviour
 {
-    [Tooltip("How the bat sits in your hand. Change until it feels like the browser game.")] public Vector3 gripAngle = new Vector3(-45, 0, 0);
+    [Tooltip("Degrees to tip the bat forward or back in your hand. The browser game's Bat lean.")] public float batLean = 0;
+
+    // The same grip as the browser game: blade along the way the controller's front points (45 degrees below its handle),
+    // face to the bowler when you stand side-on. This is the browser's sum, flipped over for Unity's axes.
+    static readonly Quaternion GRIP = Quaternion.Euler(45, 0, 0) * Quaternion.Euler(-90, 0, 0) * Quaternion.Euler(0, 90, 0);
+    Vector3 steadyP, rawP; Quaternion steadyQ, rawQ; bool steadied;
+
+    // Takes out the small shakes when the bat is still, and gets out of the way as soon as it moves.
+    void Steady(ref Vector3 p, ref Quaternion q, float dt)
+    {
+        if (!steadied) { steadyP = p; steadyQ = q; steadied = true; }
+        else if (dt > 0)
+        {
+            float moving = Vector3.Distance(p, rawP) / dt, turning = Quaternion.Angle(q, rawQ) * Mathf.Deg2Rad / dt;
+            steadyP = Vector3.Lerp(steadyP, p, 1 - Mathf.Exp(-2 * Mathf.PI * (7 + moving * 45) * dt));
+            steadyQ = Quaternion.Slerp(steadyQ, q, 1 - Mathf.Exp(-2 * Mathf.PI * (7 + turning * 14) * dt));
+        }
+        rawP = p; rawQ = q; p = steadyP; q = steadyQ;
+    }
 
     static readonly string[] GROUNDS = { "village", "orroroo", "mcg", "colossus" }, GROUND_NAMES = { "Village green", "Orroroo", "The big stadium", "Colossus" };
     static readonly string[] LEVEL_IDS = { "rookie", "club", "pro", "legend", "insane" };
@@ -333,12 +351,15 @@ public class CricketGame : MonoBehaviour
 
         TrackHead();
         var world = rig.TransformPoint(pos);
-        var turned = rig.rotation * rot * Quaternion.Euler(gripAngle);
-        bat.SetPositionAndRotation(world, turned);
+        var held = rig.rotation * rot;
+        var batAt = world;
+        Steady(ref batAt, ref held, Mathf.Min(Time.deltaTime, 0.05f));
+        var turned = held * GRIP * Quaternion.Euler(-batLean, 0, 0);
+        bat.SetPositionAndRotation(batAt, turned);
         InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(CommonUsages.primary2DAxis, out var move);
 
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
-        V3 h = ToGame(world); Q4 q = ToGame(turned);
+        V3 h = ToGame(batAt); Q4 q = ToGame(turned);
 
         pointer.gameObject.SetActive(state == State.Menu);
         bat.gameObject.SetActive(state != State.Menu || menu.title == "Bats");
