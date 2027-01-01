@@ -45,7 +45,7 @@ import { STARS } from './stars.js';
 import { WHO, lookOf, myLook, wearing } from '../sports/hero.js';
 import { buildYou, nameOf } from './you.js';
 import { Game, MODES, bestKey, PARTS, partOf, TEAMS, LENGTHS, lengthOf, CAMPAIGN, stage, stageResult, isOpen, today, seeded, dailyPlan, dailyGame, showGame, dailyCode, readCode, dailyDone, myMatch, goalText, goalDone, bossLevel } from './formats.js';
-import { CLUBS, NATIONS, INFO as SIDES, kitsFor, barsFor, teamPage, drawShirt } from './teams.js';
+import { CLUBS, NATIONS, INFO as SIDES, kitsFor, barsFor, teamPage, drawShirt, HOMES } from './teams.js';
 import { TIERS, clubOf, BALLS as KIT_BALLS, VINCE, newCareer, playTests, upgradeCareer, fixture, careerResult, sitOut, gear, careerBat, matchFor, E, SKILLS, TOP, stars as starsOf } from './career.js';
 import { careerPage, careerOver, goTab } from './careerpage.js';
 import { drillDone, hallPage, showPlaque } from './epicpage.js';
@@ -650,6 +650,8 @@ const goHome = (p, speed = 6) => { const h = p.back || p.home, d = Math.hypot(p.
 // ---------- match flow ----------
 let T = 0, delivery = null, D = null, path = null, plan = null, hitInfo = null, carry = null, timers = [];
 const after = (t, fn) => timers.push({ t, fn });
+// A crowd that is not yours: you are at their ground. It goes quiet when you do well.
+const awayNow = () => !!game && ((!!game.foe && HOMES[game.foe] === world.ground) || (!!game.career && !!S.career && fixture(S.career, S.level).away)), yours = () => (!bowling() && awayNow() ? 0.4 : 1);
 let milestone = { said: true }; const TONS = { 50: 'FIFTY!', 100: 'CENTURY!', 200: 'DOUBLE CENTURY!' };
 let simNext = false, declareNext = false;
 function newMatch() {
@@ -719,7 +721,7 @@ function afterBall() {
   if (declareNext && !match.done) game.declare(); declareNext = false;
   if (match.done && match.who === 'you' && !milestone.said && milestone.at) { milestone.said = true; party.mark(milestone.at, showing4()); } // you got there with the last hit of the match
   if (!match.done && match.who === 'you' && !milestone.said) { // fifties and hundreds
-    const m = milestone; m.said = true; if (m.at) { const ton = m.at >= 100; party.mark(m.at, showing4()); buzz(ton ? 0.7 : 0.4, ton ? 260 : 120, true); toast = { n: m.at, who: m.n, b: m.b }; world.call.value = 0; drawScore(); sfx.cheer(1, ton ? 5.5 : 3); world.excite.value = 1; act.milestone(m.at); if (!match.done) letOn(); show(TONS[m.at] || `${m.at} up!`, `${m.n}, from ${m.b} balls`, ton ? '#ffc93c' : '#fff', ton ? 4.6 : 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(ton ? 5.4 : 3.4, afterBall); return; }
+    const m = milestone; m.said = true; if (m.at) { const ton = m.at >= 100; party.mark(m.at, showing4()); buzz(ton ? 0.7 : 0.4, ton ? 260 : 120, true); toast = { n: m.at, who: m.n, b: m.b }; world.call.value = 0; drawScore(); sfx.cheer(ton ? 1 : yours(), ton ? 9 : 3); world.excite.value = ton ? 1 : yours(); if (ton) { sfx.team(); fireworks(); after(2.5, () => { sfx.cheer(1, 6); fireworks(); }); } act.milestone(m.at); if (!match.done) letOn(); show(TONS[m.at] || `${m.at} up!`, `${m.n}, from ${m.b} balls`, ton ? '#ffc93c' : '#fff', ton ? 4.6 : 2.8); tell([m.at === 50 ? 'fifty' : m.at === 100 ? 'hundred' : m.at === 200 ? 'double' : 'more'], { rank: 3 }); tell(['x.fifty'], { gap: 0.4, after: true }); after(ton ? 5.4 : 3.4, afterBall); return; }
   }
   if (game.career && !match.done && match.who === 'you') { const me = myMatch(game), i = (game.goals || []).findIndex((q, i) => !(game.told ??= []).includes(i) && q.k !== 'rate' && goalDone(q, me) >= q.n); if (i >= 0) { game.told.push(i); sfx.cheer(0.5, 1); show('Goal done', `${goalText(game.goals[i])[0].toUpperCase()}${goalText(game.goals[i]).slice(1)}. ${game.goals[i].coins} coins`, '#7df0ae', 1.8); after(1.7, afterBall); return; } }
   if (romp) { letOn(); if (match.done) { after(6, afterBall); return; } } // the next ball is bowled as usual while they are out there
@@ -1021,8 +1023,8 @@ function playStep(dt) {
   if (!plan) { if (k >= last) { path = { ...path }; bowled('Played on!'); } return; }
   if (T < plan.t) return;
   if (plan.type === 'gate') { if (plan.hit) { sfx.cheer(0.7, 1.5); match.hits = (match.hits || 0) + 1; } flyOn(); finish({ runs: plan.hit ? 10 : 0 }, plan.hit ? 'Through the gate!' : 'Missed the gate', info, plan.hit ? '#7df0ae' : '#fff', 2.2); }
-  else if (plan.type === 'six') { sfx.cheer(1, 3.5); bowling() ? 0 : party.six(showing4(whereTo())); world.excite.value = 1; world.call.value = 6; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
-  else if (plan.type === 'four') { sfx.cheer(0.7, 2.5); if (!bowling()) party.four(showing4(whereTo())); world.excite.value = 0.65; world.call.value = 4; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
+  else if (plan.type === 'six') { sfx.cheer(yours(), 3.5); bowling() ? 0 : party.six(showing4(whereTo())); world.excite.value = yours(); world.call.value = 6; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
+  else if (plan.type === 'four') { sfx.cheer(0.7 * yours(), 2.5); if (!bowling()) party.four(showing4(whereTo())); world.excite.value = 0.65 * yours(); world.call.value = 4; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
   else if (plan.type === 'caught') { sfx.glove(); if (R) R.over = true; hold(fielders[plan.fielder]); finish({ wicket: true, how: 'c', by: plan.fielder }, fielders[plan.fielder] === keeper ? 'Caught behind!' : 'Caught!', info); }
   else {
     const who = fielders[plan.fielder]; state = 'field'; sfx.glove(); const stumps = z => ({ x: 0, z }), goal = Math.abs(who.pos.z) < Math.abs(who.pos.z + P.PITCH) ? stumps(0) : stumps(-P.PITCH);
