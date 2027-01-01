@@ -371,7 +371,7 @@ function paintMenu() {
     if (/nets|survival|pick|slips|high/.test(game.mode) || (match.maxBalls === Infinity && !game.f.test && !bw)) add('Finish', () => { match.done = true; endInnings(); });
     head('This game', 524); const two = list.length > 1 ? 2 : 1, wide = (MW - 88 - 14 * (two - 1)) / two, tall = list.length > 6 ? 58 : 76; list.forEach(([l, fn], i) => btn(44 + (i % two) * (wide + 14), 546 + Math.floor(i / two) * (tall + 10), i === list.length - 1 && i % two === 0 ? MW - 88 : wide, tall, l, 0, fn, 0, 32));
     if (game.part) { const me = myMatch(game), y = 546 + Math.ceil(list.length / two) * (tall + 10) + 30; (game.goals || []).forEach((q, i) => { const n = goalDone(q, me); text(`${n >= q.n ? '\u2713' : '\u2022'} Goal: ${goalText(q)}. ${n} so far.`, 44, y + i * 50, 34, n >= q.n ? '#7df0ae' : '#b6bfd0'); }); }
-    btn(44, 816, MW - 88, 100, game.mode === 'show' ? 'Back to the Showdown (this go will not count)' : !kept(game) || net ? 'Quit to menu' : 'Save and quit', 0, () => { paused = again = false; page = backTo(); if (net) leaveNet(); toMenu(); home(); }, 0, 40, 1);
+    btn(44, 816, MW - 88, 100, game.mode === 'show' ? 'Back to the Showdown (this go will not count)' : !kept(game) || net ? 'Quit to menu' : 'Save and quit', 0, () => { paused = again = false; playOut(); page = backTo(); if (net) leaveNet(); toMenu(); home(); }, 0, 40, 1);
   } else if (result?.career) careerOver(d, { c: S.career, sub: `${result.sub || ''} ${game.sum().slice(0, 2).join('.  ')}`.trim(), menu: () => { page = 'play'; home(); }, go: () => { page = 'career'; goTab('next'); home(); } });
   else if (result) {
     text(result.title, 44, 60, 70, result.win ? '#ffc93c' : '#fff', MW - 420, 900); if (sheets.length) btn(1090, 20, 306, 74, 'Scorecard', 0, () => { card = 99; }, 0, 36); text(result.sub || '', 44, 176, 42, '#fff'); if (result.stars !== undefined) for (let i = 0; i < 3; i++) star(g, 1120 + i * 110, 330, 50, i < result.stars);
@@ -686,7 +686,7 @@ function netted(r) { // what that ball was worth
 }
 const whoseBat = () => { const h = game?.hs, foe = match?.who === 'foe'; if (game?.f.trio) { guestBats(game.over ? 0 : game.seat, game.ids?.[game.seat]); return; } guestBats(!!game && !game.over && (h ? (foe && h[1] !== null ? h[1] : h[0]) > 0 : game.f.duel && foe), h ? undefined : game?.ids?.[1]); }; // hs: which people a tournament match is between
 function begin(screen) { match = game.innings; dress(); bossUp(); whoseBat(); drawScore(); keep(); if (screen) { result = screen; toMenu(); } else toGuard(); }
-function resume(from = S.saves[0]) { giveBack(); from = JSON.parse(JSON.stringify(from)); wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bat.userData.set(batNow()); bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); toGuard(); }
+function resume(from = S.saves[0]) { giveBack(); from = JSON.parse(JSON.stringify(from)); wipeBat(); toCrease(); tracker.fresh(); game = Game.load(from); match = game.innings; bat.userData.set(batNow()); bossUp(); whoseBat(); result = null; toGround(game.ground || S.ground); last = { speed: '', name: '' }; caption = ''; if (!match) { begin(game.start()); return; } drawScore(); if (match.done) { endInnings(); return; } toGuard(); }
 function keep() { if (game && !net && kept(game)) putBy(game, !game.over && match ? game.save() : null); save(); } // an innings that has just ended is kept too, until the result is in; practice and friend matches leave a saved match alone
 // The Bag time button: straight out to the nets with a lend of the bag bat, and on he comes. Your own bat comes back afterwards.
 let lent = false, showing = 0; const giveBack = () => { showing++; if (lent) { lent = false; bat.userData.set(batNow()); } };
@@ -928,8 +928,11 @@ function finish(r, big, small, color = '#fff', wait = 3) {
     showOut(how, r.runout ? 'short of the crease' : r.how === 'c' ? `${who || 'the fielder'} took it on the full` : r.how === 'hw' ? 'your bat hit the stumps' : how === 'Played on' ? 'off your bat on to the stumps' : 'the ball hit the stumps', !bt ? `${match.runs}/${match.wickets}` : match.maxWickets === Infinity ? 'Only practice, so you keep batting' : `${bt.me && S.name ? S.name : bt.n} made ${bt.r} from ${bt.b} ball${bt.b === 1 ? '' : 's'}`, wait); callBall(r, big);
   } else { const three = bw && match.hat === 3; if (three) { fireworks(); sfx.cheer(1, 4); world.excite.value = 1; } show(three ? 'HAT-TRICK!' : big, small, color, wait); callBall(r, big, three); } drawScore();
   if (wicket && bt?.me && game.bye) { sfx.cheer(1, 7); world.excite.value = 1; after(1.4, () => show('Take a bow', `${bt.r}, and the whole ground is on its feet`, '#ffc93c', 4)); after(1.6, fireworks); wait = 5.4; }
+  keep(); // saved the moment it happens, so that quitting during the celebration does not bring you back
   after(wait, afterBall);
 }
+// Quitting with the ball on its way: it is played out first, so a ball that was getting you out still does.
+function playOut() { if (net || !game || !match || !kept(game)) return; for (let i = 0; i < 2400 && /^(ball|play|field)$/.test(state); i++) tick(1 / 60); }
 // ---------- the commentators ----------
 const one = a => a[Math.floor(Math.random() * a.length)], odds = p => Math.random() < p;
 const tell = (kinds, o = {}) => { const t = box.call(kinds, { ...o, on: S.voice }); if (t && !o.after) { caption = t; drawScore(); } return t; };
