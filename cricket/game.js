@@ -914,7 +914,7 @@ function finish(r, big, small, color = '#fff', wait = 3) {
   wait *= r.wicket || r.runs >= 4 ? 0.7 : 0.55; // less standing about: the big moments keep a bit longer to enjoy
   if (bw && !net && !striker.hidden && !wicket) after(0.4, batterBack);
   if (bw && !net && game.mode !== 'zones' && !r.wide) { if (quickest) small = `Your fastest yet: ${last.speed}!`; else if (hitInfo) small = `Your ball ${last.speed}. ${small}`; if (D && !quickest && !wicket && D.off) small += `, ${D.off}`; match.dots = r.runs || wicket ? 0 : (match.dots || 0) + 1; if (delivery?.bounceAt || D?.arrive) guide.spot(delivery?.bounceAt || { x: D.line, z: -D.length }, r); const who = batterOf(); if (who && !who.known && !wicket && !hitInfo && suits(D, who.t) < 0) { who.b.read = true; small = `He hates ${TASTES[who.t.hates].say}`; } match.hat = wicket ? (match.hat || 0) + 1 : 0; if (wicket) { buzz(1, 280); after(0.35, () => buzz(0.7, 160)); } }
-  const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r, b0 = bt?.r; noteShot(r, bt); if (game.mode === 'round') { const n = scorePart(r); if (n) { if (r.runs < 4) big = `${n.name}!`; small = n.left ? `${r.runs < 4 ? '' : n.name + '. '}${n.left} part${n.left === 1 ? '' : 's'} to go` : 'That is all the way round!'; color = '#7df0ae'; } } if (r.wide) match.add({ wide: true }); else match.add(r);
+  const bt = match.striker, s0 = match.who === 'you' && !gate ? bt : null, r0 = s0?.r, b0 = bt?.r; noteShot(r, bt); const lit = stoke(r); if (lit) { small = `${small ? small + '. ' : ''}${lit}`; color = '#ff9d2e'; fireworks(); sfx.cheer(1, 4); } if (game.mode === 'round') { const n = scorePart(r); if (n) { if (r.runs < 4) big = `${n.name}!`; small = n.left ? `${r.runs < 4 ? '' : n.name + '. '}${n.left} part${n.left === 1 ? '' : 's'} to go` : 'That is all the way round!'; color = '#7df0ae'; } } if (r.wide) match.add({ wide: true }); else match.add(r);
   if (match.lit?.length === 8) match.done = match.won = true;
   if (game.ground === 'orroroo' && !gate && bt && bt.r > b0) romp = Math.max(romp, reached(b0, bt.r)); if (!gate && bt && b0 < 200 && bt.r >= 200) romp = 200; else if (!gate && bt && bt.r >= 150 && bt.r < 200) bagTime.ready();
   if (rowOf !== match) { rowOf = match; inRow = 0; } if (!gate && !bw && bt) { inRow = streak(inRow, r); if (inRow && hadLouis !== match) louisTime.ready(); if (inRow >= STREAK && !romp && hadLouis !== match && !louisTime.on && !match.done) { hadLouis = match; romp = LOUIS; } } if (net && romp) { after(1.2, letOn); }
@@ -1027,7 +1027,7 @@ function playStep(dt) {
   if (!plan) { if (k >= last) { path = { ...path }; bowled('Played on!'); } return; }
   if (T < plan.t) return;
   if (plan.type === 'gate') { if (plan.hit) { sfx.cheer(0.7, 1.5); match.hits = (match.hits || 0) + 1; } flyOn(); finish({ runs: plan.hit ? 10 : 0 }, plan.hit ? 'Through the gate!' : 'Missed the gate', info, plan.hit ? '#7df0ae' : '#fff', 2.2); }
-  else if (plan.type === 'six') { sfx.cheer(yours(), 3.5); bowling() ? 0 : party.six(showing4(whereTo())); world.excite.value = yours(); world.call.value = 6; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
+  else if (plan.type === 'six') { sfx.cheer(yours(), 3.5); bowling() ? 0 : party.six(showing4(whereTo())); if (signature()) fireworks(); world.excite.value = yours(); world.call.value = 6; umpire.setMode('six'); state = 'over'; finish({ runs: 6, carry: path.carry }, 'SIX!', `${hitInfo.shot}, ${Math.round(path.carry)} metres`, '#c79bff', 3.8); flyOn(); }
   else if (plan.type === 'four') { sfx.cheer(0.7 * yours(), 2.5); if (!bowling()) party.four(showing4(whereTo())); world.excite.value = 0.65 * yours(); world.call.value = 4; umpire.setMode('four'); finish({ runs: 4 }, 'FOUR!', info, '#7df0ae', 3.2); flyOn(); }
   else if (plan.type === 'caught') { sfx.glove(); if (R) R.over = true; hold(fielders[plan.fielder]); finish({ wicket: true, how: 'c', by: plan.fielder }, fielders[plan.fielder] === keeper ? 'Caught behind!' : 'Caught!', info); }
   else {
@@ -1397,7 +1397,13 @@ function trackBat(dt) {
   if (renderer.xr.isPresenting && !realOn()) { qb.copy(inHand).invert().multiply(natural); twist = clamp(2 * Math.atan2(qb.y * Math.sign(qb.w || 1), Math.abs(qb.w)), -1.3, 1.3); } glove.rotation.y = twist + (cross ? Math.PI : 0);
 }
 
-const batKind = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!inCareer()) return b; const q = myGear(D?.kind), k = careerBat(b), mates = game.part && match?.partner ? E.hearts(S.career.pals[match.partner.n]?.b || 0) : 0; return { ...b, power: k.power * q.power, sweet: k.sweet * q.sweet * (1 + 0.012 * mates) }; /* you bat a touch better with a good mate at the other end */ };
+// Bentley's 2nd Gen only: its hits blaze purple and blue, and every six gets fireworks.
+const signature = () => batNow() === 'bentley2' && !bowling() && (state === 'play' || state === 'done') && !!hitInfo;
+// Hartley V2 and the 2nd Gen: three sixes in a row and the bat is on fire for the next over.
+const fire = { of: null, bat: '', row: 0, balls: 0 }, onFire = () => fire.balls > 0 && fire.of === match && fire.bat === batNow() && !bowling();
+function stoke(r) { const id = batNow(); if (bowling() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return `${BATS[id].name} is ON FIRE for the next over!`; }
+const batKind = () => { const b = hot(rawBat()); return b; }, hot = b => (onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
+const rawBat = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!inCareer()) return b; const q = myGear(D?.kind), k = careerBat(b), mates = game.part && match?.partner ? E.hearts(S.career.pals[match.partner.n]?.b || 0) : 0; return { ...b, power: k.power * q.power, sweet: k.sweet * q.sweet * (1 + 0.012 * mates) }; /* you bat a touch better with a good mate at the other end */ };
 function meet(a, b, va, dt) {
   const L = P.LEVELS[lvl()], kind = batKind(), boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6) * (!renderer.xr.isPresenting && swing.loft ? 1.45 : 1) , fast = past[0]?.speed > 4;
   const c = P.batContact(a, b, va, prev, pose, fast ? vel.clone().multiplyScalar(boost) : vel, fast ? spin.clone().multiplyScalar(boost) : spin, dt, lvl(), kind); if (c) return c;
@@ -1690,6 +1696,7 @@ function simulate(dt) {
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
   blob.visible = ball.visible; blob.position.set(ball.position.x, 0.024, ball.position.z); blob.scale.setScalar(1 + ball.position.y * 0.15);
+  const mine = signature(); if (trail.mine !== mine) { trail.mine = mine; trail.u.near.value.set(mine ? 0x8a2be2 : 0xff7a1c); trail.u.far.value.set(mine ? 0x1e6bff : 0xffd23c); trail.u.wide.value = mine ? 0.16 : 0.062; } // the 2nd Gen's own: a purple and blue blaze
   if (state === 'replay') trail.mesh.visible = false; else trail.follow(ball.position, ball.visible && !carry && (state === 'ball' || state === 'cfly' || !!path), !path && state !== 'cfly', dt);
   if (popup.visible && (popT -= dt) <= 0) popup.visible = false;
   if (party.bits.visible || party.rope.visible) party.step(dt, ['ball', 'replay'].includes(state), !!game?.f.day);
