@@ -257,7 +257,9 @@ export function batContact(p0, p1, ballV, poseA, poseB, batV, batW, dt, level, k
       const h = Math.hypot(out.x, out.z), s0 = len(out), el = Math.atan2(out.y, h), to = el > 0.75 ? 0.62 : el > 0.19 && el < 0.5 ? 0.5 : el, e1 = mix(el, to, Math.min(1, L.guide * 1)); if (e1 !== el) { const c = Math.cos(e1) * s0 / h; out.x *= c; out.z *= c; out.y = Math.sin(e1) * s0; }
     }
     const s = len(out), fast = 20, most = mix(24, 40, quality * quality) * Math.sqrt(kind.power), want = Math.min(most, s < fast ? s : fast + (s - fast) * L.carry);
-    if (s > want) for (const a of ['x', 'y', 'z']) out[a] *= want / s;
+    // The Sweet Spot bat: dead in the middle with a real swing, and it is gone, right out of the ground.
+    if (kind.spot && !edge && quality > 0.985 && s > 22 && flat > 8) { const h = Math.hypot(out.x, out.z), el = 0.7; out.x *= Math.cos(el) * 66 / h; out.z *= Math.cos(el) * 66 / h; out.y = Math.sin(el) * 66; }
+    else if (s > want) for (const a of ['x', 'y', 'z']) out[a] *= want / s;
     // Friction along the face spins the ball: cutting under it makes it hang, slicing across it makes it curl.
     const rt = v(rel.x - vn * nw.x, rel.y - vn * nw.y, rel.z - vn * nw.z), ks = 2.5 * grip / BALL_R;
     const spin = v(ks * (nw.y * rt.z - nw.z * rt.y), ks * (nw.z * rt.x - nw.x * rt.z), ks * (nw.x * rt.y - nw.y * rt.x)), sl = len(spin); if (sl > 120) for (const a of ['x', 'y', 'z']) spin[a] *= 120 / sl;

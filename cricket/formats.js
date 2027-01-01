@@ -1,4 +1,5 @@
 // Match formats: who bats when, targets, simulated innings, Tests, tournament, career. No graphics in here.
+import { newFaces } from './names.js';
 import { LEVELS, STYLES, mixAttack } from './physics.js';
 import { CLUBS, NATIONS, team, attackOf } from './teams.js';
 import { MOODS } from './epic.js';
@@ -137,6 +138,7 @@ export class Game {
   get bowling() { return !!this.innings && this.innings.who === 'foe' && !this.f.duel; }
   squad(who) {
     let l = k => (team(k)?.eleven || SQUAD[k] || SQUAD[who === 'foe' ? 'away' : 'you']).split(','); if (this.f.trio) { const s = l(who === 'foe' ? 'away' : 'you'); if (who === 'you') s[0] = this.names[this.seat]; return s; } if (this.mode === 'versus') { const h = (who === 'you') === !!this.home, s = l(h ? 'you' : 'away'), n = this.sides?.[h ? 0 : 1]; if (n) s[0] = n; return s; } if (this.pair && who === 'you') { const s = l('you'); s.splice(0, 2, ...this.pair); return s; }
+    if (this.year) { const q = l; l = k => (team(k) ? newFaces(q(k), k + this.year) : q(k)); } // a career: new faces each season
     if (who === 'you' && this.mate) { const q = l; l = k => { const s = q(k); s[10] = this.mate; return s; }; }
     if (who === 'foe') { const s = l(this.foe); if (this.star) s[9] = this.star.n; if (this.guest) s[0] = this.guest; if (this.f.duel && this.names) s[0] = this.names[1]; return s; } const s = l(this.side || 'you'); if (this.f.duel && this.names) s[0] = this.names[0]; if (this.part) { s.splice(this.part.pos, 0, this.player || 'You'); s.length = 11; return s; } if (this.player && !this.f.duel) s[0] = this.player; return s;
   }

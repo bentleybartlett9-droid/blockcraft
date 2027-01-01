@@ -1,5 +1,6 @@
 // The life around the matches of a career: contracts, team-mates, rivals, the captaincy, awards night, records, tours and the World Cup.
 // Rules only: no graphics in here. career.js calls these, and the pages are in lifepage.js.
+import { newFaces } from './names.js';
 import { HOMES, team } from './teams.js';
 import { england, urnOn, moneyOn } from './epic.js';
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], cap = (v, a, b) => Math.min(b, Math.max(a, v)), sum = a => a.reduce((x, y) => x + y, 0), many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -31,7 +32,7 @@ export function addMates(c, cards) { // what everybody else did in this match
   for (const k of cards) if (!k.so) { if (k.who === 'you') for (const b of k.bats || []) { if (b.me || !(b.b || b.out)) continue; const q = mate(c, b.n); q.inns++; q.r += b.r; if (!b.out) q.no++; q.hs = Math.max(q.hs, b.r); } else for (const b of k.bowl || []) if (b.b) { const q = mate(c, b.n); q.w += b.w; q.wr += b.r; } }
 }
 const mate = (c, n) => c.mates[n] ??= { r: 0, inns: 0, no: 0, hs: 0, w: 0, wr: 0 };
-export const eleven = (c, name, side, pos) => { const l = (team(side)?.eleven || '').split(',').filter(Boolean); l.splice(pos, 0, name); l.length = Math.min(11, l.length); return l.map((n, i) => ({ n, me: i === pos, i, ...(i === pos ? { r: c.yr.r, inns: c.yr.inns, no: c.yr.inns - c.yr.outs, hs: c.yr.hs, w: 0, wr: 0 } : c.mates[n] || { r: 0, inns: 0, no: 0, hs: 0, w: 0, wr: 0 }) })); };
+export const eleven = (c, name, side, pos) => { const l = newFaces((team(side)?.eleven || '').split(',').filter(Boolean), side + c.season); l.splice(pos, 0, name); l.length = Math.min(11, l.length); return l.map((n, i) => ({ n, me: i === pos, i, ...(i === pos ? { r: c.yr.r, inns: c.yr.inns, no: c.yr.inns - c.yr.outs, hs: c.yr.hs, w: 0, wr: 0 } : c.mates[n] || { r: 0, inns: 0, no: 0, hs: 0, w: 0, wr: 0 }) })); };
 export const skipper = (c, side) => (team(side)?.eleven || 'The captain').split(',')[2]; // who leads when you do not
 
 // ---------- the race for the most runs in the league ----------
