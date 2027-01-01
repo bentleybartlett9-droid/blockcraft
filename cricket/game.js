@@ -1401,8 +1401,10 @@ function trackBat(dt) {
 const signature = () => batNow() === 'bentley2' && !bowling() && (state === 'play' || state === 'done') && !!hitInfo;
 // Hartley V2 and the 2nd Gen: three sixes in a row and the bat is on fire for the next over.
 const fire = { of: null, bat: '', row: 0, balls: 0 }, onFire = () => fire.balls > 0 && fire.of === match && fire.bat === batNow() && !bowling();
-function stoke(r) { const id = batNow(); if (bowling() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return `${BATS[id].name} is ON FIRE for the next over!`; }
-const batKind = () => { const b = hot(rawBat()); return b; }, hot = b => (onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
+// Only the 2nd Gen goes giant while it is on fire.
+const giant = () => batNow() === 'bentley2';
+function stoke(r) { const id = batNow(); if (bowling() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return giant() ? 'GIANT MODE for the next over!' : `${BATS[id].name} is ON FIRE for the next over!`; }
+const batKind = () => { const b = hot(rawBat()); return b; }, hot = b => (onFire() && giant() ? { ...b, w: b.w * 1.4, len: b.len * 1.06, sweet: b.sweet * 1.5, power: b.power * 1.1, boost: b.boost * 1.06 } : onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
 const rawBat = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!inCareer()) return b; const q = myGear(D?.kind), k = careerBat(b), mates = game.part && match?.partner ? E.hearts(S.career.pals[match.partner.n]?.b || 0) : 0; return { ...b, power: k.power * q.power, sweet: k.sweet * q.sweet * (1 + 0.012 * mates) }; /* you bat a touch better with a good mate at the other end */ };
 function meet(a, b, va, dt) {
   const L = P.LEVELS[lvl()], kind = batKind(), boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6) * (!renderer.xr.isPresenting && swing.loft ? 1.45 : 1) , fast = past[0]?.speed > 4;
@@ -1696,6 +1698,7 @@ function simulate(dt) {
   world.stumps.forEach(s => s.update(dt));
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
   blob.visible = ball.visible; blob.position.set(ball.position.x, 0.024, ball.position.z); blob.scale.setScalar(1 + ball.position.y * 0.15);
+  const big = onFire() && giant(); bat.userData.blade.scale.set(big ? 1.4 : 1, big ? 1.06 : 1, big ? 1.4 : 1);
   const mine = signature(); if (trail.mine !== mine) { trail.mine = mine; trail.u.near.value.set(mine ? 0x8a2be2 : 0xff7a1c); trail.u.far.value.set(mine ? 0x1e6bff : 0xffd23c); trail.u.wide.value = mine ? 0.16 : 0.062; } // the 2nd Gen's own: a purple and blue blaze
   if (state === 'replay') trail.mesh.visible = false; else trail.follow(ball.position, ball.visible && !carry && (state === 'ball' || state === 'cfly' || !!path), !path && state !== 'cfly', dt);
   if (popup.visible && (popT -= dt) <= 0) popup.visible = false;
