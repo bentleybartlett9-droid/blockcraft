@@ -53,10 +53,18 @@ public static class Art
         };
     }
 
+    // Only the middle 40 m of the turf picture: past that the surround picture shows the grass, rope and boards.
+    static Mesh Near()
+    {
+        var m = Flat(-40, 40, -30, 50, 0); var uv = m.vertices.Length == 4 ? new Vector2[4] : null;
+        for (int i = 0; i < 4; i++) uv[i] = new Vector2((m.vertices[i].x + 66) / 132, (m.vertices[i].z + 56) / 132);
+        m.uv = uv; return m;
+    }
+
     public static GameObject Ground(string ground)
     {
         var o = new GameObject("Ground");
-        Make("Turf", Flat(-66, 66, -56, 76, 0), Flat(Resources.Load<Texture2D>("grounds/" + ground + "_turf")), o.transform);
+        Make("Turf", Near(), Flat(Resources.Load<Texture2D>("grounds/" + ground + "_turf")), o.transform);
         Make("Pitch", Flat(-4, 4, -4, 24, 0.004f), Flat(Resources.Load<Texture2D>("grounds/" + ground + "_pitch")), o.transform);
         return o;
     }
