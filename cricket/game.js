@@ -1403,8 +1403,9 @@ const signature = () => batNow() === 'bentley2' && !bowling() && (state === 'pla
 const fire = { of: null, bat: '', row: 0, balls: 0 }, onFire = () => fire.balls > 0 && fire.of === match && fire.bat === batNow() && !bowling();
 // Only the 2nd Gen goes giant while it is on fire.
 const giant = () => batNow() === 'bentley2';
-function stoke(r) { const id = batNow(); if (bowling() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return giant() ? 'GIANT MODE for the next over!' : `${BATS[id].name} is ON FIRE for the next over!`; }
-const batKind = () => { const b = hot(rawBat()); return b; }, hot = b => (onFire() && giant() ? { ...b, w: b.w * 1.4, len: b.len * 1.06, sweet: b.sweet * 1.5, power: b.power * 1.1, boost: b.boost * 1.06 } : onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
+function stoke(r) { const id = batNow(); if (bowling() || inCareer() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return giant() ? 'GIANT MODE for the next over!' : `${BATS[id].name} is ON FIRE for the next over!`; }
+// In career every bat plays fair: no super spot, no out-of-the-ground shot, no catching fire.
+const batKind = () => { const b = hot(rawBat()); return inCareer() ? { ...b, boost: 0, spot: false } : b; }, hot = b => (onFire() && giant() ? { ...b, w: b.w * 1.4, len: b.len * 1.06, sweet: b.sweet * 1.5, power: b.power * 1.1, boost: b.boost * 1.06 } : onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
 // White fire licking off Hartley V2's blade while it is hot.
 let blaze = null;
 function flames(on) {
