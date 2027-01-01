@@ -1405,6 +1405,16 @@ const fire = { of: null, bat: '', row: 0, balls: 0 }, onFire = () => fire.balls 
 const giant = () => batNow() === 'bentley2';
 function stoke(r) { const id = batNow(); if (bowling() || !BATS[id]?.fires) return ''; if (fire.of !== match || fire.bat !== id) Object.assign(fire, { of: match, bat: id, row: 0, balls: 0 }); if (r.wide) return ''; if (fire.balls) fire.balls--; fire.row = r.runs === 6 ? fire.row + 1 : 0; if (fire.row < 3 || fire.balls) return ''; fire.row = 0; fire.balls = 6; return giant() ? 'GIANT MODE for the next over!' : `${BATS[id].name} is ON FIRE for the next over!`; }
 const batKind = () => { const b = hot(rawBat()); return b; }, hot = b => (onFire() && giant() ? { ...b, w: b.w * 1.4, len: b.len * 1.06, sweet: b.sweet * 1.5, power: b.power * 1.1, boost: b.boost * 1.06 } : onFire() ? { ...b, power: b.power * 1.1, sweet: b.sweet * 1.35, boost: (b.boost || 1) * 1.06 } : b);
+// White fire licking off Hartley V2's blade while it is hot.
+let blaze = null;
+function flames(on) {
+  if (!blaze) { if (!on) return; const map = tex(128, 256, g => { // three ragged tongues of white fire
+      const tongue = (x, top, w, bend, col, blur) => { g.shadowColor = '#9fd0ff'; g.shadowBlur = blur; g.fillStyle = col; g.beginPath(); g.moveTo(x + bend, top); g.bezierCurveTo(x - bend, top + 60, x + w, 150, x + w * 0.8, 205); g.bezierCurveTo(x + w * 0.5, 250, x - w * 0.5, 250, x - w * 0.8, 205); g.bezierCurveTo(x - w, 160, x + bend * 0.5, top + 80, x + bend, top); g.fill(); };
+      tongue(40, 80, 24, -14, 'rgba(190,220,255,.8)', 14); tongue(90, 60, 24, 16, 'rgba(190,220,255,.8)', 14); tongue(64, 8, 40, 18, 'rgba(225,240,255,.95)', 18); tongue(64, 90, 22, -8, '#ffffff', 10); });
+    blaze = Array.from({ length: 34 }, () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); f.frustumCulled = false; bat.add(f); return f; }); }
+  const L = P.BLADE.yTop - P.BLADE.yBot + 0.08;
+  blaze.forEach((f, i) => { f.visible = on; if (!on) return; const t = (time * (2.6 + (i % 5) * 0.23) + i * 0.618) % 1, k = Math.sin(Math.min(1, t * 1.4) * Math.PI / 2), side = i % 2 ? 1 : -1; f.position.set(side * (0.052 + 0.02 * t + 0.008 * Math.sin(time * 17 + i)), P.BLADE.yTop - ((i * 0.618) % 1) * L * 1.08 + t * 0.13, Math.sin(i * 2.7) * 0.03); f.scale.set((0.055 + 0.03 * k) * (1 - t * 0.6) * (i % 3 ? 1 : -1), 0.1 + 0.11 * k, 1); f.material.rotation = -side * 0.22 + 0.15 * Math.sin(time * 11 + i * 2); f.material.opacity = Math.min(1, 1.5 * (1 - t)); });
+}
 const rawBat = () => { const b = BATS[batNow()]; if (/sixes|express|spinweb|boundary/.test(game?.mode)) return { ...b, sweet: b.sweet * 0.7, power: b.power * 0.9 }; /* you have to middle it */ if (!inCareer()) return b; const q = myGear(D?.kind), k = careerBat(b), mates = game.part && match?.partner ? E.hearts(S.career.pals[match.partner.n]?.b || 0) : 0; return { ...b, power: k.power * q.power, sweet: k.sweet * q.sweet * (1 + 0.012 * mates) }; /* you bat a touch better with a good mate at the other end */ };
 function meet(a, b, va, dt) {
   const L = P.LEVELS[lvl()], kind = batKind(), boost = clamp(peak / Math.max(past[0]?.speed || 1, 1), 1, 1 + L.guide * 0.6) * (!renderer.xr.isPresenting && swing.loft ? 1.45 : 1) , fast = past[0]?.speed > 4;
@@ -1699,7 +1709,7 @@ function simulate(dt) {
   if (state === 'ball') ball.rotateX(dt * (D.kind === 'pace' ? -30 : -16)); else if (path) ball.rotateX(-dt * 18);
   blob.visible = ball.visible; blob.position.set(ball.position.x, 0.024, ball.position.z); blob.scale.setScalar(1 + ball.position.y * 0.15);
   const big = onFire() && giant(); bat.userData.blade.scale.set(big ? 1.4 : 1, big ? 1.06 : 1, big ? 1.4 : 1);
-  const mine = signature(); if (trail.mine !== mine) { trail.mine = mine; trail.u.near.value.set(mine ? 0x8a2be2 : 0xff7a1c); trail.u.far.value.set(mine ? 0x1e6bff : 0xffd23c); trail.u.wide.value = mine ? 0.16 : 0.062; } // the 2nd Gen's own: a purple and blue blaze
+  const white = onFire() && batNow() === 'hartley2', mine = signature() ? 'gen2' : white && hitInfo ? 'ghost' : ''; flames(white && bat.visible); if (trail.mine !== mine) { trail.mine = mine; trail.u.near.value.set(mine === 'gen2' ? 0x8a2be2 : mine ? 0xffffff : 0xff7a1c); trail.u.far.value.set(mine === 'gen2' ? 0x1e6bff : mine ? 0xcfe8ff : 0xffd23c); trail.u.wide.value = mine ? 0.16 : 0.062; } // the 2nd Gen blazes purple and blue, Hartley V2 white
   if (state === 'replay') trail.mesh.visible = false; else trail.follow(ball.position, ball.visible && !carry && (state === 'ball' || state === 'cfly' || !!path), !path && state !== 'cfly', dt);
   if (popup.visible && (popT -= dt) <= 0) popup.visible = false;
   if (party.bits.visible || party.rope.visible) party.step(dt, ['ball', 'replay'].includes(state), !!game?.f.day);
