@@ -1,29 +1,31 @@
-# Cricket in Unity: first step
+# Shed Cricket in Unity
 
-This is the start of the Unity version. It is **batting practice only**: one bowler's worth of pace balls,
-a plain ground, a plain bat. No fielders, runs, crowd, sounds, menus, career or models yet.
+**In it:** batting against six bowler styles, fielders, keeper, runs, sixes and fours, bowled, caught, hit wicket,
+no LBWs, four grounds (pictures exported from the browser game), 41 bats, five difficulties, left or right hand,
+real hit sounds, crowd, buzz on contact, a menu and a scoreboard.
 
-The ball and bat physics are the same as the browser game (checked: 600 hits and 60 deliveries gave the same answers).
+**Not in it yet:** the detailed players and animations, moving crowd and live screens, commentary, career,
+bowling yourself, online, dogs and other extras, the silly bats, and the other sports.
+
+**Tested:** ball, bat and fielding give the same answers as the browser game. **Nothing has been run in Unity yet.**
 
 ## Set it up
 
 1. Install Unity Hub, then **Unity 6 (LTS)**. Tick **Android Build Support** (with OpenJDK and SDK/NDK tools).
 2. New project: **3D (Built-In Render Pipeline)**.
-3. Copy the `Assets/Scripts` folder from here into the project's `Assets` folder.
-4. Window > Package Manager: install **OpenXR Plugin** and **XR Plugin Management**.
-5. Edit > Project Settings > XR Plug-in Management: on the **Android** tab tick **OpenXR**.
-   Then under OpenXR add the **Oculus Touch Controller Profile** and tick **Meta Quest Support**.
-6. File > Build Profiles: switch to **Android**.
-7. In a new scene, make an empty object and add the **CricketNets** script to it.
+3. Copy everything inside this `Assets` folder into the project's `Assets` folder.
+4. Window > Package Manager > Unity Registry: install **OpenXR Plugin** (it brings XR Plug-in Management).
+5. Edit > Project Settings > XR Plug-in Management, **Android** tab: tick **OpenXR**.
+   Under OpenXR add the **Oculus Touch Controller Profile** and tick **Meta Quest Support**.
+6. Top menu: **Shed > Set up the game**.
+7. File > Build Profiles: choose **Android**, **Switch Platform**.
 8. Plug the Quest in (developer mode on) and press **Build And Run**.
 
-Pull the right trigger to bowl. If the bat sits at a funny angle, change **Grip Angle** on the CricketNets object.
+It installs next to your current app, not over it.
 
-## Next pieces, in order
+## Controls
 
-1. Check the bat feel on the headset and fix the grip angle.
-2. Sounds and the bat models.
-3. Runs, getting out and the scoreboard.
-4. Fielders and bowlers.
-5. Grounds and crowd.
-6. Menus and career.
+- Menu: right stick up/down picks a row, left/right changes it, trigger starts.
+- Trigger: next ball. Left stick: move where you stand. B (or Y): back to the menu.
+
+If the bat sits at a funny angle, change **Grip Angle** on the **Cricket** object.

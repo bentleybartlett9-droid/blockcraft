@@ -64,7 +64,7 @@ namespace Shed
 
     public class Hit { public V3 p, v, spin; public double quality, batSpeed; public bool edge; }
 
-    public class FlightPath { public List<V3> pts = new List<V3>(); public string end = "rest"; public double carry; }
+    public class FlightPath { public List<V3> pts = new List<V3>(); public List<bool> air = new List<bool>(); public List<double> speed = new List<double>(); public string end = "rest"; public double carry; }
 
     public static class Physics
     {
@@ -247,7 +247,7 @@ namespace Shed
         public static FlightPath SimulatePath(V3 p, V3 vel, bool safe, V3 spin)
         {
             V3 w = spin, bp = p, bv = vel;
-            var path = new FlightPath(); path.pts.Add(p);
+            var path = new FlightPath(); path.pts.Add(p); path.air.Add(true); path.speed.Add(vel.Length);
             bool air = true, rolling = false; double carry = -1, t = 0, dt = PATH_DT / 3;
             while (t < 14)
             {
@@ -275,7 +275,7 @@ namespace Shed
                     }
                 }
                 t += PATH_DT;
-                path.pts.Add(bp);
+                path.pts.Add(bp); path.air.Add(air); path.speed.Add(bv.Length);
                 if (t < 1.5 && !safe && HitsStumps(prev, bp)) { path.end = "stumps"; break; }
                 if (Radius(bp) >= FIELD_R) { path.end = air ? "six" : "four"; break; }
                 if (rolling && bv.Length < 0.05) break;
