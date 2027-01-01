@@ -22,7 +22,7 @@ public static class ShedSetup
         // Shaders the game asks for by name have to be told to come along.
         var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]);
         var list = settings.FindProperty("m_AlwaysIncludedShaders");
-        foreach (var name in new[] { "Unlit/Texture", "Standard" })
+        foreach (var name in new[] { "Unlit/Texture", "Standard" }) // text uses the built-in font, which comes along by itself
         {
             var shader = Shader.Find(name); bool there = false;
             for (int i = 0; i < list.arraySize; i++) there |= list.GetArrayElementAtIndex(i).objectReferenceValue == shader;

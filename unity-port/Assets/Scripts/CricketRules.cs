@@ -119,8 +119,8 @@ namespace Shed
     // One innings of batting.
     public class Innings
     {
-        public int overs = 5, runs, wickets, balls, batterRuns, batterBalls, fours, sixes;
-        public bool Over => wickets >= 10 || balls >= overs * 6;
+        public int maxBalls = 30, maxWickets = 10, runs, wickets, balls, batterRuns, batterBalls, fours, sixes;
+        public bool Over => wickets >= maxWickets || balls >= maxBalls;
         public string Overs => (balls / 6) + "." + (balls % 6);
         public void Ball(int r, bool isOut)
         {

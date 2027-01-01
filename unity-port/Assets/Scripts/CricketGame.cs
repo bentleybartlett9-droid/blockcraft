@@ -1,7 +1,7 @@
 // The game: a menu, then you bat. Put this on an empty object (Shed > Set up the game does it for you).
 //
-// Menu: right stick up/down picks a row, left/right changes it, trigger starts.
-// Batting: trigger for the next ball, left stick to move where you stand, B to go back to the menu.
+// Menus: point with your bat hand and pull the trigger.
+// Batting: trigger for the next ball, left stick to move where you stand, B to pause.
 using System.Collections.Generic;
 using Shed;
 using UnityEngine;
@@ -13,23 +13,24 @@ public class CricketGame : MonoBehaviour
 
     static readonly string[] GROUNDS = { "village", "orroroo", "mcg", "colossus" }, GROUND_NAMES = { "Village green", "Orroroo", "The big stadium", "Colossus" };
     static readonly string[] LEVEL_IDS = { "rookie", "club", "pro", "legend", "insane" };
-    static readonly int[] OVERS = { 2, 5, 10, 20 };
 
-    enum State { Menu, Ready, RunUp, Bowled, Hit, Done }
+    enum State { Menu, Ready, RunUp, Bowled, Hit }
     State state = State.Menu;
 
-    Transform rig, head, bat, ball;
+    Transform rig, head, bat, ball, gateModel, pointer;
     TextMesh board;
+    Menus menu;
     GameObject surround, groundMesh;
     AudioSource oneShot, crowd;
     Dictionary<string, List<AudioClip>> sounds;
     readonly System.Random rng = new System.Random();
 
     string[] batIds; Art.BatFile batFile; BatKind kind = new BatKind();
-    int row, groundAt, levelAt, batAt, oversAt = 1, leftHand;
-    float stickWait; bool triggerWas, backWas;
+    int groundAt, levelAt, batAt, leftHand, pickStyle;
+    bool chaseFirst, triggerWas, backWas;
 
-    Innings innings; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; float runUp;
+    Match match; Mode mode; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; float runUp;
+    double gateAngle, gateWidth; const double GATE_R = 18;
     readonly Transform[] men = new Transform[11]; readonly List<Fielder> fielders = new List<Fielder>(); readonly Vector3[] homes = new Vector3[11];
     V3 lastHand; Q4 lastQ; Quaternion lastRot; bool hadLast;
 
@@ -68,13 +69,23 @@ public class CricketGame : MonoBehaviour
         board = new GameObject("Board").AddComponent<TextMesh>();
         board.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         board.GetComponent<MeshRenderer>().sharedMaterial = board.font.material;
-        board.characterSize = 0.05f; board.fontSize = 90; board.anchor = TextAnchor.MiddleCenter; board.alignment = TextAlignment.Center;
+        board.characterSize = 0.05f; board.fontSize = 90; board.transform.position = new Vector3(4, 3f, 14); board.anchor = TextAnchor.MiddleCenter; board.alignment = TextAlignment.Center;
 
         sounds = Art.Sounds();
         oneShot = gameObject.AddComponent<AudioSource>();
         crowd = gameObject.AddComponent<AudioSource>(); crowd.clip = Resources.Load<AudioClip>("audio/crowd"); crowd.loop = true; crowd.volume = 0.25f; crowd.Play();
 
-        LoadGround(); SetField(false); Menu();
+        gateModel = new GameObject("Gate").transform;
+        Art.Shape(PrimitiveType.Cube, new Vector3(-4.5f, 2.5f, 0), new Vector3(0.18f, 5, 0.18f), Color.yellow, gateModel);
+        Art.Shape(PrimitiveType.Cube, new Vector3(4.5f, 2.5f, 0), new Vector3(0.18f, 5, 0.18f), Color.yellow, gateModel);
+        Art.Shape(PrimitiveType.Cube, new Vector3(0, 5, 0), new Vector3(9.18f, 0.18f, 0.18f), Color.yellow, gateModel);
+        gateModel.gameObject.SetActive(false);
+        pointer = Art.Shape(PrimitiveType.Cube, Vector3.zero, new Vector3(0.004f, 0.004f, 2), Color.white);
+        menu = new Menus(new Vector3(-0.42f, 1.45f, 3.3f));
+
+        groundAt = PlayerPrefs.GetInt("ground"); levelAt = PlayerPrefs.GetInt("level"); leftHand = PlayerPrefs.GetInt("hand");
+        batAt = Mathf.Clamp(PlayerPrefs.GetInt("bat"), 0, batIds.Length - 1); LoadBat();
+        LoadGround(); SetField(false); Home();
         Application.onBeforeRender += TrackHead;
     }
 
@@ -130,59 +141,149 @@ public class CricketGame : MonoBehaviour
         men[i].rotation = Quaternion.LookRotation(new Vector3(-at.x, 0, -at.z + 0.01f));
     }
 
-    void Menu()
+    // ---------- menus ----------
+    void Open() { state = State.Menu; menu.Clear(); gateModel.gameObject.SetActive(false); ball.position = new Vector3(0, -5, 0); }
+
+    void Save()
     {
-        state = State.Menu;
-        board.transform.position = new Vector3(-0.42f, 1.7f, 4.5f);
-        string[] rows =
-        {
-            "Ground: " + GROUND_NAMES[groundAt], "Difficulty: " + LEVEL_IDS[levelAt], "Bat: " + batFile.name,
-            "Overs: " + OVERS[oversAt], "Bat hand: " + (leftHand == 1 ? "left" : "right"), "Start batting"
-        };
-        for (int i = 0; i < rows.Length; i++) rows[i] = i == row ? "> " + rows[i] + " <" : rows[i];
-        board.text = "SHED CRICKET\n\n" + string.Join("\n", rows);
+        PlayerPrefs.SetInt("ground", groundAt); PlayerPrefs.SetInt("level", levelAt); PlayerPrefs.SetInt("bat", batAt); PlayerPrefs.SetInt("hand", leftHand);
+        PlayerPrefs.Save();
     }
 
-    void MenuInput(Vector2 stick, bool pressed)
+    void Home()
     {
-        stickWait -= Time.deltaTime;
-        if (stick.magnitude < 0.5f) stickWait = 0;
-        else if (stickWait <= 0)
+        Open(); match = null; board.text = "";
+        menu.Title("SHED CRICKET");
+        menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
+        menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
+        menu.Button(4, "Settings", Settings);
+    }
+
+    void List(string group)
+    {
+        Open(); menu.Title(group);
+        var modes = new List<Mode>();
+        foreach (var m in Mode.ALL) if (m.group == group) modes.Add(m);
+        bool two = modes.Count > 5;
+        int half = (modes.Count + 1) / 2;
+        for (int i = 0; i < modes.Count; i++)
         {
-            stickWait = 0.3f;
-            if (Mathf.Abs(stick.y) > Mathf.Abs(stick.x)) row = (row + (stick.y > 0 ? 5 : 1)) % 6;
-            else
-            {
-                int d = stick.x > 0 ? 1 : -1;
-                if (row == 0) { groundAt = (groundAt + d + GROUNDS.Length) % GROUNDS.Length; LoadGround(); }
-                if (row == 1) levelAt = (levelAt + d + 5) % 5;
-                if (row == 2) { batAt = (batAt + d + batIds.Length) % batIds.Length; LoadBat(); }
-                if (row == 3) oversAt = (oversAt + d + OVERS.Length) % OVERS.Length;
-                if (row == 4) leftHand = 1 - leftHand;
-            }
-            Menu();
+            var m = modes[i];
+            menu.Button(two ? i % half : i, m.name, () => Setup(m), two ? (i < half ? -1 : 1) : 0);
         }
-        if (pressed)
+        menu.Button(two ? half : modes.Count, "Back", Home);
+    }
+
+    void Setup(Mode m)
+    {
+        Open(); mode = m; menu.Title(m.name); menu.Note(m.blurb);
+        int line = 0;
+        menu.Button(line++, "Ground: " + GROUND_NAMES[groundAt], () => { groundAt = (groundAt + 1) % GROUNDS.Length; LoadGround(); Setup(m); });
+        menu.Button(line++, "Difficulty: " + LEVEL_IDS[levelAt], () => { levelAt = (levelAt + 1) % LEVEL_IDS.Length; Setup(m); });
+        menu.Button(line++, "Bat: " + batFile.name, () => Bats(m));
+        if (m.versus) menu.Button(line++, chaseFirst ? "You chase" : "You bat first", () => { chaseFirst = !chaseFirst; Setup(m); });
+        if (m.pick) menu.Button(line++, "Bowler: " + Bowlers.STYLES[pickStyle].name, () => { pickStyle = (pickStyle + 1) % Bowlers.STYLES.Length; Setup(m); });
+        menu.Button(line++, "PLAY", () => Begin(1));
+        menu.Button(line, "Back", () => List(m.group));
+    }
+
+    void Bats(Mode m)
+    {
+        Open(); menu.Title("Bats"); menu.Note((batAt + 1) + " of " + batIds.Length + ": " + batFile.name);
+        menu.Button(0, "Next bat", () => { batAt = (batAt + 1) % batIds.Length; LoadBat(); Bats(m); });
+        menu.Button(1, "Last bat", () => { batAt = (batAt + batIds.Length - 1) % batIds.Length; LoadBat(); Bats(m); });
+        menu.Button(2, "Done", () => { Save(); if (m == null) Settings(); else Setup(m); });
+        bat.gameObject.SetActive(true);
+    }
+
+    void Settings()
+    {
+        Open(); menu.Title("Settings");
+        menu.Button(0, "Bat hand: " + (leftHand == 1 ? "left" : "right"), () => { leftHand = 1 - leftHand; Save(); Settings(); });
+        menu.Button(1, "Bat: " + batFile.name, () => Bats(null));
+        menu.Button(2, "Crowd noise: " + (crowd.volume > 0 ? "on" : "off"), () => { crowd.volume = crowd.volume > 0 ? 0 : 0.25f; Settings(); });
+        menu.Button(3, "Reset where I stand", () => rig.position = new Vector3(-0.42f, 0, 1.05f));
+        menu.Button(4, "Back", Home);
+    }
+
+    void Pause()
+    {
+        
+        Open(); menu.Title("Paused");
+        menu.Button(0, "Keep playing", () => { menu.Clear(); state = State.Ready; if (mode.gates) gateModel.gameObject.SetActive(true); Score(""); });
+        menu.Button(1, "Start again", () => Begin(match.cupRound));
+        menu.Button(2, "Finish now", () => { match.Finish(); Result(); });
+        menu.Button(3, "Main menu", Home);
+    }
+
+    void Result()
+    {
+        Open();
+        var c = match.Card;
+        menu.Title(match.result.Split('\n')[0]);
+        string best = "";
+        if (mode.players == 1)
         {
-            innings = new Innings { overs = OVERS[oversAt] };
-            NewBowler();
-            state = State.Ready;
-            board.transform.position = new Vector3(4, 2.6f, 14);
-            Score("Pull the trigger when ready");
+            string key = "best-" + mode.id + "-" + LEVEL_IDS[levelAt];
+            if (c.runs > PlayerPrefs.GetInt(key)) { PlayerPrefs.SetInt(key, c.runs); PlayerPrefs.Save(); best = "\nNew best!"; }
+            menu.Note(c.runs + "/" + c.wickets + " from " + c.balls + " balls   best " + PlayerPrefs.GetInt(key) + best);
         }
+        else menu.Note(match.result.Substring(match.result.IndexOf('\n') + 1));
+        int line = 0;
+        if (mode.id == "cup" && match.won && match.cupRound < 3) { int next = match.cupRound + 1; menu.Button(line++, next == 3 ? "Play the final" : "Play the semi final", () => Begin(next)); }
+        else menu.Button(line++, "Play again", () => Begin(1));
+        menu.Button(line, "Main menu", Home);
+        if (mode.id == "cup" && match.won && match.cupRound == 3) menu.Note("You won the World Cup!");
+    }
+
+    // ---------- playing ----------
+    void Begin(int cupRound)
+    {
+        Save(); menu.Clear();
+        match = new Match(mode, LEVEL_IDS[levelAt], chaseFirst && mode.versus, rng, cupRound);
+        NewBowler(); if (mode.gates) NewGate();
+        state = State.Ready;
+        Score("Pull the trigger when ready");
     }
 
     void NewBowler()
     {
-        style = rng.Next(Bowlers.STYLES.Length);
+        style = mode.style >= 0 ? mode.style : mode.pick ? pickStyle : rng.Next(Bowlers.STYLES.Length);
         SetField(Bowlers.STYLES[style].spin);
+    }
+
+    void NewGate()
+    {
+        gateAngle = (rng.NextDouble() * 170 - 85) * System.Math.PI / 180;
+        gateWidth = System.Math.Max(0.42, 0.8 - 0.07 * match.gateHits);
+        gateModel.gameObject.SetActive(true);
+        gateModel.position = ToUnity(new V3(System.Math.Sin(gateAngle) * GATE_R, 0, -System.Math.Cos(gateAngle) * GATE_R));
+        gateModel.rotation = Quaternion.LookRotation(new Vector3(gateModel.position.x, 0, gateModel.position.z));
+        gateModel.localScale = new Vector3((float)gateWidth, 1, 1);
+    }
+
+    // The step along the ball's path where it goes through the gate, or 0.
+    int ThroughGate()
+    {
+        double c = System.Math.Cos(gateAngle), s = System.Math.Sin(gateAngle);
+        for (int i = 1; i < path.pts.Count; i++)
+        {
+            V3 a = path.pts[i - 1], b = path.pts[i];
+            if (a.x * s - a.z * c - GATE_R < 0 && b.x * s - b.z * c - GATE_R >= 0)
+                return System.Math.Abs(b.x * c + b.z * s) < 4.5 * gateWidth && b.y < 5 ? i : 0;
+        }
+        return 0;
     }
 
     void Score(string line)
     {
-        board.text = innings.runs + "/" + innings.wickets + "   overs " + innings.Overs + " of " + innings.overs +
-            "\nYou " + innings.batterRuns + " (" + innings.batterBalls + ")   4s " + innings.fours + "   6s " + innings.sixes +
-            "\nBowling: " + Bowlers.STYLES[style].name + "\n\n" + line;
+        var c = match.Card;
+        string top = c.runs + "/" + c.wickets + "   " + c.Overs + (c.maxBalls < 100000 ? " of " + (c.maxBalls / 6) + "." + (c.maxBalls % 6) : "") + " overs";
+        if (mode.players > 1) top = "Player " + (match.player + 1) + ":  " + top;
+        if (match.target > 0) top += "\nNeed " + System.Math.Max(0, match.target - c.runs) + " from " + (c.maxBalls - c.balls);
+        if (mode.round) top += "\n" + match.lit.Count + " of 8 parts";
+        if (mode.gates) top += "\nThrough the gate: " + match.gateHits;
+        board.text = top + "\nBatter " + c.batterRuns + " (" + c.batterBalls + ")   4s " + c.fours + "   6s " + c.sixes + "\nBowling: " + Bowlers.STYLES[style].name + "\n" + line;
     }
 
     void StartBall()
@@ -194,22 +295,26 @@ public class CricketGame : MonoBehaviour
     void Release()
     {
         var d = Bowlers.Choose(style, Shed.Physics.LEVELS[LEVEL_IDS[levelAt]], rng);
+        int faced = match.Card.balls;
+        if (mode.id == "express") d.speed *= 1.45 + faced * 0.02;
+        if (mode.id == "spinweb") { d.turn *= 2.4; d.speed *= 1.14; }
+        if (mode.id == "rearguard") d.speed *= 1.06 + faced * 0.003;
+        if (mode.id == "survival") d.speed *= 1.04 + System.Math.Min(0.55, faced * 0.012);
         var from = new V3(0.7, 2.15, -18.9);
         delivery = new Shed.Ball(from, Shed.Physics.SolveDelivery(from, d), d);
         ball.position = ToUnity(from); ball.GetComponent<TrailRenderer>().Clear();
         clock = 0; state = State.Bowled;
     }
 
-    void Finish(int runs, bool isOut, string words)
+    void Finish(int runs, bool isOut, string words, double metres = 0, int part = -1)
     {
-        innings.Ball(runs, isOut);
-        string line = words;
-        if (isOut) innings.NextBatter();
-        if (innings.Over) { state = State.Done; Score(line + "\n\nInnings over! Trigger for the menu"); return; }
+        int who = match.player;
+        bool overEnd = match.Ball(runs, isOut, metres, part);
+        if (match.done) { Result(); return; }
         state = State.Ready;
-        bool newOver = innings.balls % 6 == 0;
-        if (newOver) NewBowler();
-        Score(line + (newOver ? "\nNew over" : ""));
+        if (overEnd || who != match.player) NewBowler();
+        if (mode.gates) NewGate();
+        Score(words + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
     }
 
     void Update()
@@ -230,14 +335,19 @@ public class CricketGame : MonoBehaviour
         var world = rig.TransformPoint(pos);
         var turned = rig.rotation * rot * Quaternion.Euler(gripAngle);
         bat.SetPositionAndRotation(world, turned);
-
-        InputDevices.GetDeviceAtXRNode(XRNode.RightHand).TryGetFeatureValue(CommonUsages.primary2DAxis, out var stick);
         InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(CommonUsages.primary2DAxis, out var move);
 
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         V3 h = ToGame(world); Q4 q = ToGame(turned);
 
-        if (state == State.Menu) MenuInput(stick, pressed);
+        pointer.gameObject.SetActive(state == State.Menu);
+        bat.gameObject.SetActive(state != State.Menu || menu.title == "Bats");
+        if (state == State.Menu)
+        {
+            var aim = rig.rotation * rot * Vector3.forward;
+            pointer.SetPositionAndRotation(world + aim, rig.rotation * rot);
+            menu.Point(world, aim, pressed);
+        }
         else
         {
             if (move.magnitude > 0.3f)
@@ -245,8 +355,7 @@ public class CricketGame : MonoBehaviour
                 var p = rig.position + new Vector3(move.x, 0, move.y) * (dt * 0.8f);
                 rig.position = new Vector3(Mathf.Clamp(p.x, -1.5f, 1), 0, Mathf.Clamp(p.z, -0.3f, 2.2f));
             }
-            if (backPressed) Menu();
-            else if (state == State.Done) { if (pressed) Menu(); }
+            if (backPressed && state == State.Ready) Pause();
             else if (state == State.Ready) { if (pressed) StartBall(); }
             else if (state == State.RunUp) RunUp(dt);
             else if (state == State.Bowled) { if (dt > 0 && hadLast) StepBall(dt, h, q, turned); }
@@ -298,11 +407,18 @@ public class CricketGame : MonoBehaviour
         clock += dt;
 
         var level = Shed.Physics.LEVELS[LEVEL_IDS[levelAt]];
-        var hit = Shed.Physics.BatContact(p0, delivery.p, delivery.v, lastHand, lastQ, h, q, batV, batW, dt, level, kind);
+        // Some challenges make you middle it.
+        var held = !mode.hard ? kind : new BatKind { w = kind.w, len = kind.len, power = kind.power * 0.9, sweet = kind.sweet * 0.7, weight = kind.weight, boost = kind.boost, spot = kind.spot };
+        var hit = Shed.Physics.BatContact(p0, delivery.p, delivery.v, lastHand, lastQ, h, q, batV, batW, dt, level, held);
         if (hit != null)
         {
             path = Shed.Physics.SimulatePath(hit.p, hit.v, false, hit.spin);
             plan = Fielding.PlanIt(path, fielders, LEVEL_IDS[levelAt], rng.NextDouble);
+            if (mode.gates)
+            {
+                int through = ThroughGate(), i = through > 0 ? through : Mathf.Min(path.pts.Count - 1, 300);
+                plan = new Plan { type = "gate", runs = through > 0 ? 10 : 0, i = i, t = i * Shed.Physics.PATH_DT };
+            }
             pathTime = 0; state = State.Hit;
             Play(hit.edge || hit.quality < 0.4 ? "tap" : hit.batSpeed > 9 ? "crack" : "bat", Mathf.Clamp01(0.4f + (float)hit.batSpeed / 15));
             var device = InputDevices.GetDeviceAtXRNode(Hand);
@@ -335,10 +451,12 @@ public class CricketGame : MonoBehaviour
         // Nothing is shown until it reaches the rope or they get it back.
         double end = fielded ? System.Math.Max(plan.t + 0.8, plan.runs * Fielding.RUN_TIME) : stop + 0.2;
         if (pathTime < end) return;
-        if (plan.type == "six") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer")); Finish(6, false, "SIX!  " + Mathf.RoundToInt((float)path.carry) + " m"); }
-        else if (plan.type == "four") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer"), 0.7f); Finish(4, false, "FOUR!"); }
+        int part = (int)((System.Math.Atan2(plan.fielder >= 0 ? plan.p.x : path.pts[plan.i].x, -(plan.fielder >= 0 ? plan.p.z : path.pts[plan.i].z)) + System.Math.PI) / (System.Math.PI / 4)) % 8;
+        if (plan.type == "gate") Finish(plan.runs, false, plan.runs > 0 ? "Through the gate!" : "Missed the gate");
+        else if (plan.type == "six") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer")); Finish(6, false, "SIX!  " + Mathf.RoundToInt((float)path.carry) + " m", path.carry, part); }
+        else if (plan.type == "four") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer"), 0.7f); Finish(4, false, "FOUR!", 0, part); }
         else if (plan.type == "caught") Finish(0, true, "OUT! Caught");
         else if (plan.type == "stumps") { Play("stumps"); Finish(0, true, "OUT! Played on"); }
-        else Finish(plan.runs, false, plan.runs == 0 ? "No run" : plan.runs == 1 ? "1 run" : plan.runs + " runs");
+        else Finish(plan.runs, false, plan.runs == 0 ? "No run" : plan.runs == 1 ? "1 run" : plan.runs + " runs", 0, part);
     }
 }
