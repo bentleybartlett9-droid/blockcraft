@@ -31,7 +31,7 @@ function nlerp(a, b, t) {
 // b: {p, v, swing, turn, keep, spun, lift, bounced}. lift: how much the pitch makes it bounce.
 // Every ground has its own pitch.
 export const PITCHES = {
-  mcg: { note: 'A fair pitch' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.25, lift: 0.97 },
+  mcg: { note: 'A fair pitch' }, colossus: { note: 'A true pitch under a huge crowd' }, gabba: { note: 'Quick, with extra bounce', lift: 1.14, keep: 1.03 }, scg: { note: 'Takes spin', turn: 1.25, lift: 0.97 },
   adelaide: { note: 'The ball swings', swing: 1.3 }, arena: { note: 'Flat and good for hitting', turn: 0.8, swing: 0.8 }, village: { note: 'Slow, low and bumpy', lift: 0.9, keep: 0.95, bumps: 0.09 },
   hobart: { note: 'Green, and the ball moves about', swing: 1.25, lift: 1.04 }, perth: { note: 'The fastest and bounciest of all', lift: 1.2, keep: 1.05, swing: 0.95 }, eden: { note: 'Slow and dusty, with big turn', turn: 1.32, lift: 0.93, keep: 0.96 }, lords: { note: 'Swings all day, and seams', swing: 1.4, turn: 0.95 },
   alps: { note: 'Green and cold. It seams and swings', swing: 1.32, lift: 1.05 }, table: { note: 'Hard and quick, with steep bounce', lift: 1.17, keep: 1.04 }, palm: { note: 'Fast and true, with a sea breeze', lift: 1.08, keep: 1.05, turn: 0.88, swing: 1.1 },
