@@ -4,6 +4,7 @@ const DIM = '#b6bfd0', INK = '#10151f', GOLD = '#ffc93c';
 
 // d: { g, text, btn, wrap, MW }. o: { bats, pic(id) gives a photo or nothing yet, bat(), setBat(id), hands: { side, ctrl, set(side, ctrl), later, bowling }, two(), setTwo(v), lean(), setLean(v), real, paused, on(): carry on, back() }
 export function buildPages(o) {
+let leaf = 0;
   let silly = null;
   // A button with a picture down its left side. draw(x, y, w, h, ink)
   const card = (d, label, sub, x, y, w, h, fn, b = {}) => {
@@ -18,8 +19,9 @@ export function buildPages(o) {
   return { card, line, cog,
     batCard: (d, go, label = 'Bat') => [label, o.bats[o.bat()].name, go, { draw: photo(d, o.bat()) }], handCard: (d, go, label = 'Hands') => [label, inHand(), go, { draw: stick(d, o.hands().ctrl) }],
     bat(d) {
-      const now = o.bat(), all = Object.entries(o.bats).filter(([k, b]) => o.mine ? o.mine(k, b) : true), odd = all.filter(([, b]) => b.silly), list = (silly ??= !!o.bats[now].silly) ? odd : all.filter(([, b]) => !b.silly), cols = 4, rows = Math.ceil(list.length / cols), W = (d.MW - 88 - 12 * (cols - 1)) / cols, H = Math.min(212, (812 - 206 - 12 * (rows - 1)) / rows);
-      d.text('Pick your bat', 44, 60, 56, '#fff', 560, 900); d.text(`In your hand: ${o.bats[now].name}`, 640, 62, 34, GOLD, 750, 700); [['Proper bats', false], ['Silly bats', true]].forEach(([l, v], i) => d.btn(44 + i * 683, 128, 669, 66, `${l} (${v ? odd.length : all.length - odd.length})`, silly === v, () => { silly = v; }, 0, 34));
+      const now = o.bat(), all = Object.entries(o.bats).filter(([k, b]) => o.mine ? o.mine(k, b) : true), odd = all.filter(([, b]) => b.silly), whole = (silly ??= !!o.bats[now].silly) ? odd : all.filter(([, b]) => !b.silly), leaves = Math.max(1, Math.ceil(whole.length / 16)), list = whole.slice((leaf %= leaves) * 16, leaf * 16 + 16), cols = 4, rows = Math.ceil(list.length / cols), W = (d.MW - 88 - 12 * (cols - 1)) / cols, H = Math.min(212, (812 - 206 - 12 * (rows - 1)) / rows);
+      d.text('Pick your bat', 44, 60, 56, '#fff', 560, 900); d.text(`In your hand: ${o.bats[now].name}`, 640, 62, 34, GOLD, 750, 700); [['Proper bats', false], ['Silly bats', true]].forEach(([l, v], i) => d.btn(44 + i * 534, 128, 520, 66, `${l} (${v ? odd.length : all.length - odd.length})`, silly === v, () => { silly = v; leaf = 0; }, 0, 34));
+      if (leaves > 1) d.btn(1112, 128, 284, 66, `More (${leaf + 1}/${leaves}) \u203a`, 0, () => { leaf = (leaf + 1) % leaves; }, 0, 32);
       list.forEach(([k, b], i) => { const x = 44 + (i % cols) * (W + 12), y = 206 + Math.floor(i / cols) * (H + 12), on = k === now, tall = H > 170, p = tall ? W * 0.32 : H * 0.55; d.btn(x, y, W, H, '', on, () => o.setBat(k), 0, 1); d.last().label = b.name; photo(d, k)(x + 8, y + 8, p - 8, H - 16); d.text(b.name, x + p + 8, y + (tall ? 34 : 28), 32, on ? INK : '#fff', W - p - 16, 800); d.wrap(b.blurb, x + p + 8, y + (tall ? 72 : 62), W - p - 18, 22, on ? '#4a5263' : DIM); if (on && tall) d.text('In your hand', x + p + 8, y + H - 22, 24, '#0c7a45', W - p - 16, 900); });
       foot(d);
     },

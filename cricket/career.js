@@ -24,7 +24,7 @@ export const SKILLS = { power: ['Power', 'The ball goes further'], timing: ['Tim
 export const skillCost = lv => 45 + lv * 36 /* a lesson. The nets are free */, stars = lv => Math.min(99, Math.round(45 + lv * 5.4)), overall = c => Math.round(Object.keys(SKILLS).reduce((a, k) => a + stars(c.skill[k]), 0) / 4);
 export function train(c, k) { const lv = c.skill[k], p = skillCost(lv); if (lv >= TOP || c.coins < p) return false; c.coins -= p; c.skill[k]++; honours(c); return true; }
 // Bats: what each one costs, and how far you have to have come. The Trophy cannot be bought.
-export const SHOP = { op: [0, 0], rico: [180, 0], classic: [320, 0], taped: [420, 0], louis: [500, 1], touch: [560, 1], long: [620, 1], night: [700, 1], reach: [800, 1], nichols: [900, 1], slogger: [1100, 2], hannah: [1200, 2], power: [1300, 2], big: [1500, 2], tarrant: [1900, 3], bentley: [2800, 3], trophy: [-1, 0],
+export const SHOP = { op: [0, 0], hand: [80, 0], garage: [240, 0], colt: [370, 0], gum: [590, 1], thunder: [800, 1], dust: [1000, 2], comet: [1600, 2], ironbark: [2300, 3], rico: [180, 0], classic: [320, 0], taped: [420, 0], louis: [500, 1], touch: [560, 1], long: [620, 1], night: [700, 1], reach: [800, 1], nichols: [900, 1], slogger: [1100, 2], hannah: [1200, 2], power: [1300, 2], big: [1500, 2], tarrant: [1900, 3], bentley: [2800, 3], trophy: [-1, 0],
   plastic: [140, 0], paling: [160, 0], thong: [300, 1], snag: [360, 1], scott: [480, 1], hartley: [650, 2], billy: [650, 2], saturday: [800, 2] };
 // In a career every bat is a step up on the op shop one, not a leap: each has only part of what it has in the other games. Nothing here changes the bat's shape, so what you see is still what hits the ball.
 const WORST = { power: 0.82, sweet: 0.64 }, PART = { power: 0.5, sweet: 0.35 }; export const careerBat = b => ({ power: WORST.power + (b.power - WORST.power) * PART.power, sweet: WORST.sweet + (b.sweet - WORST.sweet) * PART.sweet });
@@ -53,8 +53,8 @@ export const price = (id, ball) => ball ? [BALLS[id].price, BALLS[id].tier] : SH
 export function buy(c, id, ball = false) { const own = ball ? c.balls_ : c.bats, [p, t] = price(id, ball); if (own.includes(id)) { c[ball ? 'ball' : 'bat'] = id; return true; } if (p < 0 || c.top < t || c.coins < p) return false; c.coins -= p; own.push(id); c[ball ? 'ball' : 'bat'] = id; honours(c); return true; }
 // What all of that does to this ball. o: { faced, left: balls left in the innings, kind: 'pace' or 'spin' }
 export function gear(c, o = {}) {
-  const old = E.ageAt(c.age || 20), lv = k => cap(c.skill[k] + (c.next[k] || 0) + old[k], -9, TOP + 4), on = k => c.use.includes(k) && has(c, k), b = BALLS[c.ball] || BALLS.match;
-  return { power: (1 + 0.008 * lv('power')) * (b.power || 1) * (on('finish') && o.left <= 30 ? 1.1 : 1), sweet: (1 + 0.02 * lv('timing')) * (on('quick') && o.faced < 10 ? 1.3 : 1), per: 1 - 0.012 * lv('running') - (on('sprint') ? 0.09 : 0), speed: (1 - 0.005 * lv('eye')) * (b.speed || 1) * (on('brave') && o.kind === 'pace' ? 0.95 : 1), turn: on('spin') ? 0.75 : 1, lucky: on('lucky') };
+  const old = E.ageAt(c.age || 20), lv = k => cap(c.skill[k] + (c.next[k] || 0) + old[k], -9, TOP + 4), on = k => c.use.includes(k) && has(c, k), b = BALLS[c.ball] || BALLS.match, D = DIFFS[c.diff];
+  return { power: (D?.power || 1) * (1 + 0.008 * lv('power')) * (b.power || 1) * (on('finish') && o.left <= 30 ? 1.1 : 1), sweet: (D?.sweet || 1) * (1 + 0.02 * lv('timing')) * (on('quick') && o.faced < 10 ? 1.3 : 1), per: 1 - 0.012 * lv('running') - (on('sprint') ? 0.09 : 0), speed: (1 - 0.005 * lv('eye')) * (b.speed || 1) * (on('brave') && o.kind === 'pace' ? 0.95 : 1), turn: on('spin') ? 0.75 : 1, lucky: on('lucky') };
 }
 
 // ---------- trophies ----------
@@ -109,8 +109,12 @@ function round(c, res, mode = 't20') { if (mode) L.raceOn(c, mode); // yours, an
 }
 // How much harder the bowling gets: quicker through the air, and more movement. A little more in every league, as the season goes on, and in a final.
 export const HEAT = [0, 0.035, 0.07, 0.04], heatAt = c => HEAT[c.tier] + (c.season > 1 || c.tier ? 0.015 * Math.min(1, c.match / ROUNDS) : 0) + (c.match >= ROUNDS ? 0.015 : 0);
-export function fixture(c, level) {
-  const K = Object.keys(LEVELS), hard = n => K[cap(K.indexOf(level) + n, 0, level === 'insane' ? 4 : 3)], g = L.leg(c);
+// A career's own difficulty, picked on the match page. flat: no step up as you climb. sweet and power help the bat.
+export const DIFFS = [{ name: 'Really easy', level: 'rookie', flat: true, heat: 0, sweet: 1.35, power: 1.1 }, { name: 'Easy', level: 'rookie', sweet: 1.12, power: 1.04 }, { name: 'Medium', level: 'club' }, { name: 'Hard', level: 'pro' }, { name: 'Legend', level: 'legend' }];
+export const diffOf = (c, level) => c.diff ?? ({ rookie: 1, club: 2, pro: 3 }[level] ?? 4);
+export function fixture(c, level) { const D = DIFFS[c.diff], f = pickMatch(c, D?.level || level, D); if (D?.heat !== undefined && f.heat) f.heat *= D.heat; return f; }
+function pickMatch(c, level, D) {
+  const K = Object.keys(LEVELS), hard = n => K[cap(K.indexOf(level) + (D?.flat ? 0 : n), 0, level === 'insane' ? 4 : 3)], g = L.leg(c);
   const mate = E.friend(c) ? VINCE : null, dash = L.dashAt(c), last = E.lastMatch(c, '', dash && { n: L.DASH, t: dash.t }); if (last) return { ...last, mode: modeAt(c), side: clubOf(c), level: hard(c.tier === 3 ? 1 : 0), heat: HEAT[c.tier], types: null, final: false, what: '' };
   if (g && (c.trip.urn || c.trip.money)) { const m = c.trip.money, end = m && c.trip.at === 4; return { mode: modeAt(c), ground: g.ground, foe: g.foe, trip: true, urn: !!c.trip.urn, money: !!m, final: !!end, what: end ? `${E.MONEY} final` : '', title: g.title, tag: m ? E.MONEY : 'England series', side: m ? c.trip.side : HOME, level: hard(c.tier === 3 ? 1 : 0), heat: HEAT[c.tier] + 0.008 * c.trip.at, types: null, star: null, guest: null, mate }; }
   if (g) { const cup = c.trip.cup, end = cup && c.trip.at === 4; return { mate, tag: cup ? 'World Cup' : `Tour of ${c.trip.land}`, mode: modeAt(c), ground: g.ground, foe: g.foe, trip: true, cup: !!cup, final: end, what: end ? 'World Cup final' : '', title: g.title, side: cup ? HOME : clubOf(c), level: hard(c.tier === 3 ? 1 : 0), heat: HEAT[c.tier] + (cup ? 0.01 * c.trip.at : 0), types: null, star: end && !mate ? { n: VINCE, st: 'express' } : null, guest: null }; }
