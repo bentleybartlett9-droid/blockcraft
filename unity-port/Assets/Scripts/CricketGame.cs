@@ -37,7 +37,8 @@ public class CricketGame : MonoBehaviour
 
     Transform rig, head, bat, ball, gateModel, pointer;
     TextMesh board;
-    Menus menu;
+    Menus menu; Effects effects; Extras extras;
+    int inRow; bool hadLouis;
     GameObject surround, groundMesh;
     AudioSource oneShot, crowd;
     Dictionary<string, List<AudioClip>> sounds;
@@ -47,7 +48,7 @@ public class CricketGame : MonoBehaviour
     int groundAt, levelAt, batAt, leftHand, pickStyle;
     bool chaseFirst, triggerWas, backWas;
 
-    Match match; Mode mode; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; float runUp;
+    string ballName = ""; Match match; Mode mode; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; float runUp;
     double gateAngle, gateWidth; const double GATE_R = 18;
     readonly Transform[] men = new Transform[11]; readonly List<Fielder> fielders = new List<Fielder>(); readonly Vector3[] homes = new Vector3[11];
     V3 lastHand; Q4 lastQ; Quaternion lastRot; bool hadLast;
@@ -90,6 +91,8 @@ public class CricketGame : MonoBehaviour
         board.characterSize = 0.05f; board.fontSize = 90; board.transform.position = new Vector3(4, 3f, 14); board.anchor = TextAnchor.MiddleCenter; board.alignment = TextAlignment.Center;
 
         sounds = Art.Sounds();
+        effects = gameObject.AddComponent<Effects>();
+        extras = gameObject.AddComponent<Extras>();
         oneShot = gameObject.AddComponent<AudioSource>();
         crowd = gameObject.AddComponent<AudioSource>(); crowd.clip = Resources.Load<AudioClip>("audio/crowd"); crowd.loop = true; crowd.volume = 0.25f; crowd.Play();
 
@@ -103,6 +106,7 @@ public class CricketGame : MonoBehaviour
 
         groundAt = PlayerPrefs.GetInt("ground"); levelAt = PlayerPrefs.GetInt("level"); leftHand = PlayerPrefs.GetInt("hand");
         batAt = Mathf.Clamp(PlayerPrefs.GetInt("bat"), 0, batIds.Length - 1); LoadBat();
+        extras.Setup(n => Play(n, 0.6f));
         LoadGround(); SetField(false); Home();
         Application.onBeforeRender += TrackHead;
     }
@@ -159,6 +163,56 @@ public class CricketGame : MonoBehaviour
         men[i].rotation = Quaternion.LookRotation(new Vector3(-at.x, 0, -at.z + 0.01f));
     }
 
+    // ---------- bat powers ----------
+    // Hartley V2 and Bentley's 2nd Gen: three sixes in a row and the bat is on fire for the next over.
+    // The 2nd Gen goes giant while it is, and its hits blaze purple and blue with fireworks on sixes.
+    int sixesRow, fireBalls; float fireworkWait; int fireworksLeft; Vector3 fireworkAt; bool struck;
+    static readonly Color PURPLE = new Color(0.54f, 0.17f, 0.89f), BLUE = new Color(0.12f, 0.42f, 1);
+    string BatId => batIds[batAt].Trim();
+    bool Gen2 => BatId == "bentley2";
+    bool CanFire => Gen2 || BatId == "hartley2";
+    bool OnFire => CanFire && fireBalls > 0;
+
+    BatKind Held()
+    {
+        var k = new BatKind { w = kind.w, len = kind.len, power = kind.power, sweet = kind.sweet, weight = kind.weight, boost = kind.boost, spot = kind.spot };
+        if (mode.hard) { k.power *= 0.9; k.sweet *= 0.7; } // some challenges make you middle it
+        if (!OnFire) return k;
+        if (Gen2) { k.w *= 1.4; k.len *= 1.06; k.sweet *= 1.5; k.power *= 1.1; k.boost *= 1.06; }
+        else { k.power *= 1.1; k.sweet *= 1.35; k.boost = (k.boost > 0 ? k.boost : 1) * 1.06; }
+        return k;
+    }
+
+    // Says what to tell the player when the bat catches fire.
+    string Stoke(int runs)
+    {
+        if (!CanFire) return "";
+        if (fireBalls > 0) fireBalls--;
+        sixesRow = runs == 6 ? sixesRow + 1 : 0;
+        if (sixesRow < 3 || fireBalls > 0) return "";
+        sixesRow = 0; fireBalls = 6;
+        return Gen2 ? "\nGIANT MODE for the next over!" : "\n" + batFile.name + " is ON FIRE for the next over!";
+    }
+
+    void Blaze()
+    {
+        bool giant = OnFire && Gen2 && state != State.Menu;
+        bat.localScale = giant ? new Vector3(1.4f, 1.06f, 1.4f) : Vector3.one;
+        var trail = ball.GetComponent<TrailRenderer>();
+        Color c = Gen2 && struck ? PURPLE : OnFire && struck ? Color.white : new Color(1, 0.48f, 0.11f);
+        trail.startColor = c; trail.endColor = Gen2 && struck ? BLUE : c;
+        trail.startWidth = struck && (Gen2 || OnFire) ? 0.16f : 0.05f;
+        if (OnFire && !Gen2 && state != State.Menu)
+            for (int i = 0; i < 2; i++)
+                effects.Add(bat.TransformPoint(new Vector3(Random.Range(-0.06f, 0.06f), Random.Range((float)Shed.Physics.YBOT, -0.1f), Random.Range(-0.03f, 0.03f))),
+                    new Vector3(Random.Range(-0.1f, 0.1f), Random.Range(0.3f, 0.8f), Random.Range(-0.1f, 0.1f)), Color.white, 0.035f, Random.Range(0.2f, 0.45f), -0.5f);
+        if (fireworksLeft > 0 && (fireworkWait -= Time.deltaTime) <= 0)
+        {
+            fireworkWait = 0.35f; fireworksLeft--;
+            effects.Firework(fireworkAt + new Vector3(Random.Range(-8f, 8f), Random.Range(12f, 22f), Random.Range(-5f, 5f)), fireworksLeft % 2 == 0 ? PURPLE : BLUE);
+        }
+    }
+
     // ---------- menus ----------
     void Open() { state = State.Menu; menu.Clear(); gateModel.gameObject.SetActive(false); ball.position = new Vector3(0, -5, 0); }
 
@@ -170,11 +224,11 @@ public class CricketGame : MonoBehaviour
 
     void Home()
     {
-        Open(); match = null; board.text = "";
+        Open(); match = null; board.text = ""; extras.Stop();
         menu.Title("SHED CRICKET");
         menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
         menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
-        menu.Button(4, "Settings", Settings);
+        menu.Button(4, "Show off", ShowOff); menu.Button(5, "Settings", Settings);
     }
 
     void List(string group)
@@ -212,6 +266,24 @@ public class CricketGame : MonoBehaviour
         menu.Button(1, "Last bat", () => { batAt = (batAt + batIds.Length - 1) % batIds.Length; LoadBat(); Bats(m); });
         menu.Button(2, "Done", () => { Save(); if (m == null) Settings(); else Setup(m); });
         bat.gameObject.SetActive(true);
+    }
+
+    // Call them out whenever you like, to show someone.
+    void ShowOff()
+    {
+        Open(); menu.Title("Show off");
+        menu.Button(0, "Rico time", () => Show(() => extras.Dogs(50)));
+        menu.Button(1, "Rover, Rico and Gloria", () => Show(() => extras.Dogs(150)));
+        menu.Button(2, "Louis time", () => Show(() => extras.Louis()));
+        menu.Button(3, "Bag time", () => Show(() => extras.BagTime()));
+        menu.Button(4, "Back", Home);
+    }
+
+    void Show(System.Action who)
+    {
+        groundAt = 1; LoadGround();
+        mode = System.Array.Find(Mode.ALL, m => m.id == "nets");
+        Begin(1); who();
     }
 
     void Settings()
@@ -257,7 +329,7 @@ public class CricketGame : MonoBehaviour
     // ---------- playing ----------
     void Begin(int cupRound)
     {
-        Save(); menu.Clear();
+        Save(); menu.Clear(); extras.Stop(); inRow = 0; hadLouis = false; fireBalls = 0; sixesRow = 0; struck = false;
         match = new Match(mode, LEVEL_IDS[levelAt], chaseFirst && mode.versus, rng, cupRound);
         NewBowler(); if (mode.gates) NewGate();
         state = State.Ready;
@@ -301,7 +373,7 @@ public class CricketGame : MonoBehaviour
         if (match.target > 0) top += "\nNeed " + System.Math.Max(0, match.target - c.runs) + " from " + (c.maxBalls - c.balls);
         if (mode.round) top += "\n" + match.lit.Count + " of 8 parts";
         if (mode.gates) top += "\nThrough the gate: " + match.gateHits;
-        board.text = top + "\nBatter " + c.batterRuns + " (" + c.batterBalls + ")   4s " + c.fours + "   6s " + c.sixes + "\nBowling: " + Bowlers.STYLES[style].name + "\n" + line;
+        board.text = top + "\nBatter " + c.batterRuns + " (" + c.batterBalls + ")   4s " + c.fours + "   6s " + c.sixes + "\nBowling: " + Bowlers.STYLES[style].name + (ballName == "" ? "" : "  (last: " + ballName + ")") + "\n" + line;
     }
 
     void StartBall()
@@ -318,21 +390,32 @@ public class CricketGame : MonoBehaviour
         if (mode.id == "spinweb") { d.turn *= 2.4; d.speed *= 1.14; }
         if (mode.id == "rearguard") d.speed *= 1.06 + faced * 0.003;
         if (mode.id == "survival") d.speed *= 1.04 + System.Math.Min(0.55, faced * 0.012);
-        var from = new V3(0.7, 2.15, -18.9);
+        var from = new V3(d.left ? -0.7 : 0.7, 2.15, -18.9);
         delivery = new Shed.Ball(from, Shed.Physics.SolveDelivery(from, d), d);
         ball.position = ToUnity(from); ball.GetComponent<TrailRenderer>().Clear();
-        clock = 0; state = State.Bowled;
+        clock = 0; state = State.Bowled; ballName = d.name; struck = false;
     }
 
     void Finish(int runs, bool isOut, string words, double metres = 0, int part = -1)
     {
         int who = match.player;
+        string fired = Stoke(runs);
+        int had = match.Card.batterRuns; var card = match.Card;
         bool overEnd = match.Ball(runs, isOut, metres, part);
-        if (match.done) { Result(); return; }
+        if (match.done) { extras.Stop(); Result(); return; }
+        Celebrate(had, isOut ? 0 : card.batterRuns, runs, isOut);
         state = State.Ready;
         if (overEnd || who != match.player) NewBowler();
         if (mode.gates) NewGate();
-        Score(words + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
+        Score(words + fired + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
+    }
+
+    void Celebrate(int had, int now, int runs, bool isOut)
+    {
+        inRow = runs >= 4 && !isOut ? inRow + 1 : 0;
+        if (had < 200 && now >= 200) extras.BagTime();
+        else if (GROUNDS[groundAt] == "orroroo" && ((had < 50 && now >= 50) || (had < 100 && now >= 100) || (had < 150 && now >= 150))) extras.Dogs(now);
+        else if (inRow >= 3 && !hadLouis && !extras.On) { hadLouis = true; extras.Louis(); }
     }
 
     void Update()
@@ -382,13 +465,14 @@ public class CricketGame : MonoBehaviour
             else if (state == State.Bowled) { if (dt > 0 && hadLast) StepBall(dt, h, q, turned); }
             else if (state == State.Hit) Follow(dt);
         }
+        Blaze();
         lastHand = h; lastQ = q; lastRot = turned; hadLast = true;
     }
 
     void RunUp(float dt)
     {
         runUp += dt / 2;
-        var at = Vector3.Lerp(new Vector3(0.7f, 0, 28), new Vector3(0.7f, 0, 18.9f), runUp);
+        var at = Vector3.Lerp(new Vector3(Bowlers.STYLES[style].left ? -0.7f : 0.7f, 0, 28), new Vector3(Bowlers.STYLES[style].left ? -0.7f : 0.7f, 0, 18.9f), runUp);
         at.y = Mathf.Abs(Mathf.Sin(runUp * 25)) * 0.08f;
         Stand(10, at);
         if (runUp >= 1) Release();
@@ -428,8 +512,7 @@ public class CricketGame : MonoBehaviour
         clock += dt;
 
         var level = Shed.Physics.LEVELS[LEVEL_IDS[levelAt]];
-        // Some challenges make you middle it.
-        var held = !mode.hard ? kind : new BatKind { w = kind.w, len = kind.len, power = kind.power * 0.9, sweet = kind.sweet * 0.7, weight = kind.weight, boost = kind.boost, spot = kind.spot };
+        var held = Held();
         var hit = Shed.Physics.BatContact(p0, delivery.p, delivery.v, lastHand, lastQ, h, q, batV, batW, dt, level, held);
         if (hit != null)
         {
@@ -440,7 +523,7 @@ public class CricketGame : MonoBehaviour
                 int through = ThroughGate(), i = through > 0 ? through : Mathf.Min(path.pts.Count - 1, 300);
                 plan = new Plan { type = "gate", runs = through > 0 ? 10 : 0, i = i, t = i * Shed.Physics.PATH_DT };
             }
-            pathTime = 0; state = State.Hit;
+            pathTime = 0; state = State.Hit; struck = true; ball.GetComponent<TrailRenderer>().Clear();
             Play(hit.edge || hit.quality < 0.4 ? "tap" : hit.batSpeed > 9 ? "crack" : "bat", Mathf.Clamp01(0.4f + (float)hit.batSpeed / 15));
             var device = InputDevices.GetDeviceAtXRNode(Hand);
             if (device.isValid) device.SendHapticImpulse(0, Mathf.Clamp01(0.4f + 0.6f * (float)hit.quality), 0.08f);
@@ -473,6 +556,7 @@ public class CricketGame : MonoBehaviour
         double end = fielded ? System.Math.Max(plan.t + 0.8, plan.runs * Fielding.RUN_TIME) : stop + 0.2;
         if (pathTime < end) return;
         int part = (int)((System.Math.Atan2(plan.fielder >= 0 ? plan.p.x : path.pts[plan.i].x, -(plan.fielder >= 0 ? plan.p.z : path.pts[plan.i].z)) + System.Math.PI) / (System.Math.PI / 4)) % 8;
+        if (plan.type == "six" && Gen2) { fireworkAt = ToUnity(path.pts[path.pts.Count - 1]); fireworksLeft = 5; fireworkWait = 0; }
         if (plan.type == "gate") Finish(plan.runs, false, plan.runs > 0 ? "Through the gate!" : "Missed the gate");
         else if (plan.type == "six") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer")); Finish(6, false, "SIX!  " + Mathf.RoundToInt((float)path.carry) + " m", path.carry, part); }
         else if (plan.type == "four") { oneShot.PlayOneShot(Resources.Load<AudioClip>("audio/cheer"), 0.7f); Finish(4, false, "FOUR!", 0, part); }

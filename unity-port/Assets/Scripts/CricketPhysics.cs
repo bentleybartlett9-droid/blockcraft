@@ -46,7 +46,7 @@ namespace Shed
     }
 
     public class Delivery
-    {
+    { public string name = "Good length"; public bool left;
         public double speed, length, line, swing, turn, keep = 0.9, lift = 1, dip = 0;
         public bool spin = false;
     }

@@ -9,6 +9,10 @@ bowling yourself, online, dogs and other extras, the silly bats, and the other s
 
 **Tested:** ball, bat and fielding give the same answers as the browser game. **Nothing has been run in Unity yet.**
 
+**Also in now:** all 17 bowling styles; Hartley V2 on fire and Bentley's 2nd Gen giant mode after three sixes;
+Rico, Rover and Gloria at Orroroo; Louis after three boundaries in a row; bag time at 200; a **Show off** menu for them.
+They are the browser models held mid-run, so their legs don't move yet.
+
 ## Set it up
 
 1. Install Unity Hub, then **Unity 6 (LTS)**. Tick **Android Build Support** (with OpenJDK and SDK/NDK tools).

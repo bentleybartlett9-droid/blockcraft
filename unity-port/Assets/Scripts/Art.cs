@@ -72,7 +72,10 @@ public static class Art
     public static string[] BatIds() => Resources.Load<TextAsset>("bats/list").text.Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries);
     public static BatFile LoadBat(string id) => JsonUtility.FromJson<BatFile>(Resources.Load<TextAsset>("bats/" + id).text);
 
-    public static void BuildBat(BatFile file, Transform parent)
+    public static BatFile LoadModel(string path) => JsonUtility.FromJson<BatFile>(Resources.Load<TextAsset>(path).text);
+    public static void BuildBat(BatFile file, Transform parent) => Build(file, "bats/", parent);
+
+    public static void Build(BatFile file, string folder, Transform parent)
     {
         foreach (Transform old in parent) Object.Destroy(old.gameObject);
         foreach (var p in file.parts)
@@ -83,7 +86,7 @@ public static class Art
             mesh.vertices = v; mesh.uv = uv; mesh.triangles = p.tri; mesh.RecalculateNormals();
             var m = new Material(Shader.Find("Standard")); m.SetFloat("_Glossiness", 0.2f);
             if (ColorUtility.TryParseHtmlString(p.color, out var c)) m.color = c;
-            if (!string.IsNullOrEmpty(p.tex)) { var t = Resources.Load<Texture2D>("bats/" + p.tex); if (t != null) { t.wrapMode = p.repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; m.mainTexture = t; } }
+            if (!string.IsNullOrEmpty(p.tex)) { var t = Resources.Load<Texture2D>(folder + p.tex); if (t != null) { t.wrapMode = p.repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; m.mainTexture = t; } }
             Make("Part", mesh, m, parent);
         }
     }

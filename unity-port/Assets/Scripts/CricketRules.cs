@@ -68,46 +68,85 @@ namespace Shed
 
     public static class Bowlers
     {
-        public static readonly (string name, bool spin, double speed, double turn, string[] balls)[] STYLES =
+        // The browser game's seventeen. The first six keep the places the challenges ask for.
+        public static readonly (string id, string name, bool spin, double speed, double turn, bool left, string balls)[] STYLES =
         {
-            ("Express pace", false, 1.2, 1, new[] { "good", "good", "heavy", "bouncer", "bouncer", "yorker", "yorker", "full" }),
-            ("Fast", false, 1.1, 1, new[] { "good", "good", "full", "yorker", "bouncer", "bouncer", "out", "slowbounce" }),
-            ("Swing", false, 0.97, 1, new[] { "out", "out", "in", "in", "full", "good", "yorker" }),
-            ("Medium", false, 0.87, 1, new[] { "good", "full", "slower", "slower", "yorker", "slowbounce" }),
-            ("Off spin", true, 1.0, 1, new[] { "offbreak", "offbreak", "offbreak", "offbreak", "topspin", "arm" }),
-            ("Leg spin", true, 0.93, 1.15, new[] { "legbreak", "legbreak", "legbreak", "googly", "googly", "topspin", "flipper" }),
+            ("express", "Express pace", false, 1.2, 1, false, "good good heavy bouncer bouncer yorker yorker full"),
+            ("fast", "Fast", false, 1.1, 1, false, "good good full yorker bouncer bouncer out reverse slowbounce"),
+            ("swing", "Swing", false, 0.97, 1, false, "out out in in full good yorker offcut"),
+            ("medium", "Medium", false, 0.87, 1, false, "good full slower slower legcut legcut offcut yorker slowbounce"),
+            ("off", "Off spin", true, 1, 1, false, "offbreak offbreak offbreak offbreak offbreak offbreak topspin arm"),
+            ("leg", "Leg spin", true, 0.93, 1.15, false, "legbreak legbreak legbreak legbreak legbreak googly googly slider topspin flipper"),
+            ("leftfast", "Left-arm fast", false, 1.08, 1, true, "across across in in good bouncer yorker"),
+            ("leftswing", "Left-arm swing", false, 0.95, 1, true, "in in in out across full yorker offcut"),
+            ("seam", "Seam", false, 1.01, 1, false, "wobble wobble wobble heavy heavy good legcut full"),
+            ("cutter", "Cutters", false, 0.92, 1, false, "legcut legcut offcut offcut slower knuckle yorker"),
+            ("death", "Yorkers and slower balls", false, 1.04, 1, false, "yorker yorker yorker wideyork wideyork slower knuckle slowbounce"),
+            ("finger", "Finger spin", true, 1.05, 1, true, "finger finger finger finger finger finger under arm"),
+            ("quick", "Fast spin", true, 1.22, 0.95, false, "legbreak legbreak legbreak googly googly googly flipper topspin"),
+            ("mystery", "Mystery spin", true, 1.04, 1, false, "offbreak offbreak offbreak doosra doosra carrom carrom carrom flipper topspin"),
+            ("leftwrist", "Left-arm wrist spin", true, 0.95, 1.15, true, "wrist wrist wrist wrist wrongun wrongun wrongun topspin flipper"),
+            ("flight", "Flight and drift", true, 0.93, 1.1, false, "drifter drifter drifter drifter loop loop loop topspin arm"),
+            ("darts", "Flat darts", true, 1.18, 0.82, false, "offbreak offbreak offbreak offbreak offbreak skid under"),
         };
 
-        public static Delivery Choose(int style, Level level, Random rng)
+        public static Delivery Choose(int style, Level level, Random rng) => Choose(style, level, rng.NextDouble);
+
+        public static Delivery Choose(int style, Level level, Func<double> random)
         {
             var s = STYLES[style]; double off = 1; // +1: a right-handed batter
-            double R(double a, double b) => a + rng.NextDouble() * (b - a);
-            string type = s.balls[rng.Next(s.balls.Length)];
+            double R(double a, double b) => a + random() * (b - a);
+            double Either() => random() < 0.5 ? -1 : 1;
+            var balls = s.balls.Split(' ');
+            string type = balls[(int)(random() * balls.Length)];
             Delivery d;
             if (!s.spin)
             {
                 if (type == "slowbounce" && level.pace < 0.7) type = "slower";
                 d = new Delivery { speed = R(35, 39), length = R(5.5, 7.5), line = off * R(-0.05, 0.3), swing = off * R(-2.2, 2.8), turn = R(-0.4, 0.4) };
-                if (type == "full") d.length = R(3, 4.5);
-                if (type == "out") { d.swing = off * R(6.8, 8.6); d.length = R(4, 6); d.line = off * R(0.05, 0.4); }
-                if (type == "in") { d.swing = -off * R(6.8, 8.6); d.length = R(4, 6); d.line = off * R(-0.08, 0.15); }
-                if (type == "yorker") { d.length = R(1.7, 2.2); d.line = off * R(-0.08, 0.12); }
-                if (type == "bouncer") { d.length = R(9, 10.5); d.speed = R(36, 40); d.line = off * R(0.05, 0.3); }
-                if (type == "slower") { d.speed = R(27, 30); d.length = R(4, 6); }
-                if (type == "slowbounce") { d.speed = R(28, 31); d.length = R(8.5, 10); d.line = off * R(0, 0.3); }
-                if (type == "heavy") { d.length = R(6.8, 8.2); d.line = off * R(-0.03, 0.26); d.lift = 1.14; d.swing = off * R(-1, 1); }
+                switch (type)
+                {
+                    case "full": d.name = "Full ball"; d.length = R(3, 4.5); break;
+                    case "out": d.name = "Outswinger"; d.swing = off * R(6.8, 8.6); d.length = R(4, 6); d.line = off * R(0.05, 0.4); break;
+                    case "in": d.name = "Inswinger"; d.swing = -off * R(6.8, 8.6); d.length = R(4, 6); d.line = off * R(-0.08, 0.15); break;
+                    case "yorker": d.name = "Yorker"; d.length = R(1.7, 2.2); d.line = off * R(-0.08, 0.12); break;
+                    case "bouncer": d.name = "Bouncer"; d.length = R(9, 10.5); d.speed = R(36, 40); d.line = off * R(0.05, 0.3); break;
+                    case "slower": d.name = "Slower ball"; d.speed = R(27, 30); d.length = R(4, 6); break;
+                    case "slowbounce": d.name = "Slower bouncer"; d.speed = R(28, 31); d.length = R(8.5, 10); d.line = off * R(0, 0.3); break;
+                    case "legcut": d.name = "Leg cutter"; d.speed = R(32, 35); d.length = R(4.5, 6.5); d.line = off * R(0.02, 0.32); d.turn = off * R(0.9, 1.6); break;
+                    case "offcut": d.name = "Off cutter"; d.speed = R(32, 35); d.length = R(4.5, 6.5); d.line = off * R(-0.08, 0.18); d.turn = -off * R(0.9, 1.6); break;
+                    case "reverse": d.name = "Reverse swinger"; d.swing = -off * R(8.8, 10.5); d.length = R(2.2, 3.4); d.line = off * R(-0.08, 0.1); break;
+                    case "across": d.name = "Angled across"; d.length = R(5, 7); d.line = off * R(0.15, 0.42); break;
+                    case "heavy": d.name = "Heavy ball"; d.length = R(6.8, 8.2); d.line = off * R(-0.03, 0.26); d.lift = 1.14; d.swing = off * R(-1, 1); break;
+                    case "wobble": d.name = "Wobble seam"; d.length = R(5, 6.8); d.line = off * R(-0.02, 0.26); d.turn = Either() * R(0.7, 1.5); break;
+                    case "knuckle": d.name = "Knuckle ball"; d.speed = R(26, 29); d.length = R(3.5, 5.5); d.dip = 1.6; d.swing = Either() * R(1.6, 3.8); break;
+                    case "wideyork": d.name = "Wide yorker"; d.length = R(1.8, 2.4); d.line = off * R(0.42, 0.62); break;
+                }
                 d.keep = 0.9;
             }
             else
             {
-                d = new Delivery { speed = R(22, 25), length = R(3.5, 5.5), line = off * R(-0.08, 0.22), swing = 0, turn = -off * R(1.9, 3.3), spin = true, keep = 0.82 };
-                if (type == "legbreak") { d.turn = off * R(2.1, 3.7); d.line = off * R(0, 0.35); }
-                if (type == "googly") d.turn = -off * R(1.9, 3.2);
-                if (type == "arm") { d.turn = 0; d.speed = R(25, 27); }
-                if (type == "topspin") { d.turn = 0; d.length = R(4.2, 6); d.dip = 2.2; d.lift = 1.2; }
-                if (type == "flipper") { d.turn = 0; d.speed = R(25.5, 27.5); d.length = R(4, 5.8); d.line = off * R(-0.06, 0.12); d.lift = 0.66; d.keep = 0.95; }
+                d = new Delivery { name = "Off break", speed = R(22, 25), length = R(3.5, 5.5), line = off * R(-0.08, 0.22), swing = 0, turn = -off * R(1.9, 3.3), spin = true, keep = 0.82 };
+                switch (type)
+                {
+                    case "legbreak": d.name = "Leg break"; d.turn = off * R(2.1, 3.7); d.line = off * R(0, 0.35); break;
+                    case "googly": d.name = "Googly"; d.turn = -off * R(1.9, 3.2); break;
+                    case "arm": d.name = "Arm ball"; d.turn = 0; d.speed = R(25, 27); break;
+                    case "finger": d.name = "Finger spinner"; d.turn = off * R(1.8, 3); d.line = off * R(-0.03, 0.28); d.speed = R(22.5, 25); break;
+                    case "under": d.name = "Undercutter"; d.turn = off * R(0.5, 1.1); d.line = off * R(-0.08, 0.12); d.speed = R(24.5, 26.5); d.lift = 0.8; d.keep = 0.92; break;
+                    case "topspin": d.name = "Top spinner"; d.turn = 0; d.length = R(4.2, 6); d.dip = 2.2; d.lift = 1.2; break;
+                    case "flipper": d.name = "Flipper"; d.turn = 0; d.speed = R(25.5, 27.5); d.length = R(4, 5.8); d.line = off * R(-0.06, 0.12); d.lift = 0.66; d.keep = 0.95; break;
+                    case "doosra": d.name = "Doosra"; d.turn = off * R(1.8, 3); d.line = off * R(0, 0.28); break;
+                    case "carrom": d.name = "Carrom ball"; d.turn = off * R(2.2, 3.6); d.line = off * R(0, 0.32); d.speed = R(21.5, 23.5); break;
+                    case "wrist": d.name = "Wrist spinner"; d.turn = -off * R(2.1, 3.6); d.line = off * R(0.02, 0.32); break;
+                    case "wrongun": d.name = "Wrong 'un"; d.turn = off * R(1.9, 3.2); d.line = off * R(-0.05, 0.25); break;
+                    case "slider": d.name = "Slider"; d.turn = off * R(0.5, 1.1); d.line = off * R(-0.06, 0.12); d.speed = R(24.5, 26.5); d.keep = 0.93; d.lift = 0.88; break;
+                    case "loop": d.name = "Looper"; d.turn = -off * R(2.1, 3.4); d.speed = R(20, 22); d.length = R(3.6, 5); d.dip = 2.6; d.lift = 1.12; break;
+                    case "drifter": d.name = "Drifter"; d.turn = -off * R(2, 3.2); d.swing = off * R(3, 5); d.line = off * R(0, 0.25); break;
+                    case "skid": d.name = "Skidder"; d.turn = 0; d.speed = R(25, 27); d.length = R(3.8, 5.4); d.line = off * R(-0.06, 0.14); d.lift = 0.8; d.keep = 0.95; break;
+                }
             }
-            d.speed *= s.speed; if (s.spin) d.turn *= s.turn;
+            d.left = s.left; d.speed *= s.speed; if (s.spin) d.turn *= s.turn;
             d.speed *= s.spin ? 1 + (level.pace - 1) * 0.62 : level.pace;
             d.speed = Math.Max(d.speed, 14.5); d.swing *= level.pace * level.bend;
             d.turn *= s.spin ? level.rip : 0.45 + 0.55 * level.pace;
