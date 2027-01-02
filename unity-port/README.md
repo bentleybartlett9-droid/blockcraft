@@ -4,14 +4,14 @@
 no LBWs, four grounds (pictures exported from the browser game), 41 bats, five difficulties, left or right hand,
 real hit sounds, crowd, buzz on contact, a menu and a scoreboard.
 
-**Not in it yet:** the detailed players and animations, moving crowd and live screens, commentary, career,
+**Not in it yet:** moving crowd and live screens, commentary, career,
 bowling yourself, online, dogs and other extras, the silly bats, and the other sports.
 
 **Tested:** ball, bat and fielding give the same answers as the browser game. **Nothing has been run in Unity yet.**
 
 **Also in now:** all 17 bowling styles; Hartley V2 on fire and Bentley's 2nd Gen giant mode after three sixes;
 Rico, Rover and Gloria at Orroroo; Louis after three boundaries in a row; bag time at 200; a **Show off** menu for them.
-Their running motion is recorded from the browser game. Bag time is the kit bag version: Tarrant has lost his cricket bag.
+Their running motion is recorded from the browser game. Fielders, keeper and bowler are the browser game's models too, with their run, catch, cheer and bowling actions. Bag time is the kit bag version: Tarrant has lost his cricket bag.
 
 ## Set it up
 

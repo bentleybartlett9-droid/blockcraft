@@ -48,9 +48,9 @@ public class CricketGame : MonoBehaviour
     int groundAt, levelAt, batAt, leftHand, pickStyle;
     bool chaseFirst, triggerWas, backWas;
 
-    string ballName = ""; Match match; Mode mode; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; float runUp;
+    string ballName = ""; Match match; Mode mode; int style; Shed.Ball delivery; FlightPath path; Plan plan; double clock, pathTime; 
     double gateAngle, gateWidth; const double GATE_R = 18;
-    readonly Transform[] men = new Transform[11]; readonly List<Fielder> fielders = new List<Fielder>(); readonly Vector3[] homes = new Vector3[11];
+    readonly Cricketer[] men = new Cricketer[11]; Cricketer pace, spin; float bowlAt = 9; readonly List<Fielder> fielders = new List<Fielder>(); readonly Vector3[] homes = new Vector3[11];
     V3 lastHand; Q4 lastQ; Quaternion lastRot; bool hadLast;
 
     // The browser game's axes and Unity's differ only in which way z points.
@@ -80,7 +80,8 @@ public class CricketGame : MonoBehaviour
         var trail = ball.gameObject.AddComponent<TrailRenderer>();
         trail.time = 0.5f; trail.startWidth = 0.05f; trail.endWidth = 0; trail.material = ball.GetComponent<Renderer>().material;
 
-        for (int i = 0; i < men.Length; i++) men[i] = Art.Person(i < 9 ? "Fielder" : i == 9 ? "Keeper" : "Bowler", new Color(0.75f, 0.12f, 0.15f));
+        for (int i = 0; i < 10; i++) men[i] = new Cricketer(i == 9 ? "keeper" : i % 2 == 0 ? "fielder" : "fielder2");
+        pace = new Cricketer("pace"); spin = new Cricketer("spin"); spin.Show(false); men[10] = pace;
 
         bat = new GameObject("Bat").transform;
         batIds = Art.BatIds(); LoadBat();
@@ -157,10 +158,20 @@ public class CricketGame : MonoBehaviour
         }
     }
 
+    // The models face backwards on Unity's axes, so each is turned to look "away" from where he wants to face.
     void Stand(int i, Vector3 at)
     {
-        men[i].position = at;
-        men[i].rotation = Quaternion.LookRotation(new Vector3(-at.x, 0, -at.z + 0.01f));
+        men[i].root.position = at;
+        men[i].root.rotation = Quaternion.LookRotation(new Vector3(at.x, 0, at.z - 0.01f));
+    }
+
+    // The bowler whose turn it is, back at the top of the mark.
+    void Mark()
+    {
+        bool slow = Bowlers.STYLES[style].spin;
+        men[10] = slow ? spin : pace; spin.Show(slow); pace.Show(!slow);
+        bowlAt = slow ? -1.9f : -3.1f;
+        men[10].Bowl(bowlAt, Bowlers.STYLES[style].left);
     }
 
     // ---------- bat powers ----------
@@ -340,6 +351,7 @@ public class CricketGame : MonoBehaviour
     {
         style = mode.style >= 0 ? mode.style : mode.pick ? pickStyle : rng.Next(Bowlers.STYLES.Length);
         SetField(Bowlers.STYLES[style].spin);
+        Mark();
     }
 
     void NewGate()
@@ -378,8 +390,9 @@ public class CricketGame : MonoBehaviour
 
     void StartBall()
     {
-        for (int i = 0; i < men.Length; i++) Stand(i, homes[i]);
-        runUp = 0; state = State.RunUp; ball.position = new Vector3(0, -5, 0); Score("");
+        for (int i = 0; i < 10; i++) { Stand(i, homes[i]); men[i].Play("ready"); }
+        Mark();
+        state = State.RunUp; ball.position = new Vector3(0, -5, 0); Score("");
     }
 
     void Release()
@@ -398,6 +411,7 @@ public class CricketGame : MonoBehaviour
 
     void Finish(int runs, bool isOut, string words, double metres = 0, int part = -1)
     {
+        if (isOut) for (int i = 0; i < 10; i++) men[i].Play("cheer");
         int who = match.player;
         string fired = Stoke(runs);
         int had = match.Card.batterRuns; var card = match.Card;
@@ -466,16 +480,18 @@ public class CricketGame : MonoBehaviour
             else if (state == State.Hit) Follow(dt);
         }
         Blaze();
+        if (state == State.RunUp || state == State.Bowled || state == State.Hit)
+        {
+            bowlAt = Mathf.Min(1, bowlAt + dt);
+            men[10].Bowl(bowlAt, Bowlers.STYLES[style].left);
+        }
+        for (int i = 0; i < 10; i++) men[i].Tick(dt);
         lastHand = h; lastQ = q; lastRot = turned; hadLast = true;
     }
 
     void RunUp(float dt)
     {
-        runUp += dt / 2;
-        var at = Vector3.Lerp(new Vector3(Bowlers.STYLES[style].left ? -0.7f : 0.7f, 0, 28), new Vector3(Bowlers.STYLES[style].left ? -0.7f : 0.7f, 0, 18.9f), runUp);
-        at.y = Mathf.Abs(Mathf.Sin(runUp * 25)) * 0.08f;
-        Stand(10, at);
-        if (runUp >= 1) Release();
+        if (bowlAt >= 0) Release();
     }
 
     // The bat knocking the stumps over is out too.
@@ -550,7 +566,15 @@ public class CricketGame : MonoBehaviour
         {
             var spot = ToUnity(new V3(plan.p.x, 0, plan.p.z));
             var start = homes[plan.fielder];
-            Stand(plan.fielder, Vector3.Lerp(start, spot, (float)(pathTime / System.Math.Max(0.3, plan.t))));
+            float gone = (float)(pathTime / System.Math.Max(0.3, plan.t));
+            if (plan.fielder < 10) // the bowler finishes his action first
+            {
+                var man = men[plan.fielder];
+                man.root.position = Vector3.Lerp(start, spot, gone);
+                var going = spot - start;
+                if (gone < 1 && going.sqrMagnitude > 1) { man.root.rotation = Quaternion.LookRotation(new Vector3(-going.x, 0, -going.z)); man.Play("run"); }
+                else man.Play(plan.p.y > 1.5 ? "high" : plan.p.y > 0.6 ? "mid" : "low");
+            }
         }
         // Nothing is shown until it reaches the rope or they get it back.
         double end = fielded ? System.Math.Max(plan.t + 0.8, plan.runs * Fielding.RUN_TIME) : stop + 0.2;
