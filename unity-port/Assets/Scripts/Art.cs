@@ -6,8 +6,8 @@ using UnityEngine;
 
 public static class Art
 {
-    [System.Serializable] public class Part { public float[] v, uv; public int[] tri; public string color, tex; public bool repeat; }
-    [System.Serializable] public class BatFile { public string name; public float w, len, power, sweet, weight, boost; public bool spot; public Part[] parts; }
+    [System.Serializable] public class Part { public float[] v, uv, f; public int[] tri; public string color, tex; public bool repeat; }
+    [System.Serializable] public class BatFile { public string name; public float w, len, power, sweet, weight, boost, seconds; public float[] hand; public bool spot; public Part[] parts; }
 
     public static Material Flat(Texture t) { var m = new Material(Shader.Find("Unlit/Texture")); m.mainTexture = t; return m; }
 
@@ -75,9 +75,10 @@ public static class Art
     public static BatFile LoadModel(string path) => JsonUtility.FromJson<BatFile>(Resources.Load<TextAsset>(path).text);
     public static void BuildBat(BatFile file, Transform parent) => Build(file, "bats/", parent);
 
-    public static void Build(BatFile file, string folder, Transform parent)
+    public static List<Mesh> Build(BatFile file, string folder, Transform parent)
     {
         foreach (Transform old in parent) Object.Destroy(old.gameObject);
+        var meshes = new List<Mesh>();
         foreach (var p in file.parts)
         {
             var v = new Vector3[p.v.Length / 3]; var uv = new Vector2[v.Length];
@@ -88,7 +89,26 @@ public static class Art
             if (ColorUtility.TryParseHtmlString(p.color, out var c)) m.color = c;
             if (!string.IsNullOrEmpty(p.tex)) { var t = Resources.Load<Texture2D>(folder + p.tex); if (t != null) { t.wrapMode = p.repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; m.mainTexture = t; } }
             Make("Part", mesh, m, parent);
+            meshes.Add(mesh);
         }
+        return meshes;
+    }
+
+    // The running motion: the same shape recorded at several moments, one after another.
+    public static Vector3[][][] Frames(BatFile file)
+    {
+        var all = new Vector3[file.parts.Length][][];
+        for (int p = 0; p < all.Length; p++)
+        {
+            var part = file.parts[p]; int n = part.v.Length / 3, count = part.f.Length / part.v.Length;
+            all[p] = new Vector3[count][];
+            for (int f = 0; f < count; f++)
+            {
+                var v = all[p][f] = new Vector3[n];
+                for (int i = 0; i < n; i++) { int k = (f * n + i) * 3; v[i] = new Vector3(part.f[k], part.f[k + 1], part.f[k + 2]); }
+            }
+        }
+        return all;
     }
 
     public static Transform Person(string name, Color shirt)

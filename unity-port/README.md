@@ -11,7 +11,7 @@ bowling yourself, online, dogs and other extras, the silly bats, and the other s
 
 **Also in now:** all 17 bowling styles; Hartley V2 on fire and Bentley's 2nd Gen giant mode after three sixes;
 Rico, Rover and Gloria at Orroroo; Louis after three boundaries in a row; bag time at 200; a **Show off** menu for them.
-They are the browser models held mid-run, so their legs don't move yet.
+Their running motion is recorded from the browser game. Bag time is the kit bag version: Tarrant has lost his cricket bag.
 
 ## Set it up
 
