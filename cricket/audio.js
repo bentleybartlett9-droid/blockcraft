@@ -33,6 +33,7 @@ export const soundsReady = () => Object.keys(rec);
 export function startAudio() {
   if (ctx) { ctx.resume(); return; }
   ctx = new (window.AudioContext || window.webkitAudioContext)();
+  setInterval(() => { if (ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) ctx.resume().catch(() => {}); }, 1000); // a headset can leave sound asleep, above all when the party moved you here
   const squash = ctx.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; squash.attack.value = 0.002; desks = mixer(ctx); squash.connect(desks.all); band(ctx, desks.music);
   // Three kinds of sound share the squash, each with its own level: the game (master), the crowd (fans) and people shouting (says).
   const lane = k => { const a = ctx.createGain(); a.gain.value = 0.9; a.connect(desks.lane(k, squash)); return a; }; master = lane('game'); fans = lane('crowd'); says = lane('voice'); bus = master;
