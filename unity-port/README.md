@@ -5,7 +5,7 @@ no LBWs, four grounds (pictures exported from the browser game), 41 bats, five d
 real hit sounds, crowd, buzz on contact, a menu and a scoreboard.
 
 **Not in it yet:** moving crowd and live screens, commentary, career,
-bowling yourself, online, dogs and other extras, the silly bats, and the other sports.
+bowling yourself, online, the silly bats, and the other sports.
 
 **Tested:** ball, bat and fielding give the same answers as the browser game. **Nothing has been run in Unity yet.**
 
