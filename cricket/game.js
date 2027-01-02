@@ -201,16 +201,7 @@ const STYLE = {
 };
 for (const k of ['pace', 'spin']) STYLE[k + 'Left'] = { ...STYLE[k], x: -STYLE[k].x, left: true };
 for (const k of Object.keys(STYLE)) STYLE[k + 'Round'] = { ...STYLE[k], x: -STYLE[k].x * 1.25 }; // round the wicket: the same arm from the other side of the stumps, and wider
-// No two run in alike: a tearaway charges in off a long one, a medium pacer ambles, a looping spinner takes his time.
-const GAIT = { express: { time: 3.5, v: 6.9, leap: 1.2, stride: 3.3, effort: 1.2 }, fast: { time: 3.3, v: 6.5, leap: 1.1 }, leftfast: { time: 3.2, v: 6.4 }, swing: { time: 2.8, v: 5.7 }, leftswing: { time: 2.8, v: 5.7 }, seam: { time: 2.9, v: 5.9 }, medium: { time: 2.3, v: 4.8, leap: 0.65, stride: 2.7, effort: 0.75 }, cutter: { time: 2.4, v: 5, leap: 0.7, effort: 0.8 }, leg: { time: 2.1, v: 2.5 }, flight: { time: 2.2, v: 2.3, slow: 1.45 }, leftwrist: { time: 2.1, v: 2.7, leap: 0.45 }, quick: { time: 2, v: 3.6, slow: 1.1 }, darts: { time: 1.7, v: 3.2, slow: 1.1 } };
-const action = d => { const a = STYLE[d.kind + (d.left ? 'Left' : '') + (d.round ? 'Round' : '')], o = GAIT[d.by]; return o ? { ...a, ...o } : a; }; // the run-up and arm this ball is bowled with
-// What a thinking quick does next: a yorker after the short one, the one that comes back after two that went away.
-let lately = [];
-function setUp(kind, st) {
-  const has = k => P.STYLES[st]?.balls.includes(k), [a, b] = lately; if (kind !== 'pace' || lvl() === 'rookie' || Math.random() > 0.55) return null;
-  const next = a === 'Bouncer' ? 'yorker' : a === 'Slower ball' ? 'bouncer' : a === 'Outswinger' && b === 'Outswinger' ? 'in' : a === 'Inswinger' && b === 'Inswinger' ? 'out' : a === 'Yorker' ? 'slower' : null;
-  return next && has(next) ? next : null;
-}
+const action = d => STYLE[d.kind + (d.left ? 'Left' : '') + (d.round ? 'Round' : '')]; // the run-up and arm this ball is bowled with
 
 // ---------- text panels ----------
 const FONT = FACE;
@@ -805,7 +796,7 @@ function newBall() {
   if (bowling()) { bowler.mirror(false); umpire.home.x = S.round ? 0.9 : -0.9; bowlReady(); return; }
   fielders.forEach(f => { f.back = null; }); if (catching()) { catchReady(); return; } bowler.show(true); timers = []; path = plan = hitInfo = carry = null; ball.visible = false; mark.visible = false; trail.cut(); swing.t = 9;
   world.stumps.forEach(s => s.reset()); world.excite.value = 0.05;
-  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : null; if (!D) { const q = mind(), make = any => P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', any ? null : facing().st, any ? null : setUp(facing().kind, facing().st)); D = q ? learn.choose(q, lvl(), off(), make) : make(); D.by = facing().st; lately = [D.name, lately[0]]; } lightParts();
+  D = game.mode === 'pick' ? P.pickedDelivery(S.pick, lvl(), off()) : null; if (!D) { const q = mind(), make = any => P.chooseDelivery(facing().kind, lvl(), off(), game.mode === 'sixes', any ? null : facing().st); D = q ? learn.choose(q, lvl(), off(), make) : make(); } lightParts();
   if (match.balls === 0 || match.atBreak || (lvl() === 'insane' && Math.random() < 0.3)) roundNow = !/sixes|pick/.test(game.mode) && Math.random() < 0.3; D.round = roundNow;
   bowler.mirror(D.left); umpire.home.x = -Math.sign(action(D).x) * 0.9; // the umpire keeps out of the way of the run-up
   if (game.mode === 'express') D.speed *= 1.45 + match.balls * 0.02; if (game.mode === 'spinweb') { D.turn *= 2.4; D.speed *= 1.14; } if (game.mode === 'rearguard') D.speed *= 1.06 + match.balls * 0.003;
