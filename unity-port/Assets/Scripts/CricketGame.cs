@@ -238,7 +238,7 @@ public partial class CricketGame : MonoBehaviour
 
     void Home()
     {
-        Open(); match = null; mode = null; ShowRoles(); board.text = ""; extras.Stop(); box.Hush();
+        Open(); match = null; mode = null; LoadBat(); ShowRoles(); board.text = ""; extras.Stop(); box.Hush();
         menu.Title("SHED CRICKET");
         menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
         menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
@@ -329,7 +329,7 @@ public partial class CricketGame : MonoBehaviour
     void Result()
     {
         var c = match.Card;
-        if (mode.id == "career") { box.Say("innings", 3); CareerGame(c.runs); return; }
+        if (mode.id == "career") { box.Say("innings", 3); CareerGame(c.runs, c.fours + c.sixes); return; }
         Open();
         box.Say(mode.versus || match.target > 0 ? (match.won ? "win" : "lose") : "innings", 3);
         menu.Title(match.result.Split('\n')[0]);
