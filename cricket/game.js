@@ -773,7 +773,7 @@ function toGuard() {
   if (state === 'done' && !net && match.atBreak) { timers = []; afterBall(); return; } // the over was finished: carry on from there
   timers = []; dress(); place(); welcome(); if (intro) drawScore(); world.setWear(game.wear); world.stumps.forEach(s => s.reset());
   if (!renderer.xr.isPresenting) { nextBall(); return; }
-  state = 'guard'; guardT = 0; recentre();
+  state = 'guard'; guardT = 0; if (rigEnd !== endOf() || !match.balls) recentre(); // only for your first ball, or at the other end: between balls you stay where you are standing
   if (catching()) show('Hands ready', 'Use both hands. Pull a trigger to start.', '#ffc93c', 1e9);
   else if (bowling()) show('Your bowling', 'Face the batter with room to swing your arm. Pull the trigger.', '#ffc93c', 1e9);
   else if (realOn()) show('Take guard', `${S.hand === 'left' ? 'Left-handed: right' : 'Right-handed: left'} shoulder to the bowler. It starts by itself in a few seconds.`, '#ffc93c', 1e9);
