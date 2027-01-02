@@ -8,6 +8,7 @@ import { Hitter } from '../tennis/foe.js';
 import { sfx } from '../cricket/audio.js';
 import { STORE, VERSION, pass, waitSign, cameIn } from '../sports/edition.js';
 import * as Ed from '../sports/edition.js';
+import { party } from '../sports/party.js';
 import * as Gd from '../sports/guard.js';
 import { lastCrash } from '../sports/guard.js';
 import { AWARDS, NAMES, progress } from '../sports/awards.js';
@@ -47,6 +48,8 @@ const you = card('you', 0.62, 1.1, -57, 1.66, 2.42, '#ffc93c', (g, W, H) => { da
 const small = (id, y, tint, big, sub, act) => card(id, 0.68, 0.33, 57, y, 2.42, tint, (g, W, H) => { dark(g, W, H); g.fillStyle = tint; g.beginPath(); g.roundRect(26, H * 0.26, 10, H * 0.48, 5); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff'; const b = typeof big === 'function' ? big() : big, s = sub(); fit(g, b, W - 90, 66, FAT, 900); g.fillText(b, 54, H * 0.38); g.fillStyle = '#b6bfd0'; fit(g, s, W - 90, 35, FONT, 600); g.fillText(s, 54, H * 0.72); }, act);
 const me = () => K.users.users().find(u => u.on), tally = () => progress(me().id, me().name).filter(q => q.got).length;
 small('showdown', 2.4, '#ff6a3d', 'Showdown', () => K.sd.on ? K.sd.sub() : '1 v 1 across all seven sports', open('showdown')); small('awards', 2.03, '#ffc93c', 'Achievements', () => `${tally()} of ${AWARDS.length} done`, open('awards')); small('settings', 1.66, '#4fc3ff', 'Settings', () => 'Sound, colours, your hand', open('settings')); small('backup', 1.29, '#b48cff', 'Save backup', () => 'Keep a copy of your saves', open('backup')); small('about', 0.92, '#3ed07f', 'About', () => kept(), open('about'));
+const pty = party('hub', { save: () => K.save(), changed: () => { cards.find(c => c.id === 'party')?.draw(); if (K.page === 'party' && K.panel.visible) K.draw(); } }); let pin = '';
+small('party', 0.55, '#ff7ac8', 'Party', () => { const p = pty.state(); return !p ? 'Play with a friend, together' : pty.up() ? 'Your friend is with you' : p.lead ? `Your code is ${p.code}` : 'Looking for the leader'; }, open('party'));
 // The name up on top, painted like an old shop sign.
 const LOGO = new URL('./logo.webp', import.meta.url).href; { // the sign over the board, and the name on the start page
   const t = new THREE.TextureLoader().load(LOGO); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36 * 663 / 1024), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, map: t })); m.position.set(0, 3.0, -2.64); m.rotation.x = 0.2; m.renderOrder = 7; scene.add(m); K.sign = m;
@@ -59,6 +62,17 @@ addEventListener('kept', () => { cards.find(c => c.id === 'about').draw(); if (K
 let squad = null, shown = true, hot = null, was = 'home';
 const show = v => { shown = v; K.sign.visible = v; for (const c of cards) c.G.visible = v; if (v) for (const c of cards) c.draw(); };
 const home = () => { K.page = 'home'; K.close(); show(true); };
+K.pages.party = ui => {
+  const p = pty.state(); ui.title('Party');
+  if (p) { ui.text(p.lead ? 'You are the leader. Tell your friend this code:' : 'You are in the party. The leader picks where you go.', 44, 200, 40, '#fff', 1352);
+    if (p.lead) ui.text(p.code, 44, 340, 170, '#ffc93c', 900, 900);
+    ui.text(pty.up() ? 'Your friend is connected.' : 'Waiting for the other headset.', 44, 450, 40, '#ffc93c', 1352);
+    if (p.lead) ui.text('Pick a sport. In it, press Play online, then Play with your party.', 44, 520, 34, '#d5dcea', 1352);
+    ui.btn('Leave party', 44, 620, 668, 110, () => pty.leave(), { size: 44 }); back(ui); return; }
+  ui.btn('Start a party', 44, 200, 640, 140, () => pty.start(), { main: true, size: 52, sub: 'You lead. You get a code' });
+  ui.text('Got a code?', 44, 440, 44, '#fff', 400, 700); ui.text(pin.padEnd(5, '–').split('').join(' '), 44, 540, 90, '#ffc93c', 640, 800);
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Del', '0', 'Join'].forEach((k, i) => ui.btn(k, 760 + (i % 3) * 214, 200 + (i / 3 | 0) * 138, 200, 124, () => { if (k === 'Del') pin = pin.slice(0, -1); else if (k === 'Join') { if (pin.length === 5) { pty.join(pin); pin = ''; } } else if (pin.length < 5) pin += k; }, { size: 44, main: k === 'Join' && pin.length === 5 }));
+  back(ui); };
 K.pages.home = () => {}; const back = ui => ui.btn('Main menu', 44, 812, 360, 92, () => { quit(); home(); });
 K.pages.people = ui => { ui.title('Who is playing?'); const U = K.users.users(); U.forEach((u, i) => ui.btn(u.name, 44 + (i % 2) * 438, 150 + (i >> 1) * 118, 426, 104, () => { if (!u.on) K.swap(u.id); home(); }, { on: u.on, size: 42 })); if (U.length < K.users.MAX_USERS) ui.btn('Add a player', 44 + (U.length % 2) * 438, 150 + (U.length >> 1) * 118, 426, 104, () => K.go('keys'), { size: 38, color: '#4d3c17' }); ui.text('Everyone has their own saves and records, in every sport.', 44, 560, 32, '#e4e9f2', 860); K.hero?.button(ui, 44, 620, 864, 120); K.hero?.show(ui, [940, 44, 456, 752]); back(ui); ui.btn('Pick a sport', 418, 812, 978, 92, home, { main: true, size: 46 }); };
 K.pages.settings = ui => { ui.title('Settings'); ui.row(170, 'You play with your', [['right', 'Right hand'], ['left', 'Left hand']], S.hand, v => { S.hand = v; }); ui.row(260, 'Vibration', [[0, 'Off'], [0.5, 'Soft'], [1, 'Normal'], [1.6, 'Strong']], S.rumble, v => { S.rumble = v; }); ui.text('These are for the main menu. Each sport keeps its own hand, vibration and difficulty, on its', 44, 420, 32); ui.text('own Settings page. Sound and comfort is the same everywhere.', 44, 464, 32); back(ui); };

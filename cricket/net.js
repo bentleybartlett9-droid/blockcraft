@@ -61,7 +61,7 @@ export function openHub(code, on) {
   return { send: (who, m) => { for (const [k, c] of conns) if ((who === null || who === k) && c.open) quiet(() => c.send(m)); }, close: () => { dead = true; clearTimeout(timer); quiet(() => peer?.destroy()); } };
 }
 function tabLink(host, code, on) {
-  const ch = new BroadcastChannel(ID + code); let up = false;
-  ch.onmessage = ({ data: d }) => { if (d.sys === 'hi') { if (host && !up) { up = true; ch.postMessage({ sys: 'ok' }); on.open(); } } else if (d.sys === 'ok') { if (!host && !up) { up = true; on.open(); } } else if (d.sys === 'bye') { ch.close(); on.closed('left'); } else on.message(d); };
-  if (!host) ch.postMessage({ sys: 'hi' }); else setTimeout(() => { if (!up) on.wait?.(); }, 50); return { send: m => ch.postMessage(m), close: () => quiet(() => { ch.postMessage({ sys: 'bye' }); ch.close(); }) };
+  const ch = new BroadcastChannel(ID + code), me = Math.random(); let up = false, them = null, shut = false; const post = d => { if (!shut) ch.postMessage({ ...d, from: me, to: them }); };
+  ch.onmessage = ({ data: d }) => { if (d.sys === 'hi') { if (host && !up) { up = true; them = d.from; post({ sys: 'ok' }); on.open(); } } else if (d.sys === 'ok') { if (!host && !up && d.to === me) { up = true; them = d.from; on.open(); } } else if (!up || d.from !== them) return; else if (d.sys === 'bye') { shut = true; ch.close(); on.closed('left'); } else on.message(d); };
+  if (!host) post({ sys: 'hi' }); else setTimeout(() => { if (!up) on.wait?.(); }, 50); return { send: post, close: () => quiet(() => { post({ sys: 'bye' }); shut = true; ch.close(); }) };
 }
