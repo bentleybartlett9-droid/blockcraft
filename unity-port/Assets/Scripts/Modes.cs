@@ -9,10 +9,11 @@ namespace Shed
     {
         public string id, name, blurb, group;
         public int balls = int.MaxValue, wickets = 10, players = 1, style = -1;
-        public bool bowling, catching, versus, chase, hard, boundariesOnly, round, gates, pick;
+        public bool test, bowling, catching, versus, chase, hard, boundariesOnly, round, gates, pick;
 
         public static readonly Mode[] ALL =
         {
+            new Mode { group = "Matches", id = "test", name = "Test match", blurb = "Two innings each. No limit on balls", versus = true, test = true },
             new Mode { group = "Matches", id = "t20", name = "T20", blurb = "20 overs each", balls = 120, versus = true },
             new Mode { group = "Matches", id = "odi", name = "One-day", blurb = "50 overs each", balls = 300, versus = true },
             new Mode { group = "Matches", id = "t10", name = "T10", blurb = "10 overs each", balls = 60, versus = true },
@@ -51,6 +52,7 @@ namespace Shed
         public readonly Mode mode; public readonly string level;
         public readonly Innings[] cards; public int player, cupRound = 1, gateHits;
         public int target = -1, theirs = -1; public bool done, won; public string result = "";
+        public int innings, mine, theirTotal; public string news = ""; // for a Test
         public double longest; public readonly HashSet<int> lit = new HashSet<int>();
         readonly Random rng;
 
@@ -61,7 +63,7 @@ namespace Shed
             this.mode = mode; this.level = level; this.rng = rng; this.cupRound = cupRound;
             cards = Enumerable.Range(0, mode.players).Select(_ => new Innings { maxBalls = mode.balls, maxWickets = mode.wickets }).ToArray();
             if (mode.chase) target = (int)Math.Round(mode.balls / 6.0 * ASK[level] * Between(0.88, 1.12)) + 1;
-            if (mode.versus && chaseInstead) { theirs = Computer(); target = theirs + 1; }
+            if (mode.versus && chaseInstead && !mode.test) { theirs = Computer(); target = theirs + 1; }
         }
 
         double Between(double a, double b) => a + rng.NextDouble() * (b - a);
@@ -69,6 +71,7 @@ namespace Shed
         // What the other side makes.
         int Computer()
         {
+            if (mode.test) return (int)Math.Round(240 * STR[level] * Between(0.55, 1.35));
             double perBall = mode.balls <= 6 ? 1.9 : mode.balls <= 30 ? 1.8 : mode.balls <= 60 ? 1.6 : mode.balls <= 120 ? 1.35 : 0.93;
             if (mode.wickets == 1) perBall *= 0.5;
             return Math.Max(1, (int)Math.Round(mode.balls * perBall * STR[level] * Between(0.78, 1.18) * (1 + (cupRound - 1) * 0.06)));
@@ -100,8 +103,25 @@ namespace Shed
         public void Finish()
         {
             if (done) return;
-            done = true;
             var c = Card;
+            if (mode.test)
+            {
+                int them = Computer();
+                if (innings == 0)
+                {
+                    innings = 1; mine = c.runs; theirTotal = them;
+                    news = "You made " + c.runs + ". They made " + them + ".\nYour second innings";
+                    cards[0] = new Innings { maxBalls = mode.balls, maxWickets = mode.wickets };
+                    return;
+                }
+                done = true;
+                int lead = mine + c.runs - theirTotal; // what they need to draw level, batting last
+                int chase = (int)Math.Round(them * 0.85);
+                won = lead > 0 && chase < lead;
+                result = lead < 0 ? "Beaten by an innings" : won ? "You won by " + (lead - chase) + " runs!" : chase == lead ? "A tie" : "They chased " + (lead + 1) + ". You lost";
+                return;
+            }
+            done = true;
             if (mode.players > 1)
             {
                 int best = cards.Max(x => x.runs);

@@ -242,7 +242,7 @@ public partial class CricketGame : MonoBehaviour
         menu.Title("SHED CRICKET");
         menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
         menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
-        menu.Button(4, "Bowl and field", () => List("Bowl and field")); menu.Button(5, "Show off", ShowOff); menu.Button(6, "Settings", Settings);
+        menu.Button(4, "Bowl and field", () => List("Bowl and field")); menu.Button(5, "Career", () => CareerPage()); menu.Button(6, "Show off", ShowOff); menu.Button(7, "Settings", Settings);
     }
 
     void List(string group)
@@ -317,14 +317,20 @@ public partial class CricketGame : MonoBehaviour
         Open(); menu.Title("Paused");
         menu.Button(0, "Keep playing", () => { menu.Clear(); state = State.Ready; if (mode.gates) gateModel.gameObject.SetActive(true); Score(""); });
         menu.Button(1, "Start again", () => Begin(match.cupRound));
-        menu.Button(2, "Finish now", () => { match.Finish(); Result(); });
+        menu.Button(2, match.mode.test && match.innings == 0 ? "Declare" : "Finish now", () =>
+        {
+            match.Finish();
+            if (match.done) { Result(); return; }
+            menu.Clear(); state = State.Ready; NewBowler(); Score(match.news);
+        });
         menu.Button(3, "Main menu", Home);
     }
 
     void Result()
     {
-        Open();
         var c = match.Card;
+        if (mode.id == "career") { box.Say("innings", 3); CareerGame(c.runs); return; }
+        Open();
         box.Say(mode.versus || match.target > 0 ? (match.won ? "win" : "lose") : "innings", 3);
         menu.Title(match.result.Split('\n')[0]);
         string best = "";
@@ -422,8 +428,8 @@ public partial class CricketGame : MonoBehaviour
     void Finish(int runs, bool isOut, string words, double metres = 0, int part = -1)
     {
         if (isOut) for (int i = 0; i < 10; i++) men[i].Play("cheer");
-        int who = match.player;
-        string fired = Stoke(runs);
+        int who = match.player, innings = match.innings;
+        string fired = mode.id == "career" ? "" : Stoke(runs); // no bat powers in a career
         int had = match.Card.batterRuns; var card = match.Card;
         bool overEnd = match.Ball(runs, isOut, metres, part);
         if (match.done) { extras.Stop(); Result(); return; }
@@ -435,6 +441,7 @@ public partial class CricketGame : MonoBehaviour
         if (mode.gates) NewGate();
         if (mode.bowling) BatterReady();
         Score(words + fired + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
+        if (innings != match.innings) { SetField(Bowlers.STYLES[style].spin); Score(match.news); }
     }
 
     // What the box says about the ball just gone.
