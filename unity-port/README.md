@@ -7,8 +7,8 @@ real hit sounds, crowd, buzz on contact, a menu and a scoreboard.
 Also in: commentary, a live big screen, bowling yourself (left stick aims, A swaps pace and spin,
 hold the trigger, swing and let go), catching, Test matches and a short career.
 
-**Not in it yet:** moving crowd and live screens, commentary, the full career (a short one is in),
-online, the silly bats, and the other sports.
+**Not in it yet:** the full career (a short one is in), online, the silly bats,
+and the other sports.
 
 **Tested:** ball, bat and fielding give the same answers as the browser game. **Nothing has been run in Unity yet.**
 
