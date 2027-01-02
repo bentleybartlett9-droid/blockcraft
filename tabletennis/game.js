@@ -8,7 +8,7 @@ import { Trail } from '../cricket/trail.js';
 import { clicks } from '../sports/clicks.js';
 import { feel } from '../sports/feel.js';
 import { Fx } from '../sports/fx.js';
-import { TV, mimic } from '../sports/tv.js';
+import { TV, mimic, alive } from '../sports/tv.js';
 import { replay, rally } from '../sports/replay.js';
 import { online, num, arr, round } from '../sports/online.js';
 import { room } from '../sports/rooms.js';
@@ -178,7 +178,7 @@ const flip = b => [-b.x, b.y, -b.z, -b.vx, b.vy, -b.vz, -b.wx, b.wy, -b.wz], unf
 const pal = { h: new THREE.Vector3(0, 1.62, -BASE), p: new THREE.Vector3(0.3, 1, -1.7), q: new THREE.Quaternion(), bat: new THREE.Group(), id: '', body: null, held: new THREE.Mesh(skin.geometry, skin.material), t: new THREE.Vector3(), r: new THREE.Quaternion() }; pal.bat.visible = pal.held.visible = false; scene.add(pal.bat, pal.held);
 function friend(dt) {
   const m = K.net.seen, h = pal.body; if (m?.h) { pal.h.lerp(pal.t.set(-m.h[0], m.h[1], -m.h[2]), ease(16, dt)); pal.p.lerp(pal.t.set(-m.p[0], m.p[1], -m.p[2]), ease(32, dt)); pal.q.slerp(pal.r.set(m.q[0], m.q[1], m.q[2], m.q[3]).normalize().premultiply(TURN_), ease(32, dt)); if (m.b !== pal.id && BATS[m.b]) { pal.id = m.b; pal.bat.clear(); pal.bat.add(bat(m.b)); } }
-  pal.bat.visible = !!h && !!m?.h; pal.bat.position.copy(pal.p); pal.bat.quaternion.copy(pal.q); pal.held.visible = !!m?.o && G.phase === 'their'; if (pal.held.visible) pal.held.position.set(-m.o[0], m.o[1], -m.o[2]); if (!h) return; mimic(h.body, { head: pal.h, yaw: 0, p: pal.p, q: pal.q, H: HAND, fist: FIST }); h.stick.visible = false; K.net.tag(pal.h, 0.5);
+  pal.bat.visible = !!h && !!m?.h; pal.bat.position.copy(pal.p); pal.bat.quaternion.copy(pal.q); pal.held.visible = !!m?.o && G.phase === 'their'; if (pal.held.visible) pal.held.position.set(-m.o[0], m.o[1], -m.o[2]); if (!h) return; mimic(h.body, { head: pal.h, yaw: 0, p: pal.p, q: pal.q, H: HAND, fist: FIST }); h.stick.visible = false; alive(h.body, m?.e, dt, { round: true }); K.net.tag(pal.h, 0.5);
 }
 const TURN_ = new THREE.Quaternion(0, 1, 0, 0), noPal = () => { if (pal.body) K.hero.off(pal.body); pal.body = null; pal.bat.visible = pal.held.visible = false; };
 const goOnline = () => online(K, { sport: 'tabletennis', v: 1, about: () => `In ${ROOMS[S.room][0] === 'World final' ? 'the arena' : `the ${ROOMS[S.room][0].toLowerCase().replace(/^the /, '')}`}. The one who makes the room picks.`,

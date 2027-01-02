@@ -8,7 +8,7 @@ import { Trail } from '../cricket/trail.js';
 import { clicks } from '../sports/clicks.js';
 import { feel } from '../sports/feel.js';
 import { Fx } from '../sports/fx.js';
-import { TV } from '../sports/tv.js';
+import { TV, alive } from '../sports/tv.js';
 import { replay } from '../sports/replay.js';
 import { online, num, arr, round } from '../sports/online.js';
 import { locks } from '../sports/unlocks.js';
@@ -171,7 +171,7 @@ const NETS = ['x101', 'x301', 'x501', 'clock', 'cricket', 'killer', 'high', 'hal
 function friend(dt) {
   const m = K.net.seen, k = ease(16, dt), up = cur()?.cpu === 'net', X = up ? -0.98 : -1.2, Z = up ? 0 : 0.35; pal.gone = Math.max(0, pal.gone - dt); if (!foe) return;
   if (m?.h) { pal.head.lerp(v1.set(m.h[0] + X, m.h[1], m.h[2] + Z), k); pal.hand.lerp(v1.set(m.a[0] + X, m.a[1], m.a[2] + Z), k); let d = m.y - pal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); pal.yaw += d * k; if (m.d !== pal.id) { pal.id = m.d; pal.dart.clear(); pal.dart.add(dart(m.d)); } }
-  foe.body.reachFor(pal.head, pal.hand, pal.yaw); foe.stick.visible = false; pal.dart.visible = up && !pal.gone && !!m?.o; if (pal.dart.visible) { pal.dart.position.copy(pal.hand).add(v1.set(m.w[0], m.w[1], m.w[2]).multiplyScalar(0.075)); point(pal.dart, m.w[0], m.w[1], m.w[2]); pal.dart.scale.setScalar(big_()); } K.net.tag(pal.head, 0.42);
+  foe.body.reachFor(pal.head, pal.hand, pal.yaw); alive(foe.body, m?.e, dt); foe.stick.visible = false; pal.dart.visible = up && !pal.gone && !!m?.o; if (pal.dart.visible) { pal.dart.position.copy(pal.hand).add(v1.set(m.w[0], m.w[1], m.w[2]).multiplyScalar(0.075)); point(pal.dart, m.w[0], m.w[1], m.w[2]); pal.dart.scale.setScalar(big_()); } K.net.tag(pal.head, 0.42);
 }
 const goOnline = () => online(K, { sport: 'darts', v: 1, about: () => `In ${ROOMS[S.room][0] === 'World final' ? 'the arena' : ROOMS[S.room][0].toLowerCase()}. The one who makes the room picks the game.`,
   rows(ui, y) { ui.row(y, 'Game', NETS.slice(0, 4).map(g => [g, GAMES[g][0]]), S.net, v => { S.net = v; }); ui.row(y + 76, '', NETS.slice(4).map(g => [g, GAMES[g][0]]), S.net, v => { S.net = v; }); return y + 152; },

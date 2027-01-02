@@ -15,7 +15,7 @@ import { PARKS, buildPark, BATS, buildBat } from './park.js';
 import { menus, photos, cap } from '../sports/menus.js';
 import { Pitcher, Catcher, Umpire, Batter, giveMitt, GRIP } from './people.js';
 import { FIST, Hitter } from '../tennis/foe.js';
-import { TV, mimic } from '../sports/tv.js';
+import { TV, mimic, alive } from '../sports/tv.js';
 import { replay } from '../sports/replay.js';
 import { online, num, arr, round } from '../sports/online.js';
 import { baseball, Broken, clip } from './extras.js';
@@ -204,7 +204,7 @@ function inbox() { // a pitch that comes while you are still getting ready waits
 function friend(dt) { // where they are, and what is in their hand
   const m = K.net.seen, on = m?.h && !!m.r === !defend(); if (on) { pal.t.fromArray(m.h); const far = pal.h.distanceTo(pal.t) > 3 ? 1 : 0; pal.h.lerp(pal.t, far || ease(16, dt)); pal.p.lerp(pal.t.fromArray(m.p), far || ease(32, dt)); pal.q.slerp(pal.r.fromArray(m.q).normalize(), far || ease(32, dt)); if (m.b !== pal.id && BATS[m.b]) { pal.id = m.b; empty(pal.stick); pal.stick.add(buildBat(m.b)); } }
   const bat = on && defend() && them?.p.root.visible, throwing_ = on && !defend(); pal.stick.visible = !!bat; pal.held.visible = !!throwing_ && !!m.o && /their|set|after/.test(G.phase); if (them) them.stick.visible = !bat;
-  if (bat) { pal.stick.position.copy(pal.p); pal.stick.quaternion.copy(pal.q); mimic(them.body, { head: pal.h, yaw: (G.up?.left ? -1 : 1) * Math.PI / 2, p: pal.p, q: pal.q, H: GRIP, fist: FIST, two: true }); } if (throwing_ && !pitcher.p.target) { pitcher.body.reachFor(pal.h, pal.p, 0); pitcher.p.root.position.y = 0.24; pitcher.p.root.updateMatrixWorld(true); pal.held.position.copy(pitcher.hand()); }
+  if (bat) { pal.stick.position.copy(pal.p); pal.stick.quaternion.copy(pal.q); mimic(them.body, { head: pal.h, yaw: (G.up?.left ? -1 : 1) * Math.PI / 2, p: pal.p, q: pal.q, H: GRIP, fist: FIST, two: true }); alive(them.body, m?.e, dt); } if (throwing_ && !pitcher.p.target) { pitcher.body.reachFor(pal.h, pal.p, 0); pitcher.p.root.position.y = 0.24; pitcher.p.root.updateMatrixWorld(true); pal.held.position.copy(pitcher.hand()); }
   const w = defend() ? them : pitcher; K.net.tag(w?.p.root.visible ? pal.t.set(w.p.root.position.x, defend() ? 1.75 : 2, w.p.root.position.z) : null, 1.1); }
 function noPal() { if (!pal.was) return; sides = ''; const { bat, arm: hurler } = pal; if (pitcher === hurler) { pitcher = pal.was.pitcher; men[0] = pitcher.p; pitcher.p.show(true); } if (them === bat) them = pal.was.them; K.hero.off(bat); K.hero.off(hurler); pal.bat = pal.arm = pal.was = null; pal.stick.visible = pal.held.visible = false; }
 function dressPal(l) { noPal(); const kit = { ...kitOf(l), pants: l.pants }, bare = h => { if (hatOf(l) === false) for (const m of h.p.meshes) if (m.userData.slot === 'Cap' || m.userData.slot === 'Gear') m.visible = false; return h; }; pal.was = { pitcher, them }; pal.arm = bare(new Pitcher(squad, { kind: l.who, kit, x: 0, z: -P.MOUND + 0.25, lift: 0.24 })); pal.bat = bare(new Batter(squad, { kind: l.who, kit, stick: buildBat('ash'), left: l.left })); for (const h of [pal.arm, pal.bat]) h.p.print(K.net.who().slice(0, 12), 7);

@@ -16,6 +16,7 @@ const colour = (c, or) => Number.isInteger(c) && c >= 0 && c <= 0xffffff ? c : o
 export const cleanLook = l => ({ who: WHO.includes(l?.who) ? l.who : 'fielder1', shirt: colour(l?.shirt, 0xd8342a), pants: colour(l?.pants, 0x15171c), trim: colour(l?.trim, 0xffffff), hat: l?.hat === null ? null : colour(l?.hat, 0xffffff), left: !!l?.left });
 export const round = v => Math.round(v * 1000) / 1000;
 
+const eyes = new THREE.Quaternion();
 export function online(K, o) {
   let link = null, room = null, note = '', typed = '', talkNote = '', box = [], poseT = 0, pingT = 0, since = 0, wasAway = false, mine = false, theirs = false;
   const N = K.net = { live: false, up: false, over: false, host: false, name: '', look: null, seen: null, lag: 0.04, game: 0, voice: null }, look = () => { if (K.menuOpen()) K.draw(); }, set = () => Users.load(), keep = f => { const s = Users.load(), n = Users.users().find(u => u.on).name; s.name = /^Player \d$/.test(n) ? '' : n; f(s); Users.store(s); };
@@ -42,7 +43,7 @@ export function online(K, o) {
   // ---------- every frame, paused or not ----------
   N.tick = dt => {
     if (!N.up) return; const gap = since; since += dt; if (gap <= 5 && since > 5 && N.live && !N.over) K.say(`Waiting for ${who().replace(/^Your/, 'your')}`, 'They may have taken the headset off', '#ffc93c', 20); if (gap > 5 && since < 1) K.hush(); if (since > 45) { link.close(); const was = N.live && !N.over, w = `${who()} left.`; shut(); if (was) o.home(); note = w; if (was) K.go('online'); else look(); return; }
-    if ((poseT += dt) > 0.04) { poseT = 0; const p = N.live ? o.pose() : null; raw({ k: 'p', z: K.paused ? 1 : 0, l: (K.S.bats || K.S.hand) === 'left' ? 1 : 0, ...(p || {}) }); } if ((pingT += dt) > 1) { pingT = 0; raw({ k: 't', t: performance.now() }); }
+    if ((poseT += dt) > 0.04) { poseT = 0; const p = N.live ? o.pose() : null; if (p && K.camera && K.xr?.()) p.e = K.camera.getWorldQuaternion(eyes).toArray().map(v => Math.round(v * 1000) / 1000); raw({ k: 'p', z: K.paused ? 1 : 0, l: (K.S.bats || K.S.hand) === 'left' ? 1 : 0, ...(p || {}) }); } if ((pingT += dt) > 1) { pingT = 0; raw({ k: 't', t: performance.now() }); }
     const away = !!N.seen?.z; if (N.live && !N.over && away !== wasAway) { wasAway = away; if (away) K.say('Paused', `${who()} has stopped for a moment`, '#ffc93c', 600); else K.hush(); }
     if (!K.paused && N.live) for (const m of box.splice(0)) try { o.message(m); } catch (e) { console.error(e); } { const t = !!N.voice?.talking(dt); sfx.duck(t); K.duck?.(t); }
   };

@@ -7,7 +7,7 @@ import { load as umpires, speak } from '../sports/umpire.js';
 import { clicks } from '../sports/clicks.js';
 import { feel } from '../sports/feel.js';
 import { Fx } from '../sports/fx.js';
-import { TV } from '../sports/tv.js';
+import { TV, alive } from '../sports/tv.js';
 import { replay } from '../sports/replay.js';
 import { online, num, arr, round } from '../sports/online.js';
 import { locks } from '../sports/unlocks.js';
@@ -159,7 +159,7 @@ function theirs(dt) {
 // They bowl from their own mat, a step to your left. Each headset rolls the bowls itself, and the one who bowled has the last word on where they stopped.
 const PALX = -1.1, pal = { ball: new THREE.Group(), set: '', head: new THREE.Vector3(PALX, 1.68, 0.3), hand: new THREE.Vector3(PALX + 0.2, 0.9, 0), yaw: Math.PI }; pal.ball.visible = false; scene.add(pal.ball);
 function settleNet(dt) { const m = G.queue.find(q => q.k === 'rest'); G.late = (G.late || 0) + dt; if (!m && G.late < 5) return false; G.late = 0; if (m) { G.queue.splice(G.queue.indexOf(m), 1); G.W.all.forEach((o, i) => { const [x, z, f] = m.L.slice(i * 3, i * 3 + 3); if (f === undefined) return; o.x = x; o.z = z; o.live = !!(f & 1); o.ditch = !!(f & 2); o.touched = !!(f & 4); lay(o); }); } return true; }
-function friend(dt) { const m = K.net.seen, k = ease(16, dt), up = cur()?.cpu === 'net' && G.phase === 'cpu'; if (!foe) return; if (m?.h) { pal.head.lerp(v1.set(m.h[0] + PALX, m.h[1], m.h[2]), k); pal.hand.lerp(v1.set(m.a[0] + PALX, m.a[1], m.a[2]), k); let d = m.y - pal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); pal.yaw += d * k; } foe.body.reachFor(pal.head, pal.hand, pal.yaw); foe.stick.visible = false; const set = cur()?.cpu === 'net' ? cur().set : pal.set; if (set && set !== pal.set) { pal.set = set; pal.ball.clear(); pal.ball.add(bowl(set)); } pal.ball.visible = up && !!m?.o; pal.ball.position.copy(pal.hand); K.net.tag(pal.head, 0.42); }
+function friend(dt) { const m = K.net.seen, k = ease(16, dt), up = cur()?.cpu === 'net' && G.phase === 'cpu'; if (!foe) return; if (m?.h) { pal.head.lerp(v1.set(m.h[0] + PALX, m.h[1], m.h[2]), k); pal.hand.lerp(v1.set(m.a[0] + PALX, m.a[1], m.a[2]), k); let d = m.y - pal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); pal.yaw += d * k; } foe.body.reachFor(pal.head, pal.hand, pal.yaw); alive(foe.body, m?.e, dt); foe.stick.visible = false; const set = cur()?.cpu === 'net' ? cur().set : pal.set; if (set && set !== pal.set) { pal.set = set; pal.ball.clear(); pal.ball.add(bowl(set)); } pal.ball.visible = up && !!m?.o; pal.ball.position.copy(pal.hand); K.net.tag(pal.head, 0.42); }
 const goOnline = () => online(K, { sport: 'bowls', v: 1, about: () => `At ${PLACES[S.place][0]}. The one who makes the room picks the match.`,
   rows(ui, y) { ui.row(y, 'Match', Object.entries(LENGTHS).map(([k, l]) => [k, l.name]), S.len, v => { S.len = v; }); ui.row(y + 76, 'How far', Object.keys(DIST).map(k => [k, FAR[k]]), S.dist, v => { S.dist = v; }); return y + 152; },
   start() { return { l: S.len, d: S.dist, c: S.curl, p: S.place, s: 1 + Math.floor(Math.random() * 1e6), first: Math.random() < 0.5 ? 1 : 0, set: S.set }; }, side: left => foes.net?.p.mirror(left),

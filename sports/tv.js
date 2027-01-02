@@ -54,3 +54,17 @@ export function mimic(body, o) {
   const d = v1.set(0, 0, -1).applyQuaternion(o.q).transformDirection(n3).clone(), n = v2.set(1, 0, 0).applyQuaternion(o.q).transformDirection(n3).clone(); n.addScaledVector(d, -n.dot(d)).normalize(); q2.setFromRotationMatrix(m1.makeBasis(new THREE.Vector3().crossVectors(d.clone().negate(), n), d.clone().negate(), n));
   const put = (s, H) => body.arm(s, H.p.clone().applyQuaternion(q2).add(h), H.q.clone().premultiply(q2)); put('R', o.H.R); const grip = s => { for (const f in o.fist || {}) { const w = o.fist[f], x = b[`${s}_Finger${f}`]; if (x) s === 'R' ? x.quaternion.set(-w[0], -w[1], w[2], w[3]) : x.quaternion.set(...w); } }; grip('R'); if (o.two) put('L', o.H.L), grip('L'); else body.arm('L', new THREE.Vector3(0.26, 0.98, 0.24), null); R.updateMatrixWorld(true);
 }
+
+// A friend on another headset: their head looks where they look, and their legs walk when they move. Call after the body has been posed.
+// e: where their eyes point, as it arrived ([x, y, z, w]); round: they face us across a table or a net, so theirs is turned half way round.
+const LX = new THREE.Vector3(1, 0, 0), HALF = new THREE.Quaternion(0, 1, 0, 0), want = new THREE.Quaternion(), ahead = new THREE.Vector3(), qw = new THREE.Quaternion(), M = new THREE.Matrix4();
+const ease = (k, dt) => 1 - Math.exp(-k * dt);
+export function alive(body, e, dt, { round = false, walk = true } = {}) {
+  if (!body || !(dt > 0)) return; const R = body.p.root, g = body.gait ||= { x: R.position.x, z: R.position.z, ph: 0, amp: 0, look: new THREE.Quaternion(), has: false };
+  if (e) { want.set(e[0], e[1], e[2], e[3]).normalize(); if (round) want.premultiply(HALF); if (g.has) g.look.slerp(want, ease(14, dt)); else g.look.copy(want); g.has = true; }
+  const far = Math.hypot(R.position.x - g.x, R.position.z - g.z), step = far > 0.5 ? 0 : far; g.x = R.position.x; g.z = R.position.z; g.amp += (clamp(step / dt / 1.2, 0, 1) - g.amp) * ease(8, dt); g.ph += step * 5.5;
+  R.updateMatrixWorld(true); body.inv = (body.inv || new THREE.Matrix4()).copy(R.matrixWorld).invert(); const b = body.b, turn = (n, axis, by) => { if (b[n]) body.turn(b[n], qw.setFromAxisAngle(axis, by)); };
+  if (g.has) { ahead.set(0, 0, -1).applyQuaternion(g.look).transformDirection(M.copy(body.inv)); const yaw = clamp(Math.atan2(ahead.x, ahead.z), -1.3, 1.3), pitch = clamp(Math.asin(clamp(ahead.y, -1, 1)), -0.9, 0.7); for (const n of ['Neck', 'Head']) { turn(n, Y, yaw / 2); turn(n, LX, -pitch / 2); } }
+  if (walk && g.amp > 0.04) for (const [s, way] of [['L', 1], ['R', -1]]) { turn(s + '_Thigh', LX, -Math.sin(g.ph) * way * 0.5 * g.amp); turn(s + '_Calf', LX, Math.max(0, Math.cos(g.ph) * way) * 0.8 * g.amp); }
+  R.updateMatrixWorld(true);
+}
