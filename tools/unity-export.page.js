@@ -7,7 +7,7 @@ export async function exportGround() {
   // The mown grass is drawn by its own shader, so photograph it from above.
   let turf = null, area = 0; scene.traverse(o => { if (!o.isMesh || !String([].concat(o.material)[0].onBeforeCompile).includes('uMow')) return; const b = new THREE.Box3().setFromObject(o), a = (b.max.x - b.min.x) * (b.max.z - b.min.z); if (a > area) { area = a; turf = { o, b }; } });
   const textures = new Map(), groups = new Map(), files = [];
-  const group = (tex, cut, tone, wrap) => { const k = [tex, cut, tone, wrap].join(); let g = groups.get(k); if (!g) groups.set(k, g = { tex, cut, tone, repeat: wrap, v: [], uv: [], col: [], tri: [] }); return g; };
+  const group = (tex, cut, tone, wrap, kind = '') => { const k = [tex, cut, tone, wrap, kind].join(); let g = groups.get(k); if (!g) groups.set(k, g = { tex, cut, tone, kind, repeat: wrap, v: [], uv: [], col: [], tri: [] }); return g; };
   const save = async (name, cv, cut) => { const blob = await new Promise(r => cv.toBlob(r, cut ? 'image/png' : 'image/jpeg', 0.92)); await fetch(`/${name}.${cut ? 'png' : 'jpg'}`, { method: 'POST', body: blob }); };
   // The grass goes across as its recipe (the pictures and settings it is painted from), not as a photo: Unity paints it live the same way.
   let grass = null;
@@ -33,7 +33,7 @@ export async function exportGround() {
     if (map) { name = textures.get(map); if (!name) { name = 't' + textures.size; textures.set(map, name); const k = Math.min(1, 2048 / Math.max(img.width, img.height)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k)); const g = cv.getContext('2d'); if (!map.flipY) { g.translate(0, cv.height); g.scale(1, -1); } if (img.data) { const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0); g.drawImage(t, 0, 0, cv.width, cv.height); } else g.drawImage(img, 0, 0, cv.width, cv.height); await save(name, cv, cut); textures.set(map, name); } wrap = map.wrapS === THREE.RepeatWrapping; map.updateMatrix(); }
     const lit = !m.isMeshBasicMaterial, nor = geo.attributes.normal, colA = m.vertexColors ? geo.attributes.color : null, uvA = geo.attributes.uv;
     const plainWhite = lit && !map && !colA && m.color.r > 0.95 && m.color.g > 0.95 && m.color.b > 0.95 && patched(m) && Math.max(span.x, span.z) > 40;
-    const g = group(name, cut, m.toneMapped === false ? 0 : 1, wrap), count = o.isInstancedMesh ? o.count : 1, M = new THREE.Matrix4(), I = new THREE.Matrix4(), N3 = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), ic = new THREE.Color(), light = new THREE.Color(), uvv = new THREE.Vector2();
+    const g = group(name, cut, m.toneMapped === false ? 0 : 1, wrap, m.customProgramCacheKey() === 'hill' ? 'hill' : ''), count = o.isInstancedMesh ? o.count : 1, M = new THREE.Matrix4(), I = new THREE.Matrix4(), N3 = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), ic = new THREE.Color(), light = new THREE.Color(), uvv = new THREE.Vector2();
     for (let i = 0; i < count; i++) {
       M.copy(o.matrixWorld); ic.setRGB(1, 1, 1); if (o.isInstancedMesh) { o.getMatrixAt(i, I); M.multiply(I); if (o.instanceColor) o.getColorAt(i, ic); } N3.getNormalMatrix(M); const base = g.v.length / 3;
       for (let j = 0; j < pos.count; j++) {
