@@ -37,7 +37,7 @@ public class CricketGame : MonoBehaviour
 
     Transform rig, head, bat, ball, gateModel, pointer;
     TextMesh board;
-    Menus menu; Effects effects; Extras extras; Commentary box;
+    Menus menu; Effects effects; Extras extras; Commentary box; Atmosphere atmosphere;
     int inRow; bool hadLouis;
     GameObject surround, groundMesh;
     AudioSource oneShot, crowd;
@@ -109,6 +109,7 @@ public class CricketGame : MonoBehaviour
         groundAt = PlayerPrefs.GetInt("ground"); levelAt = PlayerPrefs.GetInt("level"); leftHand = PlayerPrefs.GetInt("hand");
         batAt = Mathf.Clamp(PlayerPrefs.GetInt("bat"), 0, batIds.Length - 1); LoadBat();
         extras.Setup(n => Play(n, 0.6f));
+        atmosphere = gameObject.AddComponent<Atmosphere>(); atmosphere.Setup(effects, ball);
         LoadGround(); SetField(false); Home();
         Application.onBeforeRender += TrackHead;
     }
@@ -423,6 +424,7 @@ public class CricketGame : MonoBehaviour
         if (match.done) { extras.Stop(); Result(); return; }
         Celebrate(had, isOut ? 0 : card.batterRuns, runs, isOut);
         state = State.Ready;
+        atmosphere.Cheer(runs == 6 || isOut ? 1 : runs == 4 ? 0.7f : 0, isOut ? "OUT!" : runs == 6 ? "SIX!" : runs == 4 ? "FOUR!" : match.Card.runs + "/" + match.Card.wickets);
         Call(words, runs, isOut, had, card.batterRuns, overEnd);
         if (overEnd || who != match.player) NewBowler();
         if (mode.gates) NewGate();
