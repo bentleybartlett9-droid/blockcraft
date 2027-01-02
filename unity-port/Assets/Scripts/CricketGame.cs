@@ -29,7 +29,7 @@ public partial class CricketGame : MonoBehaviour
         rawP = p; rawQ = q; p = steadyP; q = steadyQ;
     }
 
-    static readonly string[] GROUNDS = { "village", "orroroo", "mcg", "colossus" }, GROUND_NAMES = { "Village green", "Orroroo", "The big stadium", "Colossus" };
+    static readonly string[] GROUNDS = { "village", "orroroo", "mcg", "colossus", "adelaide" }, GROUND_NAMES = { "Village green", "Orroroo", "The big stadium", "Colossus", "Adelaide Oval" };
     static readonly string[] LEVEL_IDS = { "rookie", "club", "pro", "legend", "insane" };
 
     enum State { Menu, Ready, RunUp, Bowled, Hit }
@@ -134,7 +134,12 @@ public partial class CricketGame : MonoBehaviour
     {
         if (surround != null) Destroy(surround);
         if (groundMesh != null) Destroy(groundMesh);
-        surround = Art.Surround(GROUNDS[groundAt]); groundMesh = Art.Ground(GROUNDS[groundAt]);
+        if (Exported.Has(GROUNDS[groundAt])) { surround = null; groundMesh = Exported.Build(GROUNDS[groundAt]); } // the real 3D ground
+        else
+        {
+            surround = Art.Surround(GROUNDS[groundAt]); groundMesh = Art.Ground(GROUNDS[groundAt]);
+            if (Camera.main != null) Camera.main.clearFlags = CameraClearFlags.Skybox;
+        }
         Resources.UnloadUnusedAssets();
     }
 
