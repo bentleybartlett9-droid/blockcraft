@@ -35,19 +35,29 @@ export function findMatch(kind, on, wide) {
     }; look();
   }, true);
 }
+// Movement ('p') is sent many times a second and only the newest matters, so it gets its own channel that never resends or queues:
+// on the ordinary one, a single lost packet held up everything behind it. A game from before this has no such channel, so movement
+// goes both ways until something has been heard on the new one. n numbers them, so a late one never winds the other player back.
+export function movement(conn, take) {
+  let ch = null, heard = false, sent = 0, got = 0;
+  try { ch = conn.peerConnection.createDataChannel('move', { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 }); } catch { /* the ordinary channel does it all */ }
+  const pass = m => { if (m.k === 'p' && m.n !== undefined) { if (m.n <= got) return; got = m.n; } take(m); };
+  if (ch) ch.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } heard = true; if (isObj(m) && m.k === 'p') pass(m); };
+  return { pass, send: m => { if (m.k !== 'p') { conn.send(m); return; } const q = { ...m, n: ++sent }; if (ch?.readyState === 'open') try { ch.send(JSON.stringify(q)); if (heard) return; } catch { heard = false; } conn.send(q); } };
+}
 function dial(on, begin, leave) {
-  let peer, conn, dead = false, timer = 0; const drop = () => { clearTimeout(timer); if (peer) quiet(() => peer.destroy()); }, me = {
+  let peer, conn, moves, dead = false, timer = 0; const drop = () => { clearTimeout(timer); if (peer) quiet(() => peer.destroy()); }, me = {
     get up() { return dead || !!conn; },
     later(f, ms) { clearTimeout(timer); timer = setTimeout(() => { if (!me.up) f(); }, ms); },
     end(why) { if (dead) return; dead = true; drop(); on.closed(why); },
     fresh(id) { drop(); const p = peer = id ? new Peer(id) : new Peer(); p.on('disconnected', () => { if (!me.up && p === peer && !p.destroyed) setTimeout(() => { if (!me.up && p === peer) quiet(() => p.reconnect()); }, 2000); }); return p; }, // a headset that dozes off loses the server: go back to waiting when it wakes
     use(c, host) {
-      c.on('open', () => { if (dead || (conn && conn !== c)) { quiet(() => c.close()); return; } conn = c; clearTimeout(timer); if (leave) setTimeout(() => quiet(() => peer.disconnect()), 3000); on.open(host); }); // matched: give up the waiting place for the next pair
-      c.on('data', d => { if (!dead && c === conn && isObj(d)) on.message(d); }); c.on('close', () => { if (c === conn) me.end('left'); }); c.on('error', () => { if (c === conn) me.end('left'); });
+      c.on('open', () => { if (dead || (conn && conn !== c)) { quiet(() => c.close()); return; } conn = c; moves = movement(c, m => { if (!dead) on.message(m); }); clearTimeout(timer); if (leave) setTimeout(() => quiet(() => peer.disconnect()), 3000); on.open(host); }); // matched: give up the waiting place for the next pair
+      c.on('data', d => { if (!dead && c === conn && isObj(d)) moves.pass(d); }); c.on('close', () => { if (c === conn) me.end('left'); }); c.on('error', () => { if (c === conn) me.end('left'); });
     },
   };
   lib().then(() => { if (!dead) begin(me); }).catch(e => me.end(e.message));
-  return { send: m => { if (!dead && conn?.open) conn.send(m); }, close: () => { dead = true; drop(); } };
+  return { send: m => { if (!dead && conn?.open) moves.send(m); }, close: () => { dead = true; drop(); } };
 }
 // The headset that made a tournament: everybody in it stays joined to this one. on: { open(), message(who, obj), gone(who) }. Returns { send(who or null for all, obj), close() }.
 export function openHub(code, on) {
