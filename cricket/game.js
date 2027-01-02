@@ -35,7 +35,7 @@ import { soon } from '../sports/soon.js';
 import { buildBagTime } from './bagtime.js';
 import { STORE, mainMenu, leaving, waitSign, cameIn } from '../sports/edition.js';
 import { party as friends } from '../sports/party.js';
-friends('cricket'); // follow the party leader out of cricket as well as into it
+friends('cricket', { name: () => { const u = users().find(q => q.on); return u?.name; } }); // follow the party leader out of cricket as well as into it
 import { photos } from '../sports/menus.js';
 import { growTrees } from './scenery.js';
 import { TRICKS, WRIST, trickOf, trickAfter, TASTES, tasteOf, suits, landed as howClose } from './bowling.js';

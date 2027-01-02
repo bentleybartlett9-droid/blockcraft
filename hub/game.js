@@ -48,8 +48,8 @@ const you = card('you', 0.62, 1.1, -57, 1.66, 2.42, '#ffc93c', (g, W, H) => { da
 const small = (id, y, tint, big, sub, act) => card(id, 0.68, 0.33, 57, y, 2.42, tint, (g, W, H) => { dark(g, W, H); g.fillStyle = tint; g.beginPath(); g.roundRect(26, H * 0.26, 10, H * 0.48, 5); g.fill(); g.textAlign = 'left'; g.fillStyle = '#fff'; const b = typeof big === 'function' ? big() : big, s = sub(); fit(g, b, W - 90, 66, FAT, 900); g.fillText(b, 54, H * 0.38); g.fillStyle = '#b6bfd0'; fit(g, s, W - 90, 35, FONT, 600); g.fillText(s, 54, H * 0.72); }, act);
 const me = () => K.users.users().find(u => u.on), tally = () => progress(me().id, me().name).filter(q => q.got).length;
 small('showdown', 2.4, '#ff6a3d', 'Showdown', () => K.sd.on ? K.sd.sub() : '1 v 1 across all seven sports', open('showdown')); small('awards', 2.03, '#ffc93c', 'Achievements', () => `${tally()} of ${AWARDS.length} done`, open('awards')); small('settings', 1.66, '#4fc3ff', 'Settings', () => 'Sound, colours, your hand', open('settings')); small('backup', 1.29, '#b48cff', 'Save backup', () => 'Keep a copy of your saves', open('backup')); small('about', 0.92, '#3ed07f', 'About', () => kept(), open('about'));
-const pty = party('hub', { save: () => K.save(), changed: () => { cards.find(c => c.id === 'party')?.draw(); if (K.page === 'party' && K.panel.visible) K.draw(); } }); let pin = '';
-small('party', 0.55, '#ff7ac8', 'Party', () => { const p = pty.state(); return !p ? 'Play with a friend, together' : pty.up() ? 'Your friend is with you' : p.lead ? `Your code is ${p.code}` : 'Looking for the leader'; }, open('party'));
+const pty = party('hub', { name: () => K.me(), save: () => K.save(), changed: () => { cards.find(c => c.id === 'party')?.draw(); if (K.page === 'party' && K.panel.visible) K.draw(); } }); let pin = '';
+small('party', 0.55, '#ff7ac8', 'Party', () => { const p = pty.state(); return !p ? 'Play with a friend, together' : pty.up() ? pty.who() : p.lead ? `Your code is ${p.code}` : 'Looking for the leader'; }, open('party'));
 // The name up on top, painted like an old shop sign.
 const LOGO = new URL('./logo.webp', import.meta.url).href; { // the sign over the board, and the name on the start page
   const t = new THREE.TextureLoader().load(LOGO); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.36 * 663 / 1024), new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, map: t })); m.position.set(0, 3.0, -2.64); m.rotation.x = 0.2; m.renderOrder = 7; scene.add(m); K.sign = m;
@@ -66,7 +66,7 @@ K.pages.party = ui => {
   const p = pty.state(); ui.title('Party');
   if (p) { ui.text(p.lead ? 'You are the leader. Tell your friend this code:' : 'You are in the party. The leader picks where you go.', 44, 200, 40, '#fff', 1352);
     if (p.lead) ui.text(p.code, 44, 340, 170, '#ffc93c', 900, 900);
-    ui.text(pty.up() ? 'Your friend is connected.' : 'Waiting for the other headset.', 44, 450, 40, '#ffc93c', 1352);
+    ui.text(`In the party: ${pty.who()}`, 44, 450, 44, pty.up() ? '#3ed07f' : '#ffc93c', 1352);
     if (p.lead) ui.text('Pick a sport. In it, press Play online, then Play with your party.', 44, 520, 34, '#d5dcea', 1352);
     ui.btn('Leave party', 44, 620, 668, 110, () => pty.leave(), { size: 44 }); back(ui); return; }
   ui.btn('Start a party', 44, 200, 640, 140, () => pty.start(), { main: true, size: 52, sub: 'You lead. You get a code' });
