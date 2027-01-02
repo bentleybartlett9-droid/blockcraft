@@ -274,7 +274,7 @@ const tvBoard = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.63), bigT); tvBoar
 function travel() {
   const on = G.mini && K.state === 'play' && !K.menuOpen() && !!K.xr();
   tvBoard.visible = on && !!match;
-  if (on !== mini.on) { mini.on = on; mini.at = null; rig.scale.setScalar(on ? mini.s : 1); if (on) mini.was = scene.background; if (!K.real()) scene.background = on ? mini.sky : mini.was; /* in see-through you keep seeing the car */ if (hall) hall.visible = !on; for (const o of scene.children) if (o !== rig && o.getObjectByProperty('isSkinnedMesh', true)) o.visible = !on || o === foe?.p.root; /* nobody standing about, only who you are playing */ if (!on) K.stand(0, BASE, 0, true); }
+  if (on !== !!mini.on) { mini.on = on; mini.at = null; rig.scale.setScalar(on ? mini.s : 1); if (on) mini.was = scene.background; if (!K.real()) scene.background = on ? mini.sky : mini.was; /* in see-through you keep seeing the car */ if (hall) hall.visible = !on; if (on) { for (const o of scene.children) if (o !== rig && o !== foe?.p.root && o.getObjectByProperty('isSkinnedMesh', true)) o.visible = false; /* nobody standing about, only who you are playing */ } else for (const p of squad.players) p.root.visible = !p.hidden; /* and back to how they were: you, and whoever you are not playing, stay out of sight */ if (!on) K.stand(0, BASE, 0, true); }
   if (!on) return; if (!mini.at) { K.stand(0, BASE, 0, true); mini.at = camera.position.clone(); } // where your head was when you started, or last asked for the table back
   rig.position.copy(mini.at).multiplyScalar(-mini.s).applyAxisAngle(mini.up ||= new THREE.Vector3(0, 1, 0), rig.rotation.y).add(mini.to);
 }
