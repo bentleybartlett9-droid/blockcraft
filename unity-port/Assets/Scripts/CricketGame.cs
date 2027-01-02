@@ -37,7 +37,7 @@ public class CricketGame : MonoBehaviour
 
     Transform rig, head, bat, ball, gateModel, pointer;
     TextMesh board;
-    Menus menu; Effects effects; Extras extras;
+    Menus menu; Effects effects; Extras extras; Commentary box;
     int inRow; bool hadLouis;
     GameObject surround, groundMesh;
     AudioSource oneShot, crowd;
@@ -94,6 +94,7 @@ public class CricketGame : MonoBehaviour
         sounds = Art.Sounds();
         effects = gameObject.AddComponent<Effects>();
         extras = gameObject.AddComponent<Extras>();
+        box = gameObject.AddComponent<Commentary>();
         oneShot = gameObject.AddComponent<AudioSource>();
         crowd = gameObject.AddComponent<AudioSource>(); crowd.clip = Resources.Load<AudioClip>("audio/crowd"); crowd.loop = true; crowd.volume = 0.25f; crowd.Play();
 
@@ -235,7 +236,7 @@ public class CricketGame : MonoBehaviour
 
     void Home()
     {
-        Open(); match = null; board.text = ""; extras.Stop();
+        Open(); match = null; board.text = ""; extras.Stop(); box.Hush();
         menu.Title("SHED CRICKET");
         menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
         menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
@@ -303,6 +304,7 @@ public class CricketGame : MonoBehaviour
         menu.Button(0, "Bat hand: " + (leftHand == 1 ? "left" : "right"), () => { leftHand = 1 - leftHand; Save(); Settings(); });
         menu.Button(1, "Bat: " + batFile.name, () => Bats(null));
         menu.Button(2, "Crowd noise: " + (crowd.volume > 0 ? "on" : "off"), () => { crowd.volume = crowd.volume > 0 ? 0 : 0.25f; Settings(); });
+        menu.Button(5, "Commentary: " + (box.on ? "on" : "off"), () => { box.on = !box.on; box.Hush(); Settings(); });
         menu.Button(3, "Reset where I stand", () => rig.position = new Vector3(-0.42f, 0, 1.05f));
         menu.Button(4, "Back", Home);
     }
@@ -321,6 +323,7 @@ public class CricketGame : MonoBehaviour
     {
         Open();
         var c = match.Card;
+        box.Say(mode.versus || match.target > 0 ? (match.won ? "win" : "lose") : "innings", 3);
         menu.Title(match.result.Split('\n')[0]);
         string best = "";
         if (mode.players == 1)
@@ -345,6 +348,7 @@ public class CricketGame : MonoBehaviour
         NewBowler(); if (mode.gates) NewGate();
         state = State.Ready;
         Score("Pull the trigger when ready");
+        box.Say(match.target > 0 ? "chase" : "hello", 2, "at." + GROUNDS[groundAt]);
     }
 
     void NewBowler()
@@ -419,9 +423,22 @@ public class CricketGame : MonoBehaviour
         if (match.done) { extras.Stop(); Result(); return; }
         Celebrate(had, isOut ? 0 : card.batterRuns, runs, isOut);
         state = State.Ready;
+        Call(words, runs, isOut, had, card.batterRuns, overEnd);
         if (overEnd || who != match.player) NewBowler();
         if (mode.gates) NewGate();
         Score(words + fired + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
+    }
+
+    // What the box says about the ball just gone.
+    void Call(string words, int runs, bool isOut, int had, int now, bool overEnd)
+    {
+        if (isOut) box.Say(words.Contains("Caught") ? "caught" : words.Contains("own stumps") ? "hitwicket" : words.Contains("Played") ? "playedon" : "bowled", 3, "x.out");
+        else if ((had < 100 && now >= 100) || (had < 50 && now >= 50)) box.Say(now >= 100 ? "hundred" : "fifty", 3, "x.fifty");
+        else if (runs == 6) box.Say("six", 3, "x.six");
+        else if (runs == 4) box.Say("four", 2, "x.four");
+        else if (overEnd) box.Say("over", 1, "x.over");
+        else if (words == "Dot ball") box.Say("miss", 1, "x.miss");
+        else if (Random.value < 0.5f) box.Say(runs == 0 ? "dot" : runs == 1 ? "one" : runs == 2 ? "two" : "three", 0);
     }
 
     void Celebrate(int had, int now, int runs, bool isOut)
