@@ -9,7 +9,7 @@ namespace Shed
     {
         public string id, name, blurb, group;
         public int balls = int.MaxValue, wickets = 10, players = 1, style = -1;
-        public bool versus, chase, hard, boundariesOnly, round, gates, pick;
+        public bool bowling, catching, versus, chase, hard, boundariesOnly, round, gates, pick;
 
         public static readonly Mode[] ALL =
         {
@@ -33,6 +33,11 @@ namespace Shed
             new Mode { group = "Practice", id = "nets", name = "Batting nets", blurb = "Bat as long as you like", wickets = int.MaxValue },
             new Mode { group = "Practice", id = "pick", name = "Pick your bowler", blurb = "Choose who bowls", wickets = int.MaxValue, pick = true },
             new Mode { group = "Practice", id = "round", name = "360 challenge", blurb = "Score in all eight parts", balls = 36, round = true },
+            new Mode { group = "Bowl and field", id = "wickets", name = "Wicket hunt", blurb = "12 balls. Take all the wickets you can", balls = 12, bowling = true },
+            new Mode { group = "Bowl and field", id = "allout", name = "Bowl them out", blurb = "All ten, in as few balls as you can", balls = 90, bowling = true },
+            new Mode { group = "Bowl and field", id = "bowlnets", name = "Bowling nets", blurb = "Bowl as long as you like", wickets = int.MaxValue, bowling = true },
+            new Mode { group = "Bowl and field", id = "slips", name = "Slips catching", blurb = "Three drops and it is over", wickets = 3, catching = true },
+            new Mode { group = "Bowl and field", id = "high", name = "High catches", blurb = "Big ones out of the sky. Three drops", wickets = 3, catching = true },
             new Mode { group = "Friends", id = "duel", name = "Pass the bat", blurb = "Two players, two overs each", balls = 12, wickets = 3, players = 2 },
             new Mode { group = "Friends", id = "trio", name = "Three-way", blurb = "Three players, an over at a time", balls = 12, wickets = 3, players = 3 },
         };
@@ -110,6 +115,8 @@ namespace Shed
                 won = c.runs > theirs;
                 result = won ? "You won! They made " + theirs : c.runs == theirs ? "A tie" : "They got there. You lost";
             }
+            else if (mode.catching) result = c.runs + " catches";
+            else if (mode.bowling) { won = c.wickets >= mode.wickets; result = c.wickets + " wickets for " + c.runs + " runs"; }
             else if (mode.id == "sixes") result = c.sixes + " sixes, longest " + Math.Round(longest) + " m";
             else if (mode.gates) result = gateHits + " through the gate";
             else if (mode.round) { won = lit.Count == 8; result = won ? "All the way round!" : lit.Count + " of 8 parts"; }

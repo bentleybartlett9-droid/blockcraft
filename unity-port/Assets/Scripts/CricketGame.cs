@@ -7,7 +7,7 @@ using Shed;
 using UnityEngine;
 using UnityEngine.XR;
 
-public class CricketGame : MonoBehaviour
+public partial class CricketGame : MonoBehaviour
 {
     [Tooltip("Degrees to tip the bat forward or back in your hand. The browser game's Bat lean.")] public float batLean = 0;
 
@@ -110,6 +110,7 @@ public class CricketGame : MonoBehaviour
         batAt = Mathf.Clamp(PlayerPrefs.GetInt("bat"), 0, batIds.Length - 1); LoadBat();
         extras.Setup(n => Play(n, 0.6f));
         atmosphere = gameObject.AddComponent<Atmosphere>(); atmosphere.Setup(effects, ball);
+        SetUpFieldingAndBowling();
         LoadGround(); SetField(false); Home();
         Application.onBeforeRender += TrackHead;
     }
@@ -237,11 +238,11 @@ public class CricketGame : MonoBehaviour
 
     void Home()
     {
-        Open(); match = null; board.text = ""; extras.Stop(); box.Hush();
+        Open(); match = null; mode = null; ShowRoles(); board.text = ""; extras.Stop(); box.Hush();
         menu.Title("SHED CRICKET");
         menu.Button(0, "Matches", () => List("Matches")); menu.Button(1, "Challenges", () => List("Challenges"));
         menu.Button(2, "Practice", () => List("Practice")); menu.Button(3, "Play with friends", () => List("Friends"));
-        menu.Button(4, "Show off", ShowOff); menu.Button(5, "Settings", Settings);
+        menu.Button(4, "Bowl and field", () => List("Bowl and field")); menu.Button(5, "Show off", ShowOff); menu.Button(6, "Settings", Settings);
     }
 
     void List(string group)
@@ -347,8 +348,9 @@ public class CricketGame : MonoBehaviour
         Save(); menu.Clear(); extras.Stop(); inRow = 0; hadLouis = false; fireBalls = 0; sixesRow = 0; struck = false;
         match = new Match(mode, LEVEL_IDS[levelAt], chaseFirst && mode.versus, rng, cupRound);
         NewBowler(); if (mode.gates) NewGate();
+        ShowRoles(); if (mode.bowling) BatterReady();
         state = State.Ready;
-        Score("Pull the trigger when ready");
+        Score(mode.bowling ? "Left stick: aim. A: pace or spin.\nHold the trigger, swing, let go" : mode.catching ? "Hands ready!" : "Pull the trigger when ready");
         box.Say(match.target > 0 ? "chase" : "hello", 2, "at." + GROUNDS[groundAt]);
     }
 
@@ -385,11 +387,14 @@ public class CricketGame : MonoBehaviour
     void Score(string line)
     {
         var c = match.Card;
-        string top = c.runs + "/" + c.wickets + "   " + c.Overs + (c.maxBalls < 100000 ? " of " + (c.maxBalls / 6) + "." + (c.maxBalls % 6) : "") + " overs";
+        string top = mode.catching ? "Catches " + c.runs + "   drops " + c.wickets + " of 3\n" + line : null;
+        if (top != null) { board.text = top; return; }
+        top = c.runs + "/" + c.wickets + "   " + c.Overs + (c.maxBalls < 100000 ? " of " + (c.maxBalls / 6) + "." + (c.maxBalls % 6) : "") + " overs";
         if (mode.players > 1) top = "Player " + (match.player + 1) + ":  " + top;
         if (match.target > 0) top += "\nNeed " + System.Math.Max(0, match.target - c.runs) + " from " + (c.maxBalls - c.balls);
         if (mode.round) top += "\n" + match.lit.Count + " of 8 parts";
         if (mode.gates) top += "\nThrough the gate: " + match.gateHits;
+        if (mode.bowling) { board.text = top + "\n" + (spinning ? "Spin" : "Pace") + (ballName == "" ? "" : "  (last: " + ballName + ")") + "\n" + line; return; }
         board.text = top + "\nBatter " + c.batterRuns + " (" + c.batterBalls + ")   4s " + c.fours + "   6s " + c.sixes + "\nBowling: " + Bowlers.STYLES[style].name + (ballName == "" ? "" : "  (last: " + ballName + ")") + "\n" + line;
     }
 
@@ -422,18 +427,20 @@ public class CricketGame : MonoBehaviour
         int had = match.Card.batterRuns; var card = match.Card;
         bool overEnd = match.Ball(runs, isOut, metres, part);
         if (match.done) { extras.Stop(); Result(); return; }
-        Celebrate(had, isOut ? 0 : card.batterRuns, runs, isOut);
+        if (!mode.bowling && !mode.catching) Celebrate(had, isOut ? 0 : card.batterRuns, runs, isOut);
         state = State.Ready;
         atmosphere.Cheer(runs == 6 || isOut ? 1 : runs == 4 ? 0.7f : 0, isOut ? "OUT!" : runs == 6 ? "SIX!" : runs == 4 ? "FOUR!" : match.Card.runs + "/" + match.Card.wickets);
         Call(words, runs, isOut, had, card.batterRuns, overEnd);
-        if (overEnd || who != match.player) NewBowler();
+        if (!mode.bowling && !mode.catching && (overEnd || who != match.player)) NewBowler();
         if (mode.gates) NewGate();
+        if (mode.bowling) BatterReady();
         Score(words + fired + (who != match.player ? "\nPlayer " + (match.player + 1) + ", your turn" : overEnd ? "\nNew over" : ""));
     }
 
     // What the box says about the ball just gone.
     void Call(string words, int runs, bool isOut, int had, int now, bool overEnd)
     {
+        if (mode.catching) { box.Say(isOut ? "drop" : "catch", 2); return; }
         if (isOut) box.Say(words.Contains("Caught") ? "caught" : words.Contains("own stumps") ? "hitwicket" : words.Contains("Played") ? "playedon" : "bowled", 3, "x.out");
         else if ((had < 100 && now >= 100) || (had < 50 && now >= 50)) box.Say(now >= 100 ? "hundred" : "fifty", 3, "x.fifty");
         else if (runs == 6) box.Say("six", 3, "x.six");
@@ -473,12 +480,13 @@ public class CricketGame : MonoBehaviour
         var turned = held * GRIP * Quaternion.Euler(-batLean, 0, 0);
         bat.SetPositionAndRotation(batAt, turned);
         InputDevices.GetDeviceAtXRNode(XRNode.LeftHand).TryGetFeatureValue(CommonUsages.primary2DAxis, out var move);
+        hand.TryGetFeatureValue(CommonUsages.primaryButton, out var aButton);
 
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
         V3 h = ToGame(batAt); Q4 q = ToGame(turned);
 
         pointer.gameObject.SetActive(state == State.Menu);
-        bat.gameObject.SetActive(state != State.Menu || menu.title == "Bats");
+        bat.gameObject.SetActive(menu.title == "Bats" || (state != State.Menu && !Bowling && !Catching));
         if (state == State.Menu)
         {
             var aim = rig.rotation * rot * Vector3.forward;
@@ -487,19 +495,23 @@ public class CricketGame : MonoBehaviour
         }
         else
         {
-            if (move.magnitude > 0.3f)
+            if (move.magnitude > 0.3f && !Bowling && !Catching)
             {
                 var p = rig.position + new Vector3(move.x, 0, move.y) * (dt * 0.8f);
                 rig.position = new Vector3(Mathf.Clamp(p.x, -1.5f, 1), 0, Mathf.Clamp(p.z, -0.3f, 2.2f));
             }
-            if (backPressed && state == State.Ready) Pause();
+            if (backPressed && (state == State.Ready || Catching)) Pause();
+            else if (Catching) CatchStep(dt);
+            else if (Bowling && state == State.Ready) AimStep(dt, world, trigger, move.magnitude > 0.2f ? move : Vector2.zero, aButton);
+            else if (Bowling && state == State.Bowled) DefendStep(dt);
             else if (state == State.Ready) { if (pressed) StartBall(); }
             else if (state == State.RunUp) RunUp(dt);
             else if (state == State.Bowled) { if (dt > 0 && hadLast) StepBall(dt, h, q, turned); }
             else if (state == State.Hit) Follow(dt);
         }
         Blaze();
-        if (state == State.RunUp || state == State.Bowled || state == State.Hit)
+        BatterSwing(dt);
+        if (!Bowling && !Catching && (state == State.RunUp || state == State.Bowled || state == State.Hit))
         {
             bowlAt = Mathf.Min(1, bowlAt + dt);
             men[10].Bowl(bowlAt, Bowlers.STYLES[style].left);
